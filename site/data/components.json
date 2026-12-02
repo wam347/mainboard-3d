@@ -1,187 +1,972 @@
 {
-  "categories": {
-    "cpu": { "name": "Prozessor", "color": "#ef4444" },
-    "ram": { "name": "Arbeitsspeicher", "color": "#22c55e" },
-    "power": { "name": "Stromversorgung", "color": "#eab308" },
-    "pcie": { "name": "Erweiterung", "color": "#a855f7" },
-    "storage": { "name": "Massenspeicher", "color": "#3b82f6" },
-    "pch": { "name": "Chipsatz", "color": "#f97316" },
-    "rom": { "name": "Firmware / CMOS", "color": "#06b6d4" },
-    "clk": { "name": "Takt", "color": "#f59e0b" },
-    "io": { "name": "Ein-/Ausgabe", "color": "#94a3b8" },
-    "board": { "name": "Übersicht", "color": "#38bdf8" }
+ "categories": {
+  "cpu": {
+   "name": "Prozessor",
+   "color": "#ef4444"
   },
-  "cpuModels": {
-    "i3-13100": { "family": "Intel Core", "name": "i3-13100", "code": "13. Generation (Raptor Lake)", "pCores": 4, "eCores": 0, "threads": 8, "pBase": "3,4", "pTurbo": "4,5", "eBase": "–", "eTurbo": "–", "l2": "5 MB", "l3": "12 MB", "pbp": "60 W", "mtp": "89 W", "igpu": "Intel UHD 730", "mem": "DDR5-4800", "unlocked": false },
-    "i5-13400": { "family": "Intel Core", "name": "i5-13400", "code": "13. Generation (Raptor Lake)", "pCores": 6, "eCores": 4, "threads": 16, "pBase": "2,5", "pTurbo": "4,6", "eBase": "1,8", "eTurbo": "3,3", "l2": "9,5 MB", "l3": "20 MB", "pbp": "65 W", "mtp": "148 W", "igpu": "Intel UHD 730", "mem": "DDR5-4800", "unlocked": false },
-    "i5-13400F": { "family": "Intel Core", "name": "i5-13400F", "code": "13. Generation (Raptor Lake)", "pCores": 6, "eCores": 4, "threads": 16, "pBase": "2,5", "pTurbo": "4,6", "eBase": "1,8", "eTurbo": "3,3", "l2": "9,5 MB", "l3": "20 MB", "pbp": "65 W", "mtp": "148 W", "igpu": null, "mem": "DDR5-4800", "unlocked": false },
-    "i7-14700K": { "family": "Intel Core", "name": "i7-14700K", "code": "14. Generation (Raptor Lake Refresh)", "pCores": 8, "eCores": 12, "threads": 28, "pBase": "3,4", "pTurbo": "5,6", "eBase": "2,5", "eTurbo": "4,3", "l2": "28 MB", "l3": "33 MB", "pbp": "125 W", "mtp": "253 W", "igpu": "Intel UHD 770", "mem": "DDR5-5600", "unlocked": true },
-    "i9-14900K": { "family": "Intel Core", "name": "i9-14900K", "code": "14. Generation (Raptor Lake Refresh)", "pCores": 8, "eCores": 16, "threads": 32, "pBase": "3,2", "pTurbo": "6,0", "eBase": "2,4", "eTurbo": "4,4", "l2": "32 MB", "l3": "36 MB", "pbp": "125 W", "mtp": "253 W", "igpu": "Intel UHD 770", "mem": "DDR5-5600", "unlocked": true }
+  "ram": {
+   "name": "Arbeitsspeicher",
+   "color": "#22c55e"
   },
-  "items": {
-    "board": {
-      "title": "Mainboard GIGABYTE B760 DS3H GEN5", "subtitle": "Hauptplatine im ATX-Format", "cat": "board",
-      "desc": "Das Mainboard (Hauptplatine) verbindet alle Bauteile des Computers. Es verteilt den Strom, leitet die Daten zwischen CPU, Arbeitsspeicher, Grafikkarte und Laufwerken weiter und enthält die Firmware (UEFI), die den PC startet.",
-      "specs": [["Formfaktor", "ATX, 30,5 × 24,4 cm"], ["Chipsatz", "Intel B760"], ["CPU-Sockel", "LGA1700 (Intel Core 12.–14. Gen.)"], ["Arbeitsspeicher", "4 × DDR5, max. 256 GB, Dual-Channel"], ["Steckplätze", "1 × PCIe 5.0 x16, 4 × PCIe 3.0 x1"], ["Laufwerke", "2 × M.2 (PCIe 4.0 x4), 4 × SATA 6 Gb/s"], ["Spannungswandler", "8+2+1 Phasen"], ["Platine", "6 Lagen (Layer)"], ["BIOS", "128 Mbit Flash, AMI UEFI"]]
-    },
-    "socket": {
-      "title": "CPU-Sockel LGA1700", "subtitle": "Fassung für den Prozessor", "cat": "cpu",
-      "desc": "LGA heißt „Land Grid Array“: Die 1700 feinen Federkontakte sitzen im Sockel, der Prozessor hat nur flache Kontaktflächen. Ein Stahlbügel (Lastplatte) mit Hebel drückt die CPU gleichmäßig auf die Kontakte. Die Kontakte sind sehr empfindlich – nie berühren!",
-      "specs": [["Kontakte", "1700 Federkontakte"], ["Passende CPUs", "Intel Core 12., 13. und 14. Generation"], ["CPU-Größe", "45 × 37,5 mm"], ["Kühler-Lochabstand", "78 × 78 mm"], ["Anbindung", "Speicher, PCIe 5.0 x16, M.2 und DMI direkt an der CPU"]],
-      "tip": "Typischer Fehler: verbogene Kontakte durch schräges Einsetzen. Die CPU wird nur senkrecht eingelegt – Kerben und Dreieck zeigen die Richtung."
-    },
-    "cpu": {
-      "title": "Prozessor (CPU)", "subtitle": "Central Processing Unit – das Rechenwerk", "cat": "cpu", "removable": true,
-      "desc": "Die CPU führt die Befehle der Programme aus. Moderne Intel-CPUs haben zwei Kernarten: Leistungskerne (P-Cores) für schwere Aufgaben und Effizienzkerne (E-Cores) für Hintergrundarbeit. Der Cache ist ein sehr schneller Zwischenspeicher direkt im Prozessor.",
-      "tip": "Taktfrequenz = Basistakt (BCLK, 100 MHz) × Multiplikator. Beispiel: 100 MHz × 46 = 4,6 GHz. K-Modelle haben einen freien Multiplikator, auf dem B760-Chipsatz kann man ihn aber nicht übertakten."
-    },
-    "cooler": {
-      "title": "CPU-Kühler", "subtitle": "Boxed-Kühler mit Lüfter", "cat": "cpu", "removable": true,
-      "desc": "Der Kühler nimmt die Wärme der CPU über eine Kupferplatte auf und gibt sie über Aluminium-Lamellen an die Luft ab. Zwischen CPU und Kühler kommt Wärmeleitpaste, damit keine Luftspalten bleiben. Der Lüfter wird am Anschluss CPU_FAN angeschlossen.",
-      "specs": [["Befestigung", "4 Push-Pins, 78 × 78 mm"], ["Lüfteranschluss", "CPU_FAN, 4-Pin PWM"], ["Kontaktfläche", "Kupfer mit Wärmeleitpaste"]],
-      "tip": "Ohne Kühler schaltet sich die CPU nach wenigen Sekunden ab (Überhitzungsschutz)."
-    },
-    "vrm": {
-      "title": "Spannungswandler (VRM)", "subtitle": "Voltage Regulator Module, 8+2+1 Phasen", "cat": "power",
-      "desc": "Das Netzteil liefert 12 V. Die CPU braucht aber nur etwa 0,7 bis 1,5 V – dafür sehr viel Strom. Das VRM wandelt die Spannung um. Jede Phase besteht aus MOSFETs (Schalter), einer Spule (Choke) und Kondensatoren. Die Kühlkörper führen die Abwärme ab.",
-      "specs": [["Phasen", "8+2+1"], ["Eingang", "12 V vom 8-Pin-Stecker (ATX_12V_2X4)"], ["Ausgang", "CPU-Kernspannung (Vcore) ca. 0,7–1,5 V"], ["Bauteile", "Spulen, MOSFETs, Feststoffkondensatoren, PWM-Controller"]],
-      "tip": "Mehr Phasen verteilen die Last – die Spannung wird stabiler und die Bauteile bleiben kühler."
-    },
-    "eps8": {
-      "title": "8-Pin CPU-Stromanschluss", "subtitle": "ATX_12V_2X4 (EPS)", "cat": "power", "removable": true,
-      "desc": "Über diesen Stecker bekommt das VRM die 12 V für den Prozessor. Ohne diesen Stecker startet der PC nicht, obwohl die Lüfter vielleicht kurz anlaufen.",
-      "specs": [["Pins", "8 (4 × +12 V gelb, 4 × Masse schwarz)"], ["Versorgt", "nur die CPU (über das VRM)"]]
-    },
-    "atx24": {
-      "title": "24-Pin ATX-Hauptstromanschluss", "subtitle": "Stromversorgung des Mainboards", "cat": "power", "removable": true,
-      "desc": "Der Hauptstecker vom Netzteil. Er liefert alle Grundspannungen und enthält auch Signalleitungen: Mit PS_ON schaltet das Mainboard das Netzteil ein, über Power Good meldet das Netzteil „Spannung stabil“.",
-      "specs": [["+3,3 V", "orange"], ["+5 V", "rot"], ["+12 V", "gelb"], ["−12 V", "blau"], ["+5 V Standby (5VSB)", "lila – auch bei ausgeschaltetem PC aktiv"], ["PS_ON", "grün – Einschaltsignal"], ["Power Good", "grau – Netzteil bereit"], ["Masse (GND)", "schwarz"]]
-    },
-    "ramslots": {
-      "title": "DDR5-Steckplätze", "subtitle": "DIMM-Slots A1, A2, B1, B2", "cat": "ram",
-      "desc": "Vier Steckplätze in zwei Kanälen (A und B). Im Dual-Channel-Betrieb greift die CPU gleichzeitig auf beide Kanäle zu – das verdoppelt die Bandbreite. Bei zwei Modulen gehören sie laut Handbuch in DDR5_A2 und DDR5_B2.",
-      "specs": [["Anzahl", "4 × DIMM, 288 Kontakte"], ["Maximal", "256 GB (64 GB pro Modul)"], ["Takt", "4800 MT/s Standard, bis 7600 MT/s (OC)"], ["Belegung 1 Modul", "DDR5_A2"], ["Belegung 2 Module", "DDR5_A2 + DDR5_B2"]]
-    },
-    "ram": {
-      "title": "Arbeitsspeicher DDR5", "subtitle": "16 GB DDR5-5600 DIMM", "cat": "ram", "removable": true,
-      "desc": "Der Arbeitsspeicher (RAM) hält die Programme und Daten, die gerade benutzt werden. Er ist viel schneller als eine SSD, verliert aber beim Ausschalten alle Daten (flüchtiger Speicher). Bei DDR5 sitzt ein eigener Spannungsregler (PMIC) auf dem Modul.",
-      "specs": [["Typ", "DDR5 SDRAM, 288 Pins"], ["Kapazität", "16 GB (8 Chips × 16 Gbit, 1Rx8)"], ["Geschwindigkeit", "5600 MT/s (PC5-44800)"], ["Latenz", "CL40"], ["Spannung", "1,1 V"], ["Besonderheiten", "PMIC, On-Die-ECC, 2 × 32-Bit-Subkanäle"]],
-      "tip": "Die Kerbe in den Kontakten verhindert falsches Einstecken. DDR4 passt mechanisch nicht in einen DDR5-Steckplatz."
-    },
-    "pcie16": {
-      "title": "PCIe 5.0 x16 (PCIEX16)", "subtitle": "Steckplatz für die Grafikkarte", "cat": "pcie",
-      "desc": "Dieser Steckplatz ist direkt mit der CPU verbunden und hat 16 Datenleitungen (Lanes). Mit PCIe 5.0 überträgt jede Lane 32 GT/s. Eine Edelstahl-Verstärkung trägt schwere Grafikkarten.",
-      "specs": [["Anbindung", "CPU, 16 Lanes"], ["Standard", "PCIe 5.0 – 32 GT/s pro Lane"], ["Bandbreite", "ca. 64 GB/s pro Richtung"]]
-    },
-    "pcie1": {
-      "title": "PCIe 3.0 x1 Steckplätze", "subtitle": "PCIEX1_1, PCIEX1_3 bis PCIEX1_5", "cat": "pcie",
-      "desc": "Diese Steckplätze sind mechanisch so lang wie x16, haben aber nur eine Lane und hängen am Chipsatz. Sie eignen sich für Netzwerk-, Sound- oder Capture-Karten. Eine Grafikkarte würde hier stark gebremst.",
-      "specs": [["Anbindung", "Chipsatz B760, 1 Lane"], ["Standard", "PCIe 3.0 – 8 GT/s"], ["Bandbreite", "ca. 1 GB/s pro Richtung"]]
-    },
-    "gpu": {
-      "title": "Grafikkarte (Beispiel)", "subtitle": "Dedizierte GPU mit eigenem Speicher", "cat": "pcie", "removable": true,
-      "desc": "Die Grafikkarte berechnet das Bild und gibt es über HDMI oder DisplayPort aus. Sie hat einen eigenen Grafikprozessor (GPU) und eigenen schnellen Speicher (VRAM). Ohne Grafikkarte kann die integrierte Grafik der CPU das Bild liefern – aber nur bei CPUs ohne „F“.",
-      "specs": [["Schnittstelle", "PCIe x16"], ["Grafikspeicher", "8 GB GDDR6"], ["Strom", "PCIe-Slot (max. 75 W) + 8-Pin-PCIe-Stecker"], ["Ausgänge", "3 × DisplayPort, 1 × HDMI"]]
-    },
-    "m2a": {
-      "title": "M.2-Steckplatz M2A_CPU", "subtitle": "für NVMe-SSDs, direkt an der CPU", "cat": "storage",
-      "desc": "M.2 ist ein kleiner Steckplatz für SSDs. M2A_CPU ist direkt mit vier PCIe-Lanes der CPU verbunden – das ist der schnellste Platz für das Systemlaufwerk. Über der SSD sitzt ein Kühlkörper.",
-      "specs": [["Anbindung", "CPU, PCIe 4.0 x4"], ["Bandbreite", "ca. 8 GB/s"], ["Längen", "2280 und 22110 (M-Key)"]],
-      "tip": "Zum Ein- und Ausbauen der SSD muss zuerst der M.2-Kühlkörper ab."
-    },
-    "m2p": {
-      "title": "M.2-Steckplatz M2P_SB", "subtitle": "für NVMe-SSDs, über den Chipsatz", "cat": "storage",
-      "desc": "Der zweite M.2-Platz hängt am Chipsatz. Er ist ebenfalls PCIe 4.0 x4, teilt sich aber die Verbindung zur CPU (DMI) mit USB, SATA und Netzwerk.",
-      "specs": [["Anbindung", "Chipsatz B760, PCIe 4.0 x4"], ["Länge", "2280 (M-Key)"]]
-    },
-    "nvme": {
-      "title": "NVMe-SSD (M.2 2280)", "subtitle": "Flash-Speicher über PCIe", "cat": "storage", "removable": true,
-      "desc": "Eine NVMe-SSD speichert Daten dauerhaft in NAND-Flash-Chips. Ein Controller verwaltet die Daten, ein kleiner DRAM-Cache beschleunigt die Zugriffe. NVMe nutzt direkt PCIe-Lanes und ist dadurch viel schneller als SATA.",
-      "specs": [["Formfaktor", "M.2 2280 (22 × 80 mm)"], ["Schnittstelle", "PCIe 4.0 x4, Protokoll NVMe"], ["Lesen", "bis ca. 7000 MB/s"], ["Speicherzellen", "3D-TLC-NAND (3 Bit pro Zelle)"], ["Bauteile", "Controller, DRAM-Cache, NAND-Flash"]]
-    },
-    "m2hs": {
-      "title": "M.2-Kühlkörper", "subtitle": "Kühlung für die NVMe-SSD", "cat": "storage", "removable": true,
-      "desc": "Schnelle SSDs werden heiß. Wird der Controller zu warm, drosselt er die Geschwindigkeit (Thermal Throttling). Ein Wärmeleitpad überträgt die Wärme auf den Aluminium-Kühlkörper.",
-      "tip": "Vor dem Einbau die Schutzfolie vom Wärmeleitpad abziehen!"
-    },
-    "chipset": {
-      "title": "Chipsatz Intel B760 (PCH)", "subtitle": "Platform Controller Hub", "cat": "pch",
-      "desc": "Der Chipsatz ist der Verteiler für alles, was nicht direkt an der CPU hängt: SATA, USB, Netzwerk, Audio, die x1-Steckplätze und den zweiten M.2-Platz. Er erzeugt auch den Systemtakt und enthält die Echtzeituhr. Mit der CPU ist er über den DMI-Link verbunden.",
-      "specs": [["Verbindung zur CPU", "DMI 4.0 x4 (ca. 8 GB/s)"], ["Anschlüsse", "SATA, USB, PCIe-Lanes, LAN, HD Audio, SPI, eSPI"], ["Takt", "erzeugt den Basistakt BCLK = 100 MHz"], ["Leistungsaufnahme", "ca. 6 W"]],
-      "tip": "Alle Geräte am Chipsatz teilen sich die DMI-Verbindung – sie kann zum Engpass werden."
-    },
-    "sata": {
-      "title": "SATA-Anschlüsse", "subtitle": "4 × SATA 6 Gb/s (gewinkelt)", "cat": "storage",
-      "desc": "An SATA werden 2,5\"-SSDs, Festplatten (HDD) und optische Laufwerke angeschlossen. Die Anschlüsse sind seitlich gewinkelt, damit die Kabel nicht mit langen Grafikkarten kollidieren.",
-      "specs": [["Anzahl", "4"], ["Geschwindigkeit", "6 Gbit/s (ca. 550 MB/s nutzbar)"], ["RAID", "0, 1, 5, 10"], ["Anbindung", "Chipsatz"]]
-    },
-    "bios": {
-      "title": "BIOS-/UEFI-Chip (M_BIOS)", "subtitle": "128-Mbit-SPI-Flash", "cat": "rom",
-      "desc": "Dieser Flash-Speicher enthält die Firmware (UEFI). Nach dem Einschalten holt sich die CPU hier ihre ersten Befehle, prüft die Hardware (POST) und startet anschließend das Betriebssystem. Der Inhalt bleibt ohne Strom erhalten.",
-      "specs": [["Größe", "128 Mbit = 16 MB"], ["Schnittstelle", "SPI (seriell)"], ["Firmware", "AMI UEFI BIOS"], ["Update", "Q-Flash, Q-Flash Plus"]]
-    },
-    "cmos": {
-      "title": "CMOS-Batterie", "subtitle": "Knopfzelle CR2032", "cat": "rom", "removable": true,
-      "desc": "Die Batterie versorgt die Echtzeituhr (RTC) und den kleinen CMOS-Speicher im Chipsatz, wenn der PC vom Strom getrennt ist. Dort liegen Datum, Uhrzeit und die BIOS-Einstellungen.",
-      "specs": [["Typ", "CR2032, Lithium"], ["Spannung", "3 V"], ["Lebensdauer", "mehrere Jahre"]],
-      "tip": "Ist die Batterie leer, stimmt die Uhrzeit nicht mehr und das BIOS lädt Standardwerte."
-    },
-    "clrcmos": {
-      "title": "Clear-CMOS-Jumper", "subtitle": "BIOS-Einstellungen zurücksetzen", "cat": "rom",
-      "desc": "Werden die beiden Kontakte kurz überbrückt, löscht das Mainboard die BIOS-Einstellungen und setzt sie auf Werkseinstellung zurück. Vorher PC ausschalten und Netzstecker ziehen.",
-      "specs": [["Bauform", "2-Pin-Jumper"], ["Funktion", "setzt CMOS-Einstellungen zurück"]]
-    },
-    "crystal": {
-      "title": "Quarze (Taktgeber)", "subtitle": "RTC-Quarz und Systemquarz", "cat": "clk",
-      "desc": "Ein Quarz schwingt sehr gleichmäßig und gibt so den Takt vor. Der 32,768-kHz-Quarz treibt die Echtzeituhr (2¹⁵ Schwingungen = 1 Sekunde). Der Systemquarz am Chipsatz ist die Grundlage für den 100-MHz-Basistakt (BCLK), aus dem CPU-, Speicher- und PCIe-Takt abgeleitet werden.",
-      "specs": [["RTC-Quarz", "32,768 kHz"], ["Systemtakt", "BCLK 100 MHz (vom Chipsatz)"], ["CPU-Takt", "BCLK × Multiplikator"]]
-    },
-    "superio": {
-      "title": "Super-I/O-Chip (iTE)", "subtitle": "Überwachung und alte Schnittstellen", "cat": "io",
-      "desc": "Der Super-I/O-Chip misst Temperaturen und Spannungen und regelt die Lüfter. Außerdem steuert er ältere Schnittstellen wie PS/2 und die serielle Schnittstelle (COM).",
-      "specs": [["Hersteller", "iTE"], ["Funktionen", "Lüftersteuerung, Temperatur- und Spannungsüberwachung, PS/2, COM"], ["Anbindung", "eSPI am Chipsatz"]]
-    },
-    "codec": {
-      "title": "Audio-Codec", "subtitle": "Realtek High Definition Audio", "cat": "io",
-      "desc": "Der Codec wandelt digitale Audiodaten in analoge Signale für Lautsprecher um (D/A) und Mikrofonsignale in digitale Daten (A/D). Der Audiobereich ist auf der Platine abgetrennt, damit weniger Störungen entstehen.",
-      "specs": [["Kanäle", "2 / 4 / 5.1 / 7.1"], ["Digital", "S/PDIF Out"], ["Anbindung", "HD-Audio-Bus am Chipsatz"]]
-    },
-    "lan": {
-      "title": "Netzwerk-Chip", "subtitle": "Realtek Gigabit-LAN", "cat": "io",
-      "desc": "Der LAN-Chip stellt die kabelgebundene Netzwerkverbindung über die RJ-45-Buchse her.",
-      "specs": [["Geschwindigkeit", "10 / 100 / 1000 Mbit/s"], ["Anbindung", "PCIe-Lane am Chipsatz"], ["Buchse", "RJ-45"]]
-    },
-    "usbhub": {
-      "title": "USB-2.0-Hub-Chip", "subtitle": "erweitert USB-2.0-Anschlüsse", "cat": "io",
-      "desc": "Ein Hub-Chip verteilt einen USB-Anschluss des Chipsatzes auf mehrere Ports – hier für die internen USB-2.0-Header.",
-      "specs": [["Funktion", "1 USB-Port → mehrere Ports"], ["Versorgt", "interne USB-2.0-Header"]]
-    },
-    "io": {
-      "title": "I/O-Blende (Rückseite)", "subtitle": "Anschlüsse nach außen", "cat": "io",
-      "desc": "Hier werden Bildschirm, Tastatur, Maus, Netzwerk und Audio angeschlossen. HDMI und DisplayPort funktionieren nur mit einer CPU, die eine integrierte Grafik hat.",
-      "specs": [["PS/2", "1 × Tastatur/Maus"], ["USB-C", "1 × USB 3.2 Gen 2x2 (20 Gbit/s)"], ["USB-A rot", "1 × USB 3.2 Gen 2 (10 Gbit/s)"], ["USB 2.0", "4 ×"], ["Bild", "1 × HDMI, 1 × DisplayPort"], ["Netzwerk", "1 × RJ-45 (1 Gbit/s)"], ["Audio", "3 × Klinke"]]
-    },
-    "fpanel": {
-      "title": "Front-Panel-Header (F_PANEL)", "subtitle": "Taster und LEDs am Gehäuse", "cat": "io",
-      "desc": "Hier werden Einschalt- und Reset-Taster sowie Power-LED und Festplatten-LED des Gehäuses angeschlossen. Drückt man den Einschalter, schließt sich ein Kontakt – das Mainboard schaltet das Netzteil über PS_ON ein.",
-      "specs": [["Anschlüsse", "PW (Power-Taster), RES (Reset), PLED, HD (HDD-LED), Speaker"]]
-    },
-    "faudio": { "title": "Front-Audio (F_AUDIO)", "subtitle": "Kopfhörer und Mikrofon vorne", "cat": "io", "desc": "Anschluss für die Audiobuchsen an der Gehäusefront (HD Audio).", "specs": [["Pins", "2 × 5 (ein Pin fehlt als Kodierung)"]] },
-    "fusb": { "title": "USB-2.0-Header (F_USB1/2)", "subtitle": "für USB-Ports am Gehäuse", "cat": "io", "desc": "Jeder Header versorgt zwei USB-2.0-Anschlüsse an der Gehäusefront.", "specs": [["Pins", "2 × 5 (9 belegt)"], ["Ports", "je 2 × USB 2.0"]] },
-    "fu32": { "title": "USB-3.2-Gen-1-Header (F_U32)", "subtitle": "für USB-3-Ports am Gehäuse", "cat": "io", "desc": "19-poliger Anschluss für zwei USB-3.2-Gen-1-Ports (5 Gbit/s) an der Gehäusefront.", "specs": [["Pins", "19"], ["Ports", "2 × USB 3.2 Gen 1"]] },
-    "fu32c": { "title": "USB-C-Header (F_U32C)", "subtitle": "USB-C an der Gehäusefront", "cat": "io", "desc": "Interner Anschluss für einen USB-C-Port am Gehäuse.", "specs": [["Standard", "USB 3.2 Gen 1 (5 Gbit/s)"]] },
-    "com": { "title": "Serielle Schnittstelle (COM)", "subtitle": "RS-232", "cat": "io", "desc": "Alte, aber in der Industrie und bei Netzwerkgeräten (Konsolenkabel) noch genutzte Schnittstelle. Wird über eine Slotblende nach außen geführt.", "specs": [["Standard", "RS-232"], ["Steuerung", "Super-I/O-Chip"]] },
-    "tpm": { "title": "TPM-Header (SPI_TPM)", "subtitle": "für ein Trusted Platform Module", "cat": "rom", "desc": "Hier kann ein TPM-2.0-Modul eingesteckt werden. Ein TPM speichert Schlüssel sicher, z. B. für BitLocker. Windows 11 nutzt meist das in der CPU eingebaute fTPM (Intel PTT), sodass kein Modul nötig ist.", "specs": [["Modul", "GC-TPM2.0 SPI V2"], ["Alternative", "Intel PTT (Firmware-TPM)"]] },
-    "fans": { "title": "Lüfteranschlüsse", "subtitle": "4-Pin PWM", "cat": "io", "desc": "An den 4-Pin-Anschlüssen werden CPU- und Gehäuselüfter angeschlossen. Das Mainboard regelt die Drehzahl per PWM-Signal je nach Temperatur.", "specs": [["Anschlüsse", "CPU_FAN, CPU_OPT, SYS_FAN1, SYS_FAN2A, SYS_FAN2B, SYS_FAN3_PUMP"], ["Pins", "Masse, 12 V, Drehzahl (Tacho), PWM"]] },
-    "rgb": { "title": "RGB-Header", "subtitle": "LED-Streifen", "cat": "io", "desc": "D_LED-Anschlüsse (5 V, 3 Pins) steuern adressierbare LED-Streifen, bei denen jede LED einzeln leuchten kann. LED_C-Anschlüsse (12 V, 4 Pins) steuern einfache RGB-Streifen.", "specs": [["D_LED1/2", "5 V, adressierbar"], ["LED_C1/2", "12 V RGB"]] },
-    "spdif": { "title": "S/PDIF-Ausgang", "subtitle": "digitaler Audioausgang", "cat": "io", "desc": "Gibt Audio digital aus, z. B. an einen Verstärker.", "specs": [] },
-    "qflash": { "title": "Q-Flash-Plus-Taster", "subtitle": "BIOS-Update ohne CPU", "cat": "rom", "desc": "Mit diesem Taster lässt sich das BIOS von einem USB-Stick aktualisieren – sogar ohne CPU und RAM. Das ist praktisch, wenn eine neue CPU erst nach einem BIOS-Update erkannt wird.", "specs": [["Kontroll-LED", "QFLED blinkt während des Updates"]] },
-    "rstsw": { "title": "Reset-Taster", "subtitle": "Neustart auf dem Board", "cat": "io", "desc": "Startet den PC neu – praktisch beim Testaufbau ohne Gehäuse.", "specs": [] },
-    "rst": { "title": "Reset-Jumper", "subtitle": "Neustart über Jumper", "cat": "io", "desc": "Zwei Pins zum Neustarten, z. B. mit einem Schraubendreher beim offenen Aufbau.", "specs": [] },
-    "debugled": {
-      "title": "Status-LEDs (Debug-LEDs)", "subtitle": "CPU · DRAM · VGA · BOOT", "cat": "rom",
-      "desc": "Während des Selbsttests (POST) leuchten die LEDs nacheinander auf. Bleibt eine LED dauerhaft an, gibt es an dieser Stelle ein Problem: CPU = Prozessor/Strom, DRAM = Arbeitsspeicher, VGA = Grafik, BOOT = kein Startlaufwerk.",
-      "specs": [["CPU", "Prozessor fehlt / defekt / kein CPU-Strom"], ["DRAM", "kein oder falsch sitzender RAM"], ["VGA", "keine Grafikausgabe"], ["BOOT", "kein Startlaufwerk gefunden"]]
-    }
+  "power": {
+   "name": "Stromversorgung",
+   "color": "#eab308"
+  },
+  "pcie": {
+   "name": "Erweiterung",
+   "color": "#a855f7"
+  },
+  "storage": {
+   "name": "Massenspeicher",
+   "color": "#3b82f6"
+  },
+  "pch": {
+   "name": "Chipsatz",
+   "color": "#f97316"
+  },
+  "rom": {
+   "name": "Firmware / CMOS",
+   "color": "#06b6d4"
+  },
+  "clk": {
+   "name": "Takt",
+   "color": "#f59e0b"
+  },
+  "io": {
+   "name": "Ein-/Ausgabe",
+   "color": "#94a3b8"
+  },
+  "board": {
+   "name": "Übersicht",
+   "color": "#38bdf8"
   }
+ },
+ "cpuModels": {
+  "i3-13100": {
+   "family": "Intel Core",
+   "name": "i3-13100",
+   "code": "13. Generation (Raptor Lake)",
+   "pCores": 4,
+   "eCores": 0,
+   "threads": 8,
+   "pBase": "3,4",
+   "pTurbo": "4,5",
+   "eBase": "–",
+   "eTurbo": "–",
+   "l2": "5 MB",
+   "l3": "12 MB",
+   "pbp": "60 W",
+   "mtp": "89 W",
+   "igpu": "Intel UHD 730",
+   "mem": "DDR5-4800",
+   "unlocked": false,
+   "l2p": "1,25 MB",
+   "l2e": "–"
+  },
+  "i5-13400": {
+   "family": "Intel Core",
+   "name": "i5-13400",
+   "code": "13. Generation (Raptor Lake)",
+   "pCores": 6,
+   "eCores": 4,
+   "threads": 16,
+   "pBase": "2,5",
+   "pTurbo": "4,6",
+   "eBase": "1,8",
+   "eTurbo": "3,3",
+   "l2": "9,5 MB",
+   "l3": "20 MB",
+   "pbp": "65 W",
+   "mtp": "148 W",
+   "igpu": "Intel UHD 730",
+   "mem": "DDR5-4800",
+   "unlocked": false,
+   "l2p": "1,25 MB",
+   "l2e": "2 MB"
+  },
+  "i5-13400F": {
+   "family": "Intel Core",
+   "name": "i5-13400F",
+   "code": "13. Generation (Raptor Lake)",
+   "pCores": 6,
+   "eCores": 4,
+   "threads": 16,
+   "pBase": "2,5",
+   "pTurbo": "4,6",
+   "eBase": "1,8",
+   "eTurbo": "3,3",
+   "l2": "9,5 MB",
+   "l3": "20 MB",
+   "pbp": "65 W",
+   "mtp": "148 W",
+   "igpu": null,
+   "mem": "DDR5-4800",
+   "unlocked": false,
+   "l2p": "1,25 MB",
+   "l2e": "2 MB"
+  },
+  "i7-14700K": {
+   "family": "Intel Core",
+   "name": "i7-14700K",
+   "code": "14. Generation (Raptor Lake Refresh)",
+   "pCores": 8,
+   "eCores": 12,
+   "threads": 28,
+   "pBase": "3,4",
+   "pTurbo": "5,6",
+   "eBase": "2,5",
+   "eTurbo": "4,3",
+   "l2": "28 MB",
+   "l3": "33 MB",
+   "pbp": "125 W",
+   "mtp": "253 W",
+   "igpu": "Intel UHD 770",
+   "mem": "DDR5-5600",
+   "unlocked": true,
+   "l2p": "2 MB",
+   "l2e": "4 MB"
+  },
+  "i9-14900K": {
+   "family": "Intel Core",
+   "name": "i9-14900K",
+   "code": "14. Generation (Raptor Lake Refresh)",
+   "pCores": 8,
+   "eCores": 16,
+   "threads": 32,
+   "pBase": "3,2",
+   "pTurbo": "6,0",
+   "eBase": "2,4",
+   "eTurbo": "4,4",
+   "l2": "32 MB",
+   "l3": "36 MB",
+   "pbp": "125 W",
+   "mtp": "253 W",
+   "igpu": "Intel UHD 770",
+   "mem": "DDR5-5600",
+   "unlocked": true,
+   "l2p": "2 MB",
+   "l2e": "4 MB"
+  }
+ },
+ "items": {
+  "board": {
+   "title": "Mainboard GIGABYTE B760 DS3H GEN5",
+   "subtitle": "Hauptplatine im ATX-Format",
+   "cat": "board",
+   "desc": "Das Mainboard (Hauptplatine) verbindet alle Bauteile des Computers. Es verteilt den Strom, leitet die Daten zwischen CPU, Arbeitsspeicher, Grafikkarte und Laufwerken weiter und enthält die Firmware (UEFI), die den PC startet.",
+   "specs": [
+    [
+     "Formfaktor",
+     "ATX, 30,5 × 24,4 cm"
+    ],
+    [
+     "Chipsatz",
+     "Intel B760"
+    ],
+    [
+     "CPU-Sockel",
+     "LGA1700 (Intel Core 12.–14. Gen.)"
+    ],
+    [
+     "Arbeitsspeicher",
+     "4 × DDR5, max. 256 GB, Dual-Channel"
+    ],
+    [
+     "Steckplätze",
+     "1 × PCIe 5.0 x16, 4 × PCIe 3.0 x1"
+    ],
+    [
+     "Laufwerke",
+     "2 × M.2 (PCIe 4.0 x4), 4 × SATA 6 Gb/s"
+    ],
+    [
+     "Spannungswandler",
+     "8+2+1 Phasen"
+    ],
+    [
+     "Platine",
+     "6 Lagen (Layer)"
+    ],
+    [
+     "BIOS",
+     "128 Mbit Flash, AMI UEFI"
+    ]
+   ]
+  },
+  "socket": {
+   "title": "CPU-Sockel LGA1700",
+   "subtitle": "Fassung für den Prozessor",
+   "cat": "cpu",
+   "desc": "LGA heißt „Land Grid Array“: Die 1700 feinen Federkontakte sitzen im Sockel, der Prozessor hat nur flache Kontaktflächen. Ein Stahlbügel (Lastplatte) mit Hebel drückt die CPU gleichmäßig auf die Kontakte. Die Kontakte sind sehr empfindlich – nie berühren!",
+   "specs": [
+    [
+     "Kontakte",
+     "1700 Federkontakte"
+    ],
+    [
+     "Passende CPUs",
+     "Intel Core 12., 13. und 14. Generation"
+    ],
+    [
+     "CPU-Größe",
+     "45 × 37,5 mm"
+    ],
+    [
+     "Kühler-Lochabstand",
+     "78 × 78 mm"
+    ],
+    [
+     "Anbindung",
+     "Speicher, PCIe 5.0 x16, M.2 und DMI direkt an der CPU"
+    ]
+   ],
+   "tip": "Typischer Fehler: verbogene Kontakte durch schräges Einsetzen. Die CPU wird nur senkrecht eingelegt – Kerben und Dreieck zeigen die Richtung."
+  },
+  "cpu": {
+   "title": "Prozessor (CPU)",
+   "subtitle": "Central Processing Unit – das Rechenwerk",
+   "cat": "cpu",
+   "removable": true,
+   "desc": "Die CPU führt die Befehle der Programme aus. Moderne Intel-CPUs haben zwei Kernarten: Leistungskerne (P-Cores) für schwere Aufgaben und Effizienzkerne (E-Cores) für Hintergrundarbeit. Der Cache ist ein sehr schneller Zwischenspeicher direkt im Prozessor.",
+   "tip": "Taktfrequenz = Basistakt (BCLK, 100 MHz) × Multiplikator. Beispiel: 100 MHz × 46 = 4,6 GHz. K-Modelle haben einen freien Multiplikator, auf dem B760-Chipsatz kann man ihn aber nicht übertakten."
+  },
+  "cooler": {
+   "title": "CPU-Kühler",
+   "subtitle": "Boxed-Kühler mit Lüfter",
+   "cat": "cpu",
+   "removable": true,
+   "desc": "Der Kühler nimmt die Wärme der CPU über eine Kupferplatte auf und gibt sie über Aluminium-Lamellen an die Luft ab. Zwischen CPU und Kühler kommt Wärmeleitpaste, damit keine Luftspalten bleiben. Der Lüfter wird am Anschluss CPU_FAN angeschlossen.",
+   "specs": [
+    [
+     "Befestigung",
+     "4 Push-Pins, 78 × 78 mm"
+    ],
+    [
+     "Lüfteranschluss",
+     "CPU_FAN, 4-Pin PWM"
+    ],
+    [
+     "Kontaktfläche",
+     "Kupfer mit Wärmeleitpaste"
+    ]
+   ],
+   "tip": "Ohne Kühler schaltet sich die CPU nach wenigen Sekunden ab (Überhitzungsschutz)."
+  },
+  "vrm": {
+   "title": "Spannungswandler (VRM)",
+   "subtitle": "Voltage Regulator Module, 8+2+1 Phasen",
+   "cat": "power",
+   "desc": "Das Netzteil liefert 12 V. Die CPU braucht aber nur etwa 0,7 bis 1,5 V – dafür sehr viel Strom. Das VRM wandelt die Spannung um. Jede Phase besteht aus MOSFETs (Schalter), einer Spule (Choke) und Kondensatoren. Die Kühlkörper führen die Abwärme ab.",
+   "specs": [
+    [
+     "Phasen",
+     "8+2+1"
+    ],
+    [
+     "Eingang",
+     "12 V vom 8-Pin-Stecker (ATX_12V_2X4)"
+    ],
+    [
+     "Ausgang",
+     "CPU-Kernspannung (Vcore) ca. 0,7–1,5 V"
+    ],
+    [
+     "Bauteile",
+     "Spulen, MOSFETs, Feststoffkondensatoren, PWM-Controller"
+    ]
+   ],
+   "tip": "Mehr Phasen verteilen die Last – die Spannung wird stabiler und die Bauteile bleiben kühler."
+  },
+  "eps8": {
+   "title": "8-Pin CPU-Stromanschluss",
+   "subtitle": "ATX_12V_2X4 (EPS)",
+   "cat": "power",
+   "removable": true,
+   "desc": "Über diesen Stecker bekommt das VRM die 12 V für den Prozessor. Ohne diesen Stecker startet der PC nicht, obwohl die Lüfter vielleicht kurz anlaufen.",
+   "specs": [
+    [
+     "Pins",
+     "8 (4 × +12 V gelb, 4 × Masse schwarz)"
+    ],
+    [
+     "Versorgt",
+     "nur die CPU (über das VRM)"
+    ]
+   ]
+  },
+  "atx24": {
+   "title": "24-Pin ATX-Hauptstromanschluss",
+   "subtitle": "Stromversorgung des Mainboards",
+   "cat": "power",
+   "removable": true,
+   "desc": "Der Hauptstecker vom Netzteil. Er liefert alle Grundspannungen und enthält auch Signalleitungen: Mit PS_ON schaltet das Mainboard das Netzteil ein, über Power Good meldet das Netzteil „Spannung stabil“.",
+   "specs": [
+    [
+     "+3,3 V",
+     "orange"
+    ],
+    [
+     "+5 V",
+     "rot"
+    ],
+    [
+     "+12 V",
+     "gelb"
+    ],
+    [
+     "−12 V",
+     "blau"
+    ],
+    [
+     "+5 V Standby (5VSB)",
+     "lila – auch bei ausgeschaltetem PC aktiv"
+    ],
+    [
+     "PS_ON",
+     "grün – Einschaltsignal"
+    ],
+    [
+     "Power Good",
+     "grau – Netzteil bereit"
+    ],
+    [
+     "Masse (GND)",
+     "schwarz"
+    ]
+   ]
+  },
+  "ramslots": {
+   "title": "DDR5-Steckplätze",
+   "subtitle": "DIMM-Slots A1, A2, B1, B2",
+   "cat": "ram",
+   "desc": "Vier Steckplätze in zwei Kanälen (A und B). Im Dual-Channel-Betrieb greift die CPU gleichzeitig auf beide Kanäle zu – das verdoppelt die Bandbreite. Bei zwei Modulen gehören sie laut Handbuch in DDR5_A2 und DDR5_B2.",
+   "specs": [
+    [
+     "Anzahl",
+     "4 × DIMM, 288 Kontakte"
+    ],
+    [
+     "Maximal",
+     "256 GB (64 GB pro Modul)"
+    ],
+    [
+     "Takt",
+     "4800 MT/s Standard, bis 7600 MT/s (OC)"
+    ],
+    [
+     "Belegung 1 Modul",
+     "DDR5_A2"
+    ],
+    [
+     "Belegung 2 Module",
+     "DDR5_A2 + DDR5_B2"
+    ]
+   ]
+  },
+  "ram": {
+   "title": "Arbeitsspeicher DDR5",
+   "subtitle": "16 GB DDR5-5600 DIMM",
+   "cat": "ram",
+   "removable": true,
+   "desc": "Der Arbeitsspeicher (RAM) hält die Programme und Daten, die gerade benutzt werden. Er ist viel schneller als eine SSD, verliert aber beim Ausschalten alle Daten (flüchtiger Speicher). Bei DDR5 sitzt ein eigener Spannungsregler (PMIC) auf dem Modul.",
+   "specs": [
+    [
+     "Typ",
+     "DDR5 SDRAM, 288 Pins"
+    ],
+    [
+     "Kapazität",
+     "16 GB (8 Chips × 16 Gbit, 1Rx8)"
+    ],
+    [
+     "Geschwindigkeit",
+     "5600 MT/s (PC5-44800)"
+    ],
+    [
+     "Latenz",
+     "CL40"
+    ],
+    [
+     "Spannung",
+     "1,1 V"
+    ],
+    [
+     "Besonderheiten",
+     "PMIC, On-Die-ECC, 2 × 32-Bit-Subkanäle"
+    ]
+   ],
+   "tip": "Die Kerbe in den Kontakten verhindert falsches Einstecken. DDR4 passt mechanisch nicht in einen DDR5-Steckplatz."
+  },
+  "pcie16": {
+   "title": "PCIe 5.0 x16 (PCIEX16)",
+   "subtitle": "Steckplatz für die Grafikkarte",
+   "cat": "pcie",
+   "desc": "Dieser Steckplatz ist direkt mit der CPU verbunden und hat 16 Datenleitungen (Lanes). Mit PCIe 5.0 überträgt jede Lane 32 GT/s. Eine Edelstahl-Verstärkung trägt schwere Grafikkarten.",
+   "specs": [
+    [
+     "Anbindung",
+     "CPU, 16 Lanes"
+    ],
+    [
+     "Standard",
+     "PCIe 5.0 – 32 GT/s pro Lane"
+    ],
+    [
+     "Bandbreite",
+     "ca. 64 GB/s pro Richtung"
+    ]
+   ]
+  },
+  "pcie1": {
+   "title": "PCIe 3.0 x1 Steckplätze",
+   "subtitle": "PCIEX1_1, PCIEX1_3 bis PCIEX1_5",
+   "cat": "pcie",
+   "desc": "Diese Steckplätze sind mechanisch so lang wie x16, haben aber nur eine Lane und hängen am Chipsatz. Sie eignen sich für Netzwerk-, Sound- oder Capture-Karten. Eine Grafikkarte würde hier stark gebremst.",
+   "specs": [
+    [
+     "Anbindung",
+     "Chipsatz B760, 1 Lane"
+    ],
+    [
+     "Standard",
+     "PCIe 3.0 – 8 GT/s"
+    ],
+    [
+     "Bandbreite",
+     "ca. 1 GB/s pro Richtung"
+    ]
+   ]
+  },
+  "gpu": {
+   "title": "Grafikkarte (Beispiel)",
+   "subtitle": "Dedizierte GPU mit eigenem Speicher",
+   "cat": "pcie",
+   "removable": true,
+   "desc": "Die Grafikkarte berechnet das Bild und gibt es über HDMI oder DisplayPort aus. Sie hat einen eigenen Grafikprozessor (GPU) und eigenen schnellen Speicher (VRAM). Ohne Grafikkarte kann die integrierte Grafik der CPU das Bild liefern – aber nur bei CPUs ohne „F“.",
+   "specs": [
+    [
+     "Schnittstelle",
+     "PCIe x16"
+    ],
+    [
+     "Grafikspeicher",
+     "8 GB GDDR6"
+    ],
+    [
+     "Strom",
+     "PCIe-Slot (max. 75 W) + 8-Pin-PCIe-Stecker"
+    ],
+    [
+     "Ausgänge",
+     "3 × DisplayPort, 1 × HDMI"
+    ]
+   ]
+  },
+  "m2a": {
+   "title": "M.2-Steckplatz M2A_CPU",
+   "subtitle": "für NVMe-SSDs, direkt an der CPU",
+   "cat": "storage",
+   "desc": "M.2 ist ein kleiner Steckplatz für SSDs. M2A_CPU ist direkt mit vier PCIe-Lanes der CPU verbunden – das ist der schnellste Platz für das Systemlaufwerk. Über der SSD sitzt ein Kühlkörper.",
+   "specs": [
+    [
+     "Anbindung",
+     "CPU, PCIe 4.0 x4"
+    ],
+    [
+     "Bandbreite",
+     "ca. 8 GB/s"
+    ],
+    [
+     "Längen",
+     "2280 und 22110 (M-Key)"
+    ]
+   ],
+   "tip": "Zum Ein- und Ausbauen der SSD muss zuerst der M.2-Kühlkörper ab."
+  },
+  "m2p": {
+   "title": "M.2-Steckplatz M2P_SB",
+   "subtitle": "für NVMe-SSDs, über den Chipsatz",
+   "cat": "storage",
+   "desc": "Der zweite M.2-Platz hängt am Chipsatz. Er ist ebenfalls PCIe 4.0 x4, teilt sich aber die Verbindung zur CPU (DMI) mit USB, SATA und Netzwerk.",
+   "specs": [
+    [
+     "Anbindung",
+     "Chipsatz B760, PCIe 4.0 x4"
+    ],
+    [
+     "Länge",
+     "2280 (M-Key)"
+    ]
+   ]
+  },
+  "nvme": {
+   "title": "NVMe-SSD (M.2 2280)",
+   "subtitle": "Flash-Speicher über PCIe",
+   "cat": "storage",
+   "removable": true,
+   "desc": "Eine NVMe-SSD speichert Daten dauerhaft in NAND-Flash-Chips. Ein Controller verwaltet die Daten, ein kleiner DRAM-Cache beschleunigt die Zugriffe. NVMe nutzt direkt PCIe-Lanes und ist dadurch viel schneller als SATA.",
+   "specs": [
+    [
+     "Formfaktor",
+     "M.2 2280 (22 × 80 mm)"
+    ],
+    [
+     "Schnittstelle",
+     "PCIe 4.0 x4, Protokoll NVMe"
+    ],
+    [
+     "Lesen",
+     "bis ca. 7000 MB/s"
+    ],
+    [
+     "Speicherzellen",
+     "3D-TLC-NAND (3 Bit pro Zelle)"
+    ],
+    [
+     "Bauteile",
+     "Controller, DRAM-Cache, NAND-Flash"
+    ]
+   ]
+  },
+  "m2hs": {
+   "title": "M.2-Kühlkörper",
+   "subtitle": "Kühlung für die NVMe-SSD",
+   "cat": "storage",
+   "removable": true,
+   "desc": "Schnelle SSDs werden heiß. Wird der Controller zu warm, drosselt er die Geschwindigkeit (Thermal Throttling). Ein Wärmeleitpad überträgt die Wärme auf den Aluminium-Kühlkörper.",
+   "tip": "Vor dem Einbau die Schutzfolie vom Wärmeleitpad abziehen!"
+  },
+  "chipset": {
+   "title": "Chipsatz Intel B760 (PCH)",
+   "subtitle": "Platform Controller Hub",
+   "cat": "pch",
+   "desc": "Der Chipsatz ist der Verteiler für alles, was nicht direkt an der CPU hängt: SATA, USB, Netzwerk, Audio, die x1-Steckplätze und den zweiten M.2-Platz. Er erzeugt auch den Systemtakt und enthält die Echtzeituhr. Mit der CPU ist er über den DMI-Link verbunden.",
+   "specs": [
+    [
+     "Verbindung zur CPU",
+     "DMI 4.0 x4 (ca. 8 GB/s)"
+    ],
+    [
+     "Anschlüsse",
+     "SATA, USB, PCIe-Lanes, LAN, HD Audio, SPI, eSPI"
+    ],
+    [
+     "Takt",
+     "erzeugt den Basistakt BCLK = 100 MHz"
+    ],
+    [
+     "Leistungsaufnahme",
+     "ca. 6 W"
+    ]
+   ],
+   "tip": "Alle Geräte am Chipsatz teilen sich die DMI-Verbindung – sie kann zum Engpass werden."
+  },
+  "sata": {
+   "title": "SATA-Anschlüsse",
+   "subtitle": "4 × SATA 6 Gb/s (gewinkelt)",
+   "cat": "storage",
+   "desc": "An SATA werden 2,5\"-SSDs, Festplatten (HDD) und optische Laufwerke angeschlossen. Die Anschlüsse sind seitlich gewinkelt, damit die Kabel nicht mit langen Grafikkarten kollidieren.",
+   "specs": [
+    [
+     "Anzahl",
+     "4"
+    ],
+    [
+     "Geschwindigkeit",
+     "6 Gbit/s (ca. 550 MB/s nutzbar)"
+    ],
+    [
+     "RAID",
+     "0, 1, 5, 10"
+    ],
+    [
+     "Anbindung",
+     "Chipsatz"
+    ]
+   ]
+  },
+  "bios": {
+   "title": "BIOS-/UEFI-Chip (M_BIOS)",
+   "subtitle": "128-Mbit-SPI-Flash",
+   "cat": "rom",
+   "desc": "Dieser Flash-Speicher enthält die Firmware (UEFI). Nach dem Einschalten holt sich die CPU hier ihre ersten Befehle, prüft die Hardware (POST) und startet anschließend das Betriebssystem. Der Inhalt bleibt ohne Strom erhalten.",
+   "specs": [
+    [
+     "Größe",
+     "128 Mbit = 16 MB"
+    ],
+    [
+     "Schnittstelle",
+     "SPI (seriell)"
+    ],
+    [
+     "Firmware",
+     "AMI UEFI BIOS"
+    ],
+    [
+     "Update",
+     "Q-Flash, Q-Flash Plus"
+    ]
+   ]
+  },
+  "cmos": {
+   "title": "CMOS-Batterie",
+   "subtitle": "Knopfzelle CR2032",
+   "cat": "rom",
+   "removable": true,
+   "desc": "Die Batterie versorgt die Echtzeituhr (RTC) und den kleinen CMOS-Speicher im Chipsatz, wenn der PC vom Strom getrennt ist. Dort liegen Datum, Uhrzeit und die BIOS-Einstellungen.",
+   "specs": [
+    [
+     "Typ",
+     "CR2032, Lithium"
+    ],
+    [
+     "Spannung",
+     "3 V"
+    ],
+    [
+     "Lebensdauer",
+     "mehrere Jahre"
+    ]
+   ],
+   "tip": "Ist die Batterie leer, stimmt die Uhrzeit nicht mehr und das BIOS lädt Standardwerte."
+  },
+  "clrcmos": {
+   "title": "Clear-CMOS-Jumper",
+   "subtitle": "BIOS-Einstellungen zurücksetzen",
+   "cat": "rom",
+   "desc": "Werden die beiden Kontakte kurz überbrückt, löscht das Mainboard die BIOS-Einstellungen und setzt sie auf Werkseinstellung zurück. Vorher PC ausschalten und Netzstecker ziehen.",
+   "specs": [
+    [
+     "Bauform",
+     "2-Pin-Jumper"
+    ],
+    [
+     "Funktion",
+     "setzt CMOS-Einstellungen zurück"
+    ]
+   ]
+  },
+  "crystal": {
+   "title": "Quarze (Taktgeber)",
+   "subtitle": "RTC-Quarz und Systemquarz",
+   "cat": "clk",
+   "desc": "Ein Quarz schwingt sehr gleichmäßig und gibt so den Takt vor. Der 32,768-kHz-Quarz treibt die Echtzeituhr (2¹⁵ Schwingungen = 1 Sekunde). Der Systemquarz am Chipsatz ist die Grundlage für den 100-MHz-Basistakt (BCLK), aus dem CPU-, Speicher- und PCIe-Takt abgeleitet werden.",
+   "specs": [
+    [
+     "RTC-Quarz",
+     "32,768 kHz"
+    ],
+    [
+     "Systemtakt",
+     "BCLK 100 MHz (vom Chipsatz)"
+    ],
+    [
+     "CPU-Takt",
+     "BCLK × Multiplikator"
+    ]
+   ]
+  },
+  "superio": {
+   "title": "Super-I/O-Chip (iTE)",
+   "subtitle": "Überwachung und alte Schnittstellen",
+   "cat": "io",
+   "desc": "Der Super-I/O-Chip misst Temperaturen und Spannungen und regelt die Lüfter. Außerdem steuert er ältere Schnittstellen wie PS/2 und die serielle Schnittstelle (COM).",
+   "specs": [
+    [
+     "Hersteller",
+     "iTE"
+    ],
+    [
+     "Funktionen",
+     "Lüftersteuerung, Temperatur- und Spannungsüberwachung, PS/2, COM"
+    ],
+    [
+     "Anbindung",
+     "eSPI am Chipsatz"
+    ]
+   ]
+  },
+  "codec": {
+   "title": "Audio-Codec",
+   "subtitle": "Realtek High Definition Audio",
+   "cat": "io",
+   "desc": "Der Codec wandelt digitale Audiodaten in analoge Signale für Lautsprecher um (D/A) und Mikrofonsignale in digitale Daten (A/D). Der Audiobereich ist auf der Platine abgetrennt, damit weniger Störungen entstehen.",
+   "specs": [
+    [
+     "Kanäle",
+     "2 / 4 / 5.1 / 7.1"
+    ],
+    [
+     "Digital",
+     "S/PDIF Out"
+    ],
+    [
+     "Anbindung",
+     "HD-Audio-Bus am Chipsatz"
+    ]
+   ]
+  },
+  "lan": {
+   "title": "Netzwerk-Chip",
+   "subtitle": "Realtek Gigabit-LAN",
+   "cat": "io",
+   "desc": "Der LAN-Chip stellt die kabelgebundene Netzwerkverbindung über die RJ-45-Buchse her.",
+   "specs": [
+    [
+     "Geschwindigkeit",
+     "10 / 100 / 1000 Mbit/s"
+    ],
+    [
+     "Anbindung",
+     "PCIe-Lane am Chipsatz"
+    ],
+    [
+     "Buchse",
+     "RJ-45"
+    ]
+   ]
+  },
+  "usbhub": {
+   "title": "USB-2.0-Hub-Chip",
+   "subtitle": "erweitert USB-2.0-Anschlüsse",
+   "cat": "io",
+   "desc": "Ein Hub-Chip verteilt einen USB-Anschluss des Chipsatzes auf mehrere Ports – hier für die internen USB-2.0-Header.",
+   "specs": [
+    [
+     "Funktion",
+     "1 USB-Port → mehrere Ports"
+    ],
+    [
+     "Versorgt",
+     "interne USB-2.0-Header"
+    ]
+   ]
+  },
+  "io": {
+   "title": "I/O-Blende (Rückseite)",
+   "subtitle": "Anschlüsse nach außen",
+   "cat": "io",
+   "desc": "Hier werden Bildschirm, Tastatur, Maus, Netzwerk und Audio angeschlossen. HDMI und DisplayPort funktionieren nur mit einer CPU, die eine integrierte Grafik hat.",
+   "specs": [
+    [
+     "PS/2",
+     "1 × Tastatur/Maus"
+    ],
+    [
+     "USB-C",
+     "1 × USB 3.2 Gen 2x2 (20 Gbit/s)"
+    ],
+    [
+     "USB-A rot",
+     "1 × USB 3.2 Gen 2 (10 Gbit/s)"
+    ],
+    [
+     "USB 2.0",
+     "4 ×"
+    ],
+    [
+     "Bild",
+     "1 × HDMI, 1 × DisplayPort"
+    ],
+    [
+     "Netzwerk",
+     "1 × RJ-45 (1 Gbit/s)"
+    ],
+    [
+     "Audio",
+     "3 × Klinke"
+    ]
+   ]
+  },
+  "fpanel": {
+   "title": "Front-Panel-Header (F_PANEL)",
+   "subtitle": "Taster und LEDs am Gehäuse",
+   "cat": "io",
+   "desc": "Hier werden Einschalt- und Reset-Taster sowie Power-LED und Festplatten-LED des Gehäuses angeschlossen. Drückt man den Einschalter, schließt sich ein Kontakt – das Mainboard schaltet das Netzteil über PS_ON ein.",
+   "specs": [
+    [
+     "Anschlüsse",
+     "PW (Power-Taster), RES (Reset), PLED, HD (HDD-LED), Speaker"
+    ]
+   ]
+  },
+  "faudio": {
+   "title": "Front-Audio (F_AUDIO)",
+   "subtitle": "Kopfhörer und Mikrofon vorne",
+   "cat": "io",
+   "desc": "Anschluss für die Audiobuchsen an der Gehäusefront (HD Audio).",
+   "specs": [
+    [
+     "Pins",
+     "2 × 5 (ein Pin fehlt als Kodierung)"
+    ]
+   ]
+  },
+  "fusb": {
+   "title": "USB-2.0-Header (F_USB1/2)",
+   "subtitle": "für USB-Ports am Gehäuse",
+   "cat": "io",
+   "desc": "Jeder Header versorgt zwei USB-2.0-Anschlüsse an der Gehäusefront.",
+   "specs": [
+    [
+     "Pins",
+     "2 × 5 (9 belegt)"
+    ],
+    [
+     "Ports",
+     "je 2 × USB 2.0"
+    ]
+   ]
+  },
+  "fu32": {
+   "title": "USB-3.2-Gen-1-Header (F_U32)",
+   "subtitle": "für USB-3-Ports am Gehäuse",
+   "cat": "io",
+   "desc": "19-poliger Anschluss für zwei USB-3.2-Gen-1-Ports (5 Gbit/s) an der Gehäusefront.",
+   "specs": [
+    [
+     "Pins",
+     "19"
+    ],
+    [
+     "Ports",
+     "2 × USB 3.2 Gen 1"
+    ]
+   ]
+  },
+  "fu32c": {
+   "title": "USB-C-Header (F_U32C)",
+   "subtitle": "USB-C an der Gehäusefront",
+   "cat": "io",
+   "desc": "Interner Anschluss für einen USB-C-Port am Gehäuse.",
+   "specs": [
+    [
+     "Standard",
+     "USB 3.2 Gen 1 (5 Gbit/s)"
+    ]
+   ]
+  },
+  "com": {
+   "title": "Serielle Schnittstelle (COM)",
+   "subtitle": "RS-232",
+   "cat": "io",
+   "desc": "Alte, aber in der Industrie und bei Netzwerkgeräten (Konsolenkabel) noch genutzte Schnittstelle. Wird über eine Slotblende nach außen geführt.",
+   "specs": [
+    [
+     "Standard",
+     "RS-232"
+    ],
+    [
+     "Steuerung",
+     "Super-I/O-Chip"
+    ]
+   ]
+  },
+  "tpm": {
+   "title": "TPM-Header (SPI_TPM)",
+   "subtitle": "für ein Trusted Platform Module",
+   "cat": "rom",
+   "desc": "Hier kann ein TPM-2.0-Modul eingesteckt werden. Ein TPM speichert Schlüssel sicher, z. B. für BitLocker. Windows 11 nutzt meist das in der CPU eingebaute fTPM (Intel PTT), sodass kein Modul nötig ist.",
+   "specs": [
+    [
+     "Modul",
+     "GC-TPM2.0 SPI V2"
+    ],
+    [
+     "Alternative",
+     "Intel PTT (Firmware-TPM)"
+    ]
+   ]
+  },
+  "fans": {
+   "title": "Lüfteranschlüsse",
+   "subtitle": "4-Pin PWM",
+   "cat": "io",
+   "desc": "An den 4-Pin-Anschlüssen werden CPU- und Gehäuselüfter angeschlossen. Das Mainboard regelt die Drehzahl per PWM-Signal je nach Temperatur.",
+   "specs": [
+    [
+     "Anschlüsse",
+     "CPU_FAN, CPU_OPT, SYS_FAN1, SYS_FAN2A, SYS_FAN2B, SYS_FAN3_PUMP"
+    ],
+    [
+     "Pins",
+     "Masse, 12 V, Drehzahl (Tacho), PWM"
+    ]
+   ]
+  },
+  "rgb": {
+   "title": "RGB-Header",
+   "subtitle": "LED-Streifen",
+   "cat": "io",
+   "desc": "D_LED-Anschlüsse (5 V, 3 Pins) steuern adressierbare LED-Streifen, bei denen jede LED einzeln leuchten kann. LED_C-Anschlüsse (12 V, 4 Pins) steuern einfache RGB-Streifen.",
+   "specs": [
+    [
+     "D_LED1/2",
+     "5 V, adressierbar"
+    ],
+    [
+     "LED_C1/2",
+     "12 V RGB"
+    ]
+   ]
+  },
+  "spdif": {
+   "title": "S/PDIF-Ausgang",
+   "subtitle": "digitaler Audioausgang",
+   "cat": "io",
+   "desc": "Gibt Audio digital aus, z. B. an einen Verstärker.",
+   "specs": []
+  },
+  "qflash": {
+   "title": "Q-Flash-Plus-Taster",
+   "subtitle": "BIOS-Update ohne CPU",
+   "cat": "rom",
+   "desc": "Mit diesem Taster lässt sich das BIOS von einem USB-Stick aktualisieren – sogar ohne CPU und RAM. Das ist praktisch, wenn eine neue CPU erst nach einem BIOS-Update erkannt wird.",
+   "specs": [
+    [
+     "Kontroll-LED",
+     "QFLED blinkt während des Updates"
+    ]
+   ]
+  },
+  "rstsw": {
+   "title": "Reset-Taster",
+   "subtitle": "Neustart auf dem Board",
+   "cat": "io",
+   "desc": "Startet den PC neu – praktisch beim Testaufbau ohne Gehäuse.",
+   "specs": []
+  },
+  "rst": {
+   "title": "Reset-Jumper",
+   "subtitle": "Neustart über Jumper",
+   "cat": "io",
+   "desc": "Zwei Pins zum Neustarten, z. B. mit einem Schraubendreher beim offenen Aufbau.",
+   "specs": []
+  },
+  "debugled": {
+   "title": "Status-LEDs (Debug-LEDs)",
+   "subtitle": "CPU · DRAM · VGA · BOOT",
+   "cat": "rom",
+   "desc": "Während des Selbsttests (POST) leuchten die LEDs nacheinander auf. Bleibt eine LED dauerhaft an, gibt es an dieser Stelle ein Problem: CPU = Prozessor/Strom, DRAM = Arbeitsspeicher, VGA = Grafik, BOOT = kein Startlaufwerk.",
+   "specs": [
+    [
+     "CPU",
+     "Prozessor fehlt / defekt / kein CPU-Strom"
+    ],
+    [
+     "DRAM",
+     "kein oder falsch sitzender RAM"
+    ],
+    [
+     "VGA",
+     "keine Grafikausgabe"
+    ],
+    [
+     "BOOT",
+     "kein Startlaufwerk gefunden"
+    ]
+   ]
+  }
+ }
 }

@@ -7,6 +7,7 @@ import { buildCPU, buildCooler, buildRAM, buildGPU, buildNVMe, buildM2Heatsink, 
 import { setAniso } from './textures.js';
 import { createFlow, BUSES, BUS_TYPES } from './flow.js';
 import { bootSteps, ROUTES, SCENARIOS, DEFAULT_LAYOUT } from './sim.js';
+import { PAGES, PAGE_OF } from './details.js';
 
 const DATA = await (await fetch('data/components.json')).json();
 const $ = (s) => document.querySelector(s);
@@ -285,6 +286,7 @@ function select(id, focus = true) {
     const d = document.createElement('div'); d.className = 'mini-note'; d.textContent = 'Installierte BIOS-Version: ' + (faults.biosOld ? 'F2 (alt)' : 'F9 (aktuell)'); extra.appendChild(d);
   }
   $('#specs-grid').innerHTML = specs.map(([k, v]) => `<div class="spec"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('');
+  if (PAGE_OF[id]) action('📖 Mehr erfahren – ' + PAGES.find(p => p.id === PAGE_OF[id]).title, () => openDetail(PAGE_OF[id], id), 'more');
   const ps = parts.filter(p => p.info === id);
   ps.forEach(p => action((p.slot ? '⬆ Entnehmen' : '⬇ Einsetzen') + (ps.length > 1 ? ` (${p.label})` : ''), () => { toggle(p); setTimeout(() => select(id, false), 50); }));
   $('#inspector').classList.add('open');
@@ -676,6 +678,132 @@ $('#scen-list').innerHTML = SCENARIOS.map(d => `
   </button>`).join('');
 $('#scen-list').querySelectorAll('.scen-card').forEach(b => b.onclick = () => startScenario(SCENARIOS.find(x => x.id === b.dataset.s)));
 
+
+// ================================================================ Lexikon / Detailseiten
+let detailMode = 'simple';
+try { detailMode = localStorage.getItem('mb3d-mode') || 'simple'; } catch (e) { }
+let detailFrom = null;
+const fmt = (n, d = 1) => n.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+$('#d-nav').innerHTML = `<h4>Themen</h4>` + PAGES.map(p => `<button data-p="${p.id}" style="--c:${DATA.categories[p.cat]?.color || '#38bdf8'}"><i></i>${esc(p.title)}</button>`).join('');
+$('#d-nav').querySelectorAll('button').forEach(b => b.onclick = () => openDetail(b.dataset.p));
+function openDetail(pid, fromId) {
+  const pg = PAGES.find(p => p.id === pid) || PAGES[0];
+  if (fromId !== undefined) detailFrom = fromId;
+  const col = DATA.categories[pg.cat]?.color || '#38bdf8';
+  const el = $('#detail'); el.hidden = false; el.style.setProperty('--accent', col);
+  document.querySelectorAll('#d-nav button').forEach(b => b.classList.toggle('active', b.dataset.p === pg.id));
+  const art = $('#d-article');
+  art.innerHTML = `
+    <div class="d-cat">${esc(DATA.categories[pg.cat]?.name || '')}</div>
+    <h1>${esc(pg.title)}</h1>
+    <p class="d-lead">${pg.lead}</p>
+    <div class="d-toc">${pg.sections.map((s, i) => `<a href="#" data-s="${i}" class="${s.expert ? 'expert' : ''}">${esc(s.h)}</a>`).join('')}<a href="#" data-s="quiz">Kontrollfragen</a></div>
+    ${pg.sections.map((s, i) => `<section id="d-s${i}" class="${s.expert ? 'expert' : ''}"><h2>${esc(s.h)}${s.expert ? ' <span class="xp">Experte</span>' : ''}</h2>${s.html}</section>`).join('')}
+    <section id="d-squiz" class="quiz"><h2>Kontrollfragen</h2>${pg.quiz.map((q, i) => `<details><summary><b>${i + 1}.</b> ${esc(q[0])}</summary><p>${esc(q[1])}</p></details>`).join('')}</section>
+    <div class="d-foot">
+      <button class="d-btn" id="d-show3d">🔍 Im 3D-Modell zeigen</button>
+      ${PAGES.indexOf(pg) < PAGES.length - 1 ? `<button class="d-btn" id="d-next">Nächstes Thema: ${esc(PAGES[PAGES.indexOf(pg) + 1].title)} →</button>` : ''}
+    </div>`;
+  art.scrollTop = 0;
+  art.querySelectorAll('.d-toc a').forEach(a => a.onclick = (e) => { e.preventDefault(); art.querySelector('#d-s' + a.dataset.s)?.scrollIntoView({ behavior: 'smooth' }); });
+  $('#d-show3d').onclick = () => { closeDetail(); const id = detailFrom && PAGE_OF[detailFrom] === pg.id ? detailFrom : pg.items[0]; select(id); };
+  $('#d-next')?.addEventListener('click', () => openDetail(PAGES[PAGES.indexOf(pg) + 1].id));
+  applyMode();
+  initWidgets(art, pg);
+  try { history.replaceState(null, '', '#lexikon-' + pg.id); } catch (e) { }
+}
+function closeDetail() { $('#detail').hidden = true; try { history.replaceState(null, '', location.pathname); } catch (e) { } }
+function applyMode() {
+  $('#detail').classList.toggle('expert-on', detailMode === 'expert');
+  document.querySelectorAll('.d-mode button').forEach(b => b.classList.toggle('active', b.dataset.mode === detailMode));
+}
+document.querySelectorAll('.d-mode button').forEach(b => b.onclick = () => { detailMode = b.dataset.mode; try { localStorage.setItem('mb3d-mode', detailMode); } catch (e) { } applyMode(); });
+$('#d-back').onclick = closeDetail;
+$('#d-print').onclick = () => { try { $('#detail').classList.add('expert-on'); document.querySelectorAll('#d-article details').forEach(d => d.open = true); window.print(); } catch (e) { toast('Drucken ist in dieser Ansicht nicht möglich – bitte über Docker/Browser öffnen.', 'warn'); } setTimeout(applyMode, 500); };
+$('#btn-lexikon').onclick = () => openDetail(selected && PAGE_OF[selected] ? PAGE_OF[selected] : 'board', selected);
+
+function initWidgets(root, pg) {
+  // CPU: Kernplan + Vergleichstabelle
+  const sel = root.querySelector('#cpu-model');
+  if (sel) {
+    sel.innerHTML = Object.keys(DATA.cpuModels).map(k => `<option value="${k}" ${k === cpuModelKey ? 'selected' : ''}>${DATA.cpuModels[k].family} ${DATA.cpuModels[k].name}</option>`).join('');
+    const draw = () => { root.querySelector('#cpu-map').innerHTML = coreMapHTML(DATA.cpuModels[sel.value]); };
+    sel.onchange = draw; draw();
+    const ms = Object.values(DATA.cpuModels);
+    root.querySelector('#cpu-table').innerHTML = `<div class="tbl-wrap"><table><thead><tr><th></th>${ms.map(m => `<th>${esc(m.name)}</th>`).join('')}</tr></thead><tbody>${[
+      ['Kerne (P + E)', m => m.eCores ? `${m.pCores} + ${m.eCores}` : `${m.pCores}`], ['Threads', m => m.threads], ['Basistakt P', m => m.pBase + ' GHz'], ['Turbo P', m => m.pTurbo + ' GHz'],
+      ['L2-Cache', m => m.l2], ['L3-Cache', m => m.l3], ['Leistung Basis / max.', m => `${m.pbp} / ${m.mtp}`], ['iGPU', m => m.igpu ? m.igpu.replace('Intel ', '') : '<b class="bad">keine</b>'], ['übertaktbar', m => m.unlocked ? 'ja (nur Z790)' : 'nein'],
+    ].map(([n, f]) => `<tr><td>${n}</td>${ms.map(m => `<td>${f(m)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  }
+  // Taktrechner
+  root.querySelectorAll('#clock-calc, #clock-calc2').forEach(c => {
+    c.innerHTML = `<div class="calc-h">Rechner: CPU-Takt</div>
+      <label>Basistakt <input type="number" min="90" max="110" step="1" value="100" data-k="b"> MHz</label>
+      <label>Multiplikator <input type="range" min="8" max="60" value="46" data-k="m"><output data-o="m">46</output></label>
+      <div class="calc-out"><b data-o="f"></b><span data-o="t"></span></div>`;
+    const upd = () => {
+      const b = +c.querySelector('[data-k=b]').value || 100, m = +c.querySelector('[data-k=m]').value;
+      c.querySelector('[data-o=m]').textContent = m;
+      const mhz = b * m;
+      c.querySelector('[data-o=f]').textContent = `${b} MHz × ${m} = ${fmt(mhz / 1000, 2)} GHz`;
+      c.querySelector('[data-o=t]').textContent = `= ${fmt(mhz / 1000, 2)} Milliarden Takte pro Sekunde · ein Takt dauert ${fmt(1000 / mhz, 3)} ns`;
+    };
+    c.querySelectorAll('input').forEach(i => i.oninput = upd); upd();
+  });
+  // RAM-Rechner
+  const rc = root.querySelector('#ram-calc');
+  if (rc) {
+    rc.innerHTML = `<div class="calc-h">Rechner: Speicherbandbreite und Latenz</div>
+      <label>Datenrate <select data-k="r">${[3200, 4800, 5600, 6000, 6400, 7200].map(v => `<option ${v === 5600 ? 'selected' : ''}>${v}</option>`).join('')}</select> MT/s</label>
+      <label>Kanäle <select data-k="c"><option value="1">1 (Single)</option><option value="2" selected>2 (Dual)</option></select></label>
+      <label>CL <input type="number" min="10" max="60" value="40" data-k="l"></label>
+      <div class="calc-out"><b data-o="bw"></b><span data-o="lat"></span></div>`;
+    const upd = () => {
+      const r = +rc.querySelector('[data-k=r]').value, ch = +rc.querySelector('[data-k=c]').value, cl = +rc.querySelector('[data-k=l]').value || 40;
+      rc.querySelector('[data-o=bw]').textContent = `${r} MT/s × 8 Byte × ${ch} = ${fmt(r * 8 * ch / 1000)} GB/s`;
+      rc.querySelector('[data-o=lat]').textContent = `Takt ${r / 2} MHz · Latenz: ${cl} × 2000 ÷ ${r} = ${fmt(cl * 2000 / r)} ns`;
+    };
+    rc.querySelectorAll('input,select').forEach(i => i.oninput = upd); upd();
+  }
+  // Strom-Rechner
+  const pc = root.querySelector('#power-calc');
+  if (pc) {
+    pc.innerHTML = `<div class="calc-h">Rechner: Wie viel Strom fließt zur CPU?</div>
+      <label>Leistung <input type="range" min="10" max="253" value="148" data-k="p"><output data-o="p"></output></label>
+      <label>Kernspannung <input type="range" min="0.7" max="1.5" step="0.05" value="1.2" data-k="u"><output data-o="u"></output></label>
+      <div class="calc-out"><b data-o="i"></b><span data-o="ph"></span></div>`;
+    const upd = () => {
+      const P = +pc.querySelector('[data-k=p]').value, U = +pc.querySelector('[data-k=u]').value;
+      pc.querySelector('[data-o=p]').textContent = P + ' W'; pc.querySelector('[data-o=u]').textContent = fmt(U, 2) + ' V';
+      pc.querySelector('[data-o=i]').textContent = `I = P ÷ U = ${P} W ÷ ${fmt(U, 2)} V = ${fmt(P / U, 0)} A`;
+      pc.querySelector('[data-o=ph]').textContent = `Bei 8 Phasen für die Kerne: ca. ${fmt(P / U / 8, 0)} A pro Phase. Vom Netzteil (12 V) kommen nur ca. ${fmt(P / 12, 1)} A.`;
+    };
+    pc.querySelectorAll('input').forEach(i => i.oninput = upd); upd();
+  }
+  // PCIe-Rechner
+  const qc = root.querySelector('#pcie-calc');
+  if (qc) {
+    const per = { 3: 0.985, 4: 1.969, 5: 3.938, 6: 7.563 };
+    qc.innerHTML = `<div class="calc-h">Rechner: PCIe-Bandbreite</div>
+      <label>Generation <select data-k="g">${[3, 4, 5, 6].map(v => `<option ${v === 5 ? 'selected' : ''} value="${v}">PCIe ${v}.0</option>`).join('')}</select></label>
+      <label>Lanes <select data-k="l">${[1, 4, 8, 16].map(v => `<option ${v === 16 ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+      <div class="calc-out"><b data-o="bw"></b><span data-o="ex"></span></div>`;
+    const upd = () => {
+      const g = +qc.querySelector('[data-k=g]').value, l = +qc.querySelector('[data-k=l]').value, bw = per[g] * l;
+      qc.querySelector('[data-o=bw]').textContent = `PCIe ${g}.0 x${l} ≈ ${fmt(bw)} GB/s pro Richtung`;
+      qc.querySelector('[data-o=ex]').textContent = `Ein 50-GB-Spiel ließe sich theoretisch in ${fmt(50 / bw)} s übertragen.`;
+    };
+    qc.querySelectorAll('select').forEach(i => i.oninput = upd); upd();
+  }
+}
+function coreMapHTML(m) {
+  const eClusters = Math.ceil(m.eCores / 4);
+  const p = Array.from({ length: m.pCores }, (_, i) => `<div class="core p"><b>P${i + 1}</b><small>2 Threads</small><em>L2 ${m.l2p}</em></div>`).join('');
+  const e = Array.from({ length: eClusters }, (_, i) => `<div class="core e"><div class="ecs">${'<i></i>'.repeat(Math.min(4, m.eCores - i * 4))}</div><b>E-Cluster ${i + 1}</b><small>4 × 1 Thread</small><em>L2 ${m.l2e}</em></div>`).join('');
+  return `<div class="coremap"><div class="cm-title">${esc(m.family)} ${esc(m.name)} · ${m.pCores + m.eCores} Kerne · ${m.threads} Threads</div><div class="cores">${p}${e}</div><div class="l3">L3-Cache ${m.l3} – gemeinsam für alle Kerne</div>
+    <div class="cm-row"><div class="igpu ${m.igpu ? '' : 'off'}">${m.igpu ? 'Integrierte Grafik: ' + m.igpu : 'keine integrierte Grafik (F-Modell)'}</div><div class="mc">Speicher-Controller · PCIe 5.0 x16 · PCIe 4.0 x4 · DMI</div></div></div>`;
+}
+
 // ================================================================ Reiter, Bedienleiste, Tastatur
 function setTab(t) {
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
@@ -703,10 +831,11 @@ $('#btn-strip').onclick = () => {
 };
 addEventListener('keydown', e => {
   if (['SELECT', 'INPUT'].includes(e.target.tagName)) return;
+  if (!$('#detail').hidden && e.key !== 'Escape') return;
   const k = e.key.toLowerCase();
   const map = { e: 'explode', l: 'labels', r: 'rotate', d: 'flow' };
   if (map[k]) document.querySelector(`[data-toggle="${map[k]}"]`).click();
-  if (k === 'escape') deselect();
+  if (k === 'escape') { if (!$('#detail').hidden) closeDetail(); else deselect(); }
   if (k === 'p') powerOn();
   if (player.kind) {
     if (k === ' ') { e.preventDefault(); $('#seq-play').click(); }
@@ -764,4 +893,5 @@ setStatus('SYSTEM AUS', '');
 setTab('sys');
 $('#loader').classList.add('done');
 loop();
-window.__app = { parts: partById, slots: S, select, toggle, powerOn, camera, controls, startScenario, SCENARIOS, player, flow, faults, state };
+if (location.hash.startsWith('#lexikon-')) openDetail(location.hash.slice(9));
+window.__app = { openDetail, parts: partById, slots: S, select, toggle, powerOn, camera, controls, startScenario, SCENARIOS, player, flow, faults, state };
