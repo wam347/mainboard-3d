@@ -4,5 +4,17 @@ services:
     image: mainboard3d:latest
     container_name: mainboard3d
     ports:
-      - "8093:80"   # links den Port ändern, falls 8080 belegt ist
+      - "8093:8080"          # links den Port ändern, falls 8080 belegt ist
+    environment:
+      # Start-Passwort für die Lehrer-Ansicht (nur beim allerersten Start).
+      # Danach in der Lehrer-Ansicht ändern. Ohne Angabe lautet es "lehrer".
+      - ADMIN_PASSWORD=
+      # Punkte: 1 Stern im Szenario / 1 richtige Quizantwort
+      - STAR_POINTS=10
+      - QUIZ_POINTS=2
+    volumes:
+      - mainboard3d-data:/data   # Datenbank (Konten, Ergebnisse) bleibt bei Updates erhalten
     restart: unless-stopped
+
+volumes:
+  mainboard3d-data:
