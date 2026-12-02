@@ -967,6 +967,23 @@
      "kein Startlaufwerk gefunden"
     ]
    ]
+  },
+  "badbolt": {
+   "title": "Abstandsbolzen (falsch gesetzt)",
+   "subtitle": "Messingbolzen unter dem Mainboard",
+   "cat": "power",
+   "desc": "Abstandsbolzen halten das Mainboard mit Abstand zum Gehäuse. Sie gehören nur unter die Montagelöcher. Dieser Bolzen sitzt an einer Stelle ohne Montageloch und berührt Leiterbahnen auf der Unterseite – das verursacht einen Kurzschluss.",
+   "specs": [
+    [
+     "Richtig",
+     "nur unter den Montagelöchern des Boards"
+    ],
+    [
+     "Falsch",
+     "überall sonst – Kurzschlussgefahr"
+    ]
+   ],
+   "tip": "Vor dem Einbau die Bolzen im Gehäuse mit den Löchern im Mainboard vergleichen. Überzählige Bolzen entfernen."
   }
  }
 }

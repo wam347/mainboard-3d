@@ -29,6 +29,7 @@ async function boot() {
   $('#teachers-card').hidden = !me.isAdmin;
   $('#f-class').year.value = schoolYear();
   $('#comp-scen').innerHTML = SCENARIOS.map(s => `<option value="${s.id}" ${s.id === 'mystery' ? 'selected' : ''}>${esc(s.title)}</option>`).join('');
+  renderTaskPicker();
   if (me.isAdmin) await loadTeachers();
   await loadClasses();
   await loadStudents();
@@ -130,14 +131,22 @@ async function showAttempts(s) {
 }
 $('#dm-close').onclick = () => $('#detail-modal').hidden = true;
 
-// ---------------------------------------------------------------- Wettkampf
+// ---------------------------------------------------------------- Wettkampf & Prüfung
 let comps = [], liveId = null, live = null, offset = 0, liveTimer = null;
+let examPick = [];
+function renderTaskPicker() {
+  $('#exam-tasks').innerHTML = SCENARIOS.map(sc => { const i = examPick.indexOf(sc.id); return `<label class="${i >= 0 ? 'on' : ''}" data-t="${sc.id}">${i >= 0 ? `<span class="ord">${i + 1}</span>` : ''}${esc(sc.title)}</label>`; }).join('');
+  $('#exam-tasks').classList.add('exam-tasks-sel');
+  $('#exam-tasks').querySelectorAll('label').forEach(l => l.onclick = (e) => { e.preventDefault(); const id = l.dataset.t; const i = examPick.indexOf(id); if (i >= 0) examPick.splice(i, 1); else examPick.push(id); renderTaskPicker(); });
+}
+$('#comp-kind').onchange = (e) => { const ex = e.target.value === 'exam'; $('#f-comp').classList.toggle('exam', ex); $('#comp-card').classList.toggle('exam', ex); if (ex) { $('#f-comp').limit.value = '30'; } };
 $('#f-comp').onsubmit = async (e) => {
   e.preventDefault(); const f = e.target;
   const classIds = [...document.querySelectorAll('#comp-classes input:checked')].map(i => +i.value);
+  const kind = f.kind.value;
   try {
-    const r = await api('admin/comps', { title: f.title.value, scenario: f.scenario.value, timeLimit: +f.limit.value, hints: f.hints.checked, classIds });
-    toast('Warteraum ist offen. Die Schüler sehen den Wettkampf jetzt im 3D-Modell.');
+    const r = await api('admin/comps', { kind, title: f.title.value, scenario: f.scenario.value, tasks: examPick, timeLimit: +f.limit.value, hints: f.hints.checked, lexikon: f.lexikon.checked, solvePts: +f.solvePts.value, reportPts: +f.reportPts.value, classIds });
+    toast(kind === 'exam' ? 'Warteraum der Prüfung ist offen.' : 'Warteraum ist offen. Die Schüler sehen den Wettkampf jetzt im 3D-Modell.');
     liveId = r.id; await loadComps(); openLive();
   } catch (er) { toast(er.message, 'warn'); }
 };
@@ -146,7 +155,7 @@ async function loadComps() {
   const act = comps.find(c => c.status === 'lobby' || c.status === 'running');
   if (act && !liveId) liveId = act.id;
   $('#comp-list').innerHTML = comps.length ? `<h3 style="margin:16px 0 6px;font-size:15px">Letzte Wettkämpfe</h3><table class="t"><thead><tr><th>Titel</th><th>Szenario</th><th>Klassen</th><th>Teilnehmer</th><th>Status</th><th>Datum</th><th></th></tr></thead><tbody>
-    ${comps.map(c => `<tr><td><b>${esc(c.title)}</b></td><td>${esc(scenTitle(c.scenario))}${c.actual ? ` <span class="muted">(${esc(scenTitle(c.actual))})</span>` : ''}</td><td>${esc(c.classes.join(', '))}</td><td>${c.count}</td>
+    ${comps.map(c => `<tr><td>${c.kind === 'exam' ? '📝' : '🏁'} <b>${esc(c.title)}</b></td><td>${c.kind === 'exam' ? `${c.tasks} Aufgaben` : esc(scenTitle(c.scenario)) + (c.actual ? ` <span class="muted">(${esc(scenTitle(c.actual))})</span>` : '')}</td><td>${esc(c.classes.join(', '))}</td><td>${c.count}</td>
       <td><span class="pill ${c.status}">${STATUS[c.status]}</span></td><td class="muted">${dt(c.started || c.ended)}</td>
       <td><button class="t-btn sm" data-open="${c.id}">Anzeigen</button> ${['finished', 'cancelled'].includes(c.status) ? `<button class="t-btn sm warn" data-del="${c.id}">✕</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '';
   $('#comp-list').querySelectorAll('[data-open]').forEach(b => b.onclick = () => { liveId = +b.dataset.open; refreshLive(); });
@@ -185,6 +194,7 @@ function renderLive() {
   const box = $('#comp-live');
   if (!live) { box.innerHTML = ''; return; }
   const c = live.comp, b = live.board;
+  if (c.kind === 'exam') return renderExamLive(box, c, b);
   box.innerHTML = `<div class="live-box"><h3>🏁 ${esc(c.title)} <span class="pill ${c.status}">${STATUS[c.status]}</span> <span class="muted">${esc(scenTitle(c.scenario))}${c.actual ? ' → ' + esc(scenTitle(c.actual)) : ''} · ${esc(c.classes.join(', '))} · ${c.timeLimit ? c.timeLimit + ' min' : 'ohne Zeitlimit'} · Hinweise ${c.hints ? 'erlaubt' : 'aus'}</span>
     <span class="sp"></span><b id="live-clock" style="font-family:Consolas,monospace;font-size:20px">${clock(c)}</b></h3>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -259,3 +269,65 @@ function renderBeamer() {
 }
 
 boot();
+
+
+// ---------------------------------------------------------------- Prüfung: Live, Bewertung, Druck
+const cellCls = { 'gelöst': 'ok', 'übersprungen': 'skip', aktiv: 'act', 'zu spät': 'late', offen: '' };
+const cellSym = { 'gelöst': '✓', 'übersprungen': '⏭', aktiv: '…', 'zu spät': '⌛', offen: '·' };
+function taskName(t) { return t.scenario === 'mystery' ? `Überraschung (${scenTitle(t.actual)})` : scenTitle(t.scenario); }
+function renderExamLive(box, c, b) {
+  const opt = c.options || {};
+  box.innerHTML = `<div class="live-box" style="border-color:#38bdf866;background:#07141f"><h3>📝 ${esc(c.title)} <span class="pill ${c.status}">${STATUS[c.status]}</span>
+    <span class="muted">${c.taskList.length} Aufgaben · ${esc(c.classes.join(', '))} · ${c.timeLimit ? c.timeLimit + ' min' : 'ohne Zeitlimit'} · Lexikon ${opt.lexikon ? 'erlaubt' : 'aus'} · Hinweise ${c.hints ? 'erlaubt' : 'aus'} · Lösung ${opt.solvePts} P., Bericht bis ${opt.reportPts} P.</span>
+    <span class="sp"></span><b id="live-clock" style="font-family:Consolas,monospace;font-size:20px">${clock(c)}</b></h3>
+    <div class="muted" style="margin-bottom:8px">Aufgaben: ${c.taskList.map((t, i) => `<b>A${i + 1}</b> ${esc(taskName(t))}`).join(' · ')}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+      ${c.status === 'lobby' ? '<button class="t-btn pri" id="lv-start">▶ Prüfung starten</button>' : ''}
+      ${['lobby', 'running'].includes(c.status) ? '<button class="t-btn" id="lv-end">■ Beenden</button><button class="t-btn warn" id="lv-cancel">Abbrechen</button>' : ''}
+      <a class="t-btn" href="api/admin/comps/${c.id}/export.csv">⬇ CSV</a>
+      <button class="t-btn" id="lv-print">🖨 Protokolle drucken</button>
+    </div>
+    ${b.length ? `<table class="t"><thead><tr><th>Name</th><th>Klasse</th><th>Fortschritt</th><th>Aufgaben</th><th>Punkte</th><th></th></tr></thead><tbody>${b.map(r => `<tr>
+      <td><b>${esc(r.name)}</b></td><td>${esc(r.cls)}</td><td>${r.finished ? '✓ fertig' : `${r.progress} / ${r.tasks.length}`}</td>
+      <td>${r.tasks.map((t, i) => `<span class="tcell ${cellCls[t.state]}" title="A${i + 1}: ${esc(taskName(t))} – ${t.state}">${cellSym[t.state]}</span>`).join('')}</td>
+      <td><b>${r.points}</b> / ${r.maxPoints}${r.graded ? '' : ' <span class="muted">(Berichte offen)</span>'}</td>
+      <td><button class="t-btn sm" data-grade="${r.userId}">Bewerten</button></td></tr>`).join('')}</tbody></table>` : '<p class="muted">Noch niemand im Warteraum. Die Schüler müssen im 3D-Modell angemeldet sein.</p>'}</div>`;
+  $('#lv-start') && ($('#lv-start').onclick = () => compAction('start'));
+  $('#lv-end') && ($('#lv-end').onclick = () => { if (confirm('Prüfung jetzt beenden? Schüler können danach nur noch offene Berichte (5 Minuten) abgeben.')) compAction('end'); });
+  $('#lv-cancel') && ($('#lv-cancel').onclick = () => { if (confirm('Prüfung abbrechen?')) compAction('cancel'); });
+  $('#lv-print').onclick = () => printExam(c, b);
+  box.querySelectorAll('[data-grade]').forEach(btn => btn.onclick = () => gradeDialog(+btn.dataset.grade));
+}
+function gradeDialog(userId) {
+  const c = live.comp, r = live.board.find(x => x.userId === userId); if (!r) return;
+  const opt = c.options || {};
+  $('#dm-title').textContent = `Bewerten: ${r.name} · ${r.cls} · ${r.points} / ${r.maxPoints} Punkte`;
+  $('#dm-body').innerHTML = r.tasks.map((t, i) => `<div class="grade">
+    <h4><span class="tcell ${cellCls[t.state]}">${cellSym[t.state]}</span> A${i + 1}: ${esc(taskName(t))} <span class="muted">${t.state}${t.time ? ' · ' + fmtTime(t.time) : ''}${t.boots != null ? ' · Starts: ' + t.boots : ''}${t.hints ? ' · Hinweise: ' + t.hints : ''}</span>
+      <span class="sp"></span><b>${t.points ?? 0} P.</b></h4>
+    ${t.report ? `<dl class="rep"><dt>Symptom</dt><dd>${esc(t.report.symptom) || '–'}</dd><dt>Diagnose</dt><dd>${esc(t.report.cause) || '–'}</dd><dt>Maßnahme</dt><dd>${esc(t.report.action) || '–'}</dd><dt>Test</dt><dd>${esc(t.report.result) || '–'}</dd></dl>` : '<p class="muted">Kein Bericht.</p>'}
+    ${t.log?.length ? `<details><summary>Protokoll der Arbeitsschritte (${t.log.length})</summary><ol>${t.log.map(([sec, txt]) => `<li><span class="muted">${fmtTime(sec * 1000)}</span> ${esc(txt)}</li>`).join('')}</ol></details>` : ''}
+    ${t.report ? `<div class="gform">Lösung: <b>${t.autoPts} P.</b> (automatisch) · Bericht: <input type="number" min="0" max="${opt.reportPts}" value="${t.report.points ?? ''}" data-pts="${t.report.id}" style="width:70px"> / ${opt.reportPts} P.
+      <input data-cmt="${t.report.id}" value="${esc(t.report.comment || '')}" placeholder="Kommentar (optional)" style="flex:1;min-width:200px"><button class="t-btn sm pri" data-save="${t.report.id}">Speichern</button></div>` : ''}
+  </div>`).join('');
+  $('#detail-modal').hidden = false;
+  $('#dm-body').querySelectorAll('[data-save]').forEach(b => b.onclick = async () => {
+    const id = b.dataset.save;
+    try { await api('admin/reports/' + id, { points: $(`[data-pts="${id}"]`).value, comment: $(`[data-cmt="${id}"]`).value }, 'PATCH'); toast('Bewertung gespeichert.'); await refreshLive(); gradeDialog(userId); } catch (er) { toast(er.message, 'warn'); }
+  });
+}
+function printExam(c, b) {
+  const opt = c.options || {};
+  $('#print-area').innerHTML = b.map(r => `<div class="pp">
+    <h1>Prüfungsprotokoll: ${esc(c.title)}</h1>
+    <div class="muted">${esc(r.name)} · ${esc(r.cls)} · ${c.started ? new Date(c.started).toLocaleString('de-DE') : ''} · ${c.timeLimit ? c.timeLimit + ' min' : 'ohne Zeitlimit'}</div>
+    <h2>Übersicht</h2>
+    <table><tr><th>Aufgabe</th><th>Status</th><th>Zeit</th><th>Starts</th><th>Lösung</th><th>Bericht</th><th>Summe</th></tr>
+    ${r.tasks.map((t, i) => `<tr><td>A${i + 1}: ${esc(taskName(t))}</td><td>${t.state}</td><td>${t.time ? fmtTime(t.time) : ''}</td><td>${t.boots ?? ''}</td><td>${t.autoPts ?? 0} / ${opt.solvePts}</td><td>${t.report?.points ?? '–'} / ${opt.reportPts}</td><td>${t.points ?? 0}</td></tr>`).join('')}
+    <tr><th colspan="6">Gesamt</th><th>${r.points} / ${r.maxPoints}</th></tr></table>
+    ${r.tasks.map((t, i) => t.report ? `<h2>A${i + 1}: Reparaturbericht</h2><table>
+      <tr><th style="width:25%">Symptom</th><td>${esc(t.report.symptom)}</td></tr><tr><th>Diagnose</th><td>${esc(t.report.cause)}</td></tr>
+      <tr><th>Maßnahme</th><td>${esc(t.report.action)}</td></tr><tr><th>Test</th><td>${esc(t.report.result)}</td></tr>${t.report.comment ? `<tr><th>Kommentar</th><td>${esc(t.report.comment)}</td></tr>` : ''}</table>` : '').join('')}
+  </div>`).join('');
+  try { window.print(); } catch { toast('Drucken wird von diesem Browser blockiert.', 'warn'); }
+}

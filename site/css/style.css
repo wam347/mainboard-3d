@@ -398,3 +398,14 @@ body.is-online .t-link { display: inline-block; }
 .cmp-small { font-size: 13.5px; color: #e2e8f0; } .cmp-top { display: grid; gap: 3px; margin: 6px 0; font-size: 14px; } .cmp-top b { float: right; font-family: Consolas, monospace; }
 body.in-comp #inspector { top: 190px; }
 .scen-comp { margin: 2px 0 6px; padding: 6px 9px; border-radius: 8px; background: rgba(250,204,21,.12); border: 1px solid #facc1566; font-size: 13.5px; }
+/* Prüfung + Bericht */
+#comp-banner.exam { border-color: #38bdf8aa; background: rgba(4,14,24,.94); } #comp-banner.exam .cmp-head span { color: #38bdf8; } #comp-banner.exam .cmp-big { color: #7dd3fc; }
+body.in-exam #btn-quiz, body.in-exam #btn-scores, body.in-exam:not(.exam-lexikon) #btn-lexikon, body.in-exam:not(.exam-lexikon) .act-btn.more { display: none !important; }
+body.in-exam #scen-list { display: none !important; }
+.rep-form { display: grid; gap: 12px; } .rep-form label { display: grid; gap: 5px; font-size: 14px; color: #cbd5e1; } .rep-form b { color: #fff; }
+.rep-form textarea { padding: 9px 10px; border-radius: 9px; border: 1px solid #334155; background: #0b1220; color: #fff; font: 15px/1.4 Calibri, sans-serif; resize: vertical; }
+.tool-box { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: #0b1220; border: 1px solid #334155; font-size: 13.5px; display: grid; gap: 6px; }
+.tool-box small { color: var(--text2); } .tool-box b.bad, .mtab b.bad { color: #f87171; } .mtab b.good { color: #4ade80; }
+.tool-box select { padding: 7px; border-radius: 7px; background: #0f172a; color: #fff; border: 1px solid #334155; font-size: 14px; }
+.mtab { border-collapse: collapse; font-size: 13.5px; } .mtab td { padding: 3px 8px 3px 0; }
+.rep-form label { display: block; } .rep-form textarea { display: block; width: 100%; margin-top: 5px; }

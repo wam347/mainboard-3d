@@ -15,7 +15,7 @@ const DB_PATH = process.env.DB_PATH || path.join(__dirname, 'data', 'mainboard3d
 const STAR_POINTS = +(process.env.STAR_POINTS || 10);
 const QUIZ_POINTS = +(process.env.QUIZ_POINTS || 2);
 const MIN_SOLVE_SECONDS = 5;
-const SCENARIOS = ['build', 'ram', 'cmos', 'nogfx', 'bios', 'boot', 'heat', 'eps', 'channel', 'gpuslot', 'mystery'];
+const SCENARIOS = ['build', 'ram', 'cmos', 'nogfx', 'bios', 'boot', 'heat', 'eps', 'channel', 'gpuslot', 'psu', 'fpanel', 'short', 'pins', 'fan', 'bootorder', 'clrcmos', 'mystery'];
 const MIX_SIZE = 15;
 
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
@@ -72,6 +72,7 @@ function newCode() {
 const cols = (t) => qa(`PRAGMA table_info(${t})`).map(c => c.name);
 if (!cols('classes').includes('teacher_id')) db.exec('ALTER TABLE classes ADD COLUMN teacher_id INTEGER');
 if (!cols('attempts').includes('comp_id')) db.exec('ALTER TABLE attempts ADD COLUMN comp_id INTEGER');
+for (const [t, c, def] of [['attempts', 'log', "TEXT NOT NULL DEFAULT '[]'"], ['attempts', 'task_idx', 'INTEGER'], ['attempts', 'skipped', 'INTEGER NOT NULL DEFAULT 0']]) if (!cols(t).includes(c)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${c} ${def}`);
 db.exec(`
 CREATE TABLE IF NOT EXISTS teachers (
   id INTEGER PRIMARY KEY, name TEXT NOT NULL, username TEXT NOT NULL UNIQUE COLLATE NOCASE, pw TEXT NOT NULL,
@@ -83,6 +84,11 @@ CREATE TABLE IF NOT EXISTS comp_entries (
   comp_id INTEGER NOT NULL REFERENCES competitions(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   joined INTEGER NOT NULL, attempt_id INTEGER, PRIMARY KEY (comp_id, user_id));
 `);
+for (const [t, c, def] of [['competitions', 'kind', "TEXT NOT NULL DEFAULT 'comp'"], ['competitions', 'tasks', 'TEXT'], ['competitions', 'options', "TEXT NOT NULL DEFAULT '{}'"],
+  ['comp_entries', 'task_idx', 'INTEGER NOT NULL DEFAULT 0'], ['comp_entries', 'finished', 'INTEGER']]) if (!cols(t).includes(c)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${c} ${def}`);
+db.exec(`CREATE TABLE IF NOT EXISTS reports (
+  id INTEGER PRIMARY KEY, attempt_id INTEGER NOT NULL UNIQUE REFERENCES attempts(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  symptom TEXT, cause TEXT, action TEXT, result TEXT, created INTEGER NOT NULL, points INTEGER, comment TEXT)`);
 // Erstes Lehrer-Konto „admin“: übernimmt das bisherige gemeinsame Passwort (oder ADMIN_PASSWORD / „lehrer“)
 if (!q1('SELECT 1 FROM teachers')) {
   const old = q1("SELECT value FROM settings WHERE key = 'admin_pw'")?.value;
@@ -226,6 +232,16 @@ route('POST', '/api/attempt/start', (req, res, b) => {
     if (!c || c.status !== 'running' || !compClasses(c).includes(u.class_id)) return err(res, 400, 'Der Wettkampf läuft nicht.');
     run('INSERT OR IGNORE INTO comp_entries (comp_id, user_id, joined) VALUES (?, ?, ?)', c.id, u.id, now());
     const e = q1('SELECT * FROM comp_entries WHERE comp_id = ? AND user_id = ?', c.id, u.id);
+    if (c.kind === 'exam') {
+      const tasks = JSON.parse(c.tasks || '[]');
+      if (e.task_idx >= tasks.length) return send(res, 200, { done: true });
+      const ex = q1('SELECT id, started FROM attempts WHERE comp_id = ? AND user_id = ? AND task_idx = ?', c.id, u.id, e.task_idx);
+      const task = { idx: e.task_idx, total: tasks.length, ...tasks[e.task_idx] };
+      if (ex) return send(res, 200, { id: ex.id, started: ex.started, resumed: true, task });
+      const t0 = Math.max(now(), c.started);
+      const r = run('INSERT INTO attempts (user_id, scenario, actual, started, comp_id, task_idx) VALUES (?, ?, ?, ?, ?, ?)', u.id, task.scenario, task.actual || null, t0, c.id, e.task_idx);
+      return send(res, 200, { id: Number(r.lastInsertRowid), started: t0, task });
+    }
     if (e.attempt_id) { const a = q1('SELECT id, started FROM attempts WHERE id = ?', e.attempt_id); if (a) return send(res, 200, { id: a.id, started: a.started, resumed: true }); }
     const r = run('INSERT INTO attempts (user_id, scenario, actual, started, comp_id) VALUES (?, ?, ?, ?, ?)', u.id, c.scenario, c.actual, c.started, c.id);
     run('UPDATE comp_entries SET attempt_id = ? WHERE comp_id = ? AND user_id = ?', Number(r.lastInsertRowid), c.id, u.id);
@@ -239,6 +255,10 @@ route('POST', '/api/attempt/start', (req, res, b) => {
 route('POST', '/api/attempt/event', (req, res, b) => {
   const u = currentUser(req); if (!u) return err(res, 401, 'nicht angemeldet');
   const a = q1('SELECT * FROM attempts WHERE id = ? AND user_id = ? AND solved IS NULL', +b.id, u.id); if (!a) return err(res, 404, 'Versuch nicht gefunden');
+  if (b.type === 'act') {
+    const log = JSON.parse(a.log || '[]'); if (log.length < 300) log.push([Math.round((now() - a.started) / 1000), String(b.text || '').slice(0, 120)]);
+    run('UPDATE attempts SET log = ? WHERE id = ?', JSON.stringify(log), a.id); return send(res, 200, { ok: true });
+  }
   const col = { hint: 'hints', solution: 'solution', boot: 'boots' }[b.type]; if (!col) return err(res, 400, 'unbekanntes Ereignis');
   if (col === 'solution') run('UPDATE attempts SET solution = 1 WHERE id = ?', a.id); else run(`UPDATE attempts SET ${col} = ${col} + 1 WHERE id = ?`, a.id);
   send(res, 200, { ok: true });
@@ -255,7 +275,9 @@ route('POST', '/api/attempt/solve', (req, res, b) => {
   const faster = stars > 0 ? q1(`SELECT COUNT(*) AS n FROM (SELECT x.user_id, MIN(x.duration) AS d FROM attempts x JOIN users y ON y.id = x.user_id
     WHERE x.scenario = ? AND x.stars > 0 AND x.valid = 1 AND y.class_id = ? GROUP BY x.user_id) WHERE d < ?`, a.scenario, u.class_id, dur).n : null;
   let comp = null;
-  if (a.comp_id) {
+  if (a.comp_id && q1("SELECT kind FROM competitions WHERE id = ?", a.comp_id)?.kind === 'exam') {
+    comp = { exam: true };
+  } else if (a.comp_id) {
     const c = q1('SELECT * FROM competitions WHERE id = ?', a.comp_id);
     const late = c && c.time_limit > 0 && t > c.started + c.time_limit * 60e3;
     const board = c ? compBoard(c) : [];
@@ -335,9 +357,42 @@ function compBoard(c) {
   return list;
 }
 function compPublic(c, withScenario) {
-  return { id: c.id, title: c.title, status: c.status, hints: !!c.hints, timeLimit: c.time_limit, started: c.started, ended: c.ended,
+  return { id: c.id, kind: c.kind || 'comp', options: JSON.parse(c.options || '{}'), tasks: c.kind === 'exam' ? JSON.parse(c.tasks || '[]').length : null,
+    title: c.title, status: c.status, hints: !!c.hints, timeLimit: c.time_limit, started: c.started, ended: c.ended,
     scenario: withScenario ? c.scenario : null, actual: withScenario ? c.actual : null, mystery: c.scenario === 'mystery' };
 }
+
+// --- Reparaturberichte + Prüfung (Schüler)
+const clip = (t) => String(t || '').trim().slice(0, 2000);
+route('POST', '/api/report', (req, res, b) => {
+  const u = currentUser(req); if (!u) return err(res, 401, 'nicht angemeldet');
+  const a = q1('SELECT * FROM attempts WHERE id = ? AND user_id = ?', +b.attemptId, u.id); if (!a) return err(res, 404, 'Versuch nicht gefunden');
+  if (!a.solved && !a.skipped) return err(res, 400, 'Der Bericht kommt erst nach der Reparatur.');
+  const c = a.comp_id ? refreshComp(q1('SELECT * FROM competitions WHERE id = ?', a.comp_id)) : null;
+  const exam = c?.kind === 'exam';
+  if (exam && c.status !== 'running' && now() > (c.ended || 0) + 5 * 60e3) return err(res, 400, 'Die Prüfung ist vorbei.');
+  if (exam && a.solved && [b.symptom, b.cause, b.action, b.result].some(x => clip(x).length < 3)) return err(res, 400, 'Bitte alle vier Felder ausfüllen.');
+  const ex = q1('SELECT id FROM reports WHERE attempt_id = ?', a.id);
+  if (ex) run('UPDATE reports SET symptom = ?, cause = ?, action = ?, result = ? WHERE id = ?', clip(b.symptom), clip(b.cause), clip(b.action), clip(b.result), ex.id);
+  else run('INSERT INTO reports (attempt_id, user_id, symptom, cause, action, result, created) VALUES (?, ?, ?, ?, ?, ?, ?)', a.id, u.id, clip(b.symptom), clip(b.cause), clip(b.action), clip(b.result), now());
+  if (exam) {
+    const e = q1('SELECT * FROM comp_entries WHERE comp_id = ? AND user_id = ?', c.id, u.id);
+    const total = JSON.parse(c.tasks || '[]').length;
+    if (e && e.task_idx === a.task_idx) {
+      run('UPDATE comp_entries SET task_idx = task_idx + 1 WHERE comp_id = ? AND user_id = ?', c.id, u.id);
+      if (a.task_idx + 1 >= total) run('UPDATE comp_entries SET finished = ? WHERE comp_id = ? AND user_id = ?', now(), c.id, u.id);
+    }
+  }
+  send(res, 200, { ok: true });
+});
+route('POST', '/api/exam/skip', (req, res, b) => {
+  const u = currentUser(req); if (!u) return err(res, 401, 'nicht angemeldet');
+  const a = q1('SELECT * FROM attempts WHERE id = ? AND user_id = ? AND solved IS NULL', +b.attemptId, u.id); if (!a) return err(res, 404, 'Versuch nicht gefunden');
+  const c = refreshComp(q1('SELECT * FROM competitions WHERE id = ?', a.comp_id));
+  if (c?.kind !== 'exam' || c.status !== 'running') return err(res, 400, 'Überspringen geht nur in einer laufenden Prüfung.');
+  run('UPDATE attempts SET skipped = 1, duration = ? WHERE id = ?', now() - a.started, a.id);
+  send(res, 200, { ok: true });
+});
 
 // --- Wettkampf: Schüler
 route('GET', '/api/comp/current', (req, res) => {
@@ -347,6 +402,14 @@ route('GET', '/api/comp/current', (req, res) => {
   const c = list.find(x => x.status === 'lobby' || x.status === 'running') || list[0];
   if (!c) return send(res, 200, { comp: null, now: now() });
   const entry = q1('SELECT * FROM comp_entries WHERE comp_id = ? AND user_id = ?', c.id, u.id);
+  if (c.kind === 'exam') {
+    const tasks = JSON.parse(c.tasks || '[]'), idx = entry?.task_idx ?? 0;
+    const cur = entry ? q1('SELECT id, solved, skipped FROM attempts WHERE comp_id = ? AND user_id = ? AND task_idx = ?', c.id, u.id, idx) : null;
+    return send(res, 200, { comp: compPublic(c, false), now: now(), joined: !!entry,
+      exam: { total: tasks.length, idx, done: idx >= tasks.length, pendingReport: cur && (cur.solved || cur.skipped) ? cur.id : null,
+        task: c.status === 'running' && idx < tasks.length ? { idx, ...tasks[idx] } : null },
+      count: q1('SELECT COUNT(*) AS n FROM comp_entries WHERE comp_id = ?', c.id).n });
+  }
   const board = compBoard(c);
   send(res, 200, { comp: compPublic(c, c.status !== 'lobby'), now: now(), joined: !!entry, me: board.find(x => x.userId === u.id) || null,
     count: board.length, top: board.slice(0, 5).map(({ userId, ...r }) => r) });
@@ -457,7 +520,7 @@ route('GET', '/api/admin/students', (req, res, b, q) => {
 route('GET', '/api/admin/students/:id/attempts', (req, res, b, q, m) => {
   if (!ownsStudent(req.teacher, m.id)) return err(res, 403, 'kein Zugriff');
   send(res, 200, {
-    scenarios: qa('SELECT * FROM attempts WHERE user_id = ? ORDER BY started DESC', +m.id),
+    scenarios: qa('SELECT a.*, rp.symptom, rp.cause, rp.action, rp.result FROM attempts a LEFT JOIN reports rp ON rp.attempt_id = a.id WHERE a.user_id = ? ORDER BY a.started DESC', +m.id),
     quiz: qa('SELECT id, topic, started, finished, correct, total, duration FROM quiz_attempts WHERE user_id = ? ORDER BY started DESC', +m.id),
   });
 }, 'admin');
@@ -492,6 +555,43 @@ route('GET', '/api/admin/export.csv', (req, res, b, q) => {
   res.end(csv);
 }, 'admin');
 
+// --- Prüfung: Auswertung
+function examBoard(c) {
+  const tasks = JSON.parse(c.tasks || '[]'), opt = JSON.parse(c.options || '{}');
+  const limitEnd = c.time_limit > 0 && c.started ? c.started + c.time_limit * 60e3 : Infinity;
+  const rows = qa(`SELECT e.user_id, e.task_idx, e.finished, u.first, u.last, cl.name AS cls FROM comp_entries e JOIN users u ON u.id = e.user_id JOIN classes cl ON cl.id = u.class_id WHERE e.comp_id = ? ORDER BY cl.name, u.first`, c.id);
+  return rows.map(r => {
+    const atts = qa(`SELECT a.*, rp.id AS rid, rp.symptom, rp.cause, rp.action, rp.result, rp.points, rp.comment FROM attempts a LEFT JOIN reports rp ON rp.attempt_id = a.id WHERE a.comp_id = ? AND a.user_id = ?`, c.id, r.user_id);
+    const list = tasks.map((t, i) => {
+      const a = atts.find(x => x.task_idx === i);
+      if (!a) return { idx: i, scenario: t.scenario, actual: t.actual, state: i === r.task_idx ? 'aktiv' : 'offen' };
+      const solved = !!a.solved && a.solved <= limitEnd;
+      const auto = solved ? opt.solvePts ?? 4 : 0;
+      return { idx: i, scenario: t.scenario, actual: t.actual, attemptId: a.id, state: solved ? 'gelöst' : a.skipped ? 'übersprungen' : a.solved ? 'zu spät' : 'aktiv',
+        time: a.solved ? a.solved - a.started : a.duration, boots: a.boots, hints: a.hints, log: JSON.parse(a.log || '[]'),
+        report: a.rid ? { id: a.rid, symptom: a.symptom, cause: a.cause, action: a.action, result: a.result, points: a.points, comment: a.comment } : null,
+        autoPts: auto, points: auto + (a.points || 0) };
+    });
+    return { userId: r.user_id, name: display(r), cls: r.cls, progress: Math.min(r.task_idx, tasks.length), finished: r.finished, tasks: list,
+      points: list.reduce((s, t) => s + (t.points || 0), 0), maxPoints: tasks.length * ((opt.solvePts ?? 4) + (opt.reportPts ?? 6)), graded: list.every(t => !t.report || t.report.points != null) };
+  });
+}
+route('PATCH', '/api/admin/reports/:id', (req, res, b, q, m) => {
+  const r = q1('SELECT rp.*, a.comp_id FROM reports rp JOIN attempts a ON a.id = rp.attempt_id WHERE rp.id = ?', +m.id);
+  if (!r || !ownsStudent(req.teacher, r.user_id)) return err(res, 403, 'kein Zugriff');
+  run('UPDATE reports SET points = ?, comment = ? WHERE id = ?', b.points === '' || b.points == null ? null : Math.max(0, Math.min(50, Math.round(+b.points))), String(b.comment || '').slice(0, 1000), r.id);
+  send(res, 200, { ok: true });
+}, 'admin');
+route('GET', '/api/admin/comps/:id/export.csv', (req, res, b, q, m) => {
+  const c = q1('SELECT * FROM competitions WHERE id = ?', +m.id); if (!ownsComp(req.teacher, c) || c.kind !== 'exam') return err(res, 404, 'nicht gefunden');
+  const bd = examBoard(c), tasks = JSON.parse(c.tasks);
+  const head = ['Name', 'Klasse', ...tasks.flatMap((t, i) => [`A${i + 1} Status`, `A${i + 1} Zeit (s)`, `A${i + 1} Punkte`]), 'Punkte', 'Max'];
+  const rows = bd.map(s => [s.name, s.cls, ...s.tasks.flatMap(t => [t.state, t.time ? Math.round(t.time / 1000) : '', t.points ?? 0]), s.points, s.maxPoints]);
+  const csv = '\ufeff' + [head, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(';')).join('\r\n');
+  res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="pruefung-${c.id}.csv"` });
+  res.end(csv);
+}, 'admin');
+
 // --- Wettkampf: Lehrkraft
 const ownsComp = (t, c) => c && (t.is_admin || c.teacher_id === t.id);
 route('GET', '/api/admin/comps', (req, res) => {
@@ -502,22 +602,32 @@ route('GET', '/api/admin/comps', (req, res) => {
 route('POST', '/api/admin/comps', (req, res, b) => {
   const classIds = (Array.isArray(b.classIds) ? b.classIds : []).map(Number).filter(id => ownsClass(req.teacher, id));
   if (!classIds.length) return err(res, 400, 'Bitte mindestens eine eigene Klasse wählen.');
+  const kind = b.kind === 'exam' ? 'exam' : 'comp';
+  const pool = SCENARIOS.filter(s => !['build', 'mystery'].includes(s));
+  let tasks = null;
+  if (kind === 'exam') {
+    const list = (Array.isArray(b.tasks) ? b.tasks : []).filter(s => SCENARIOS.includes(s)).slice(0, 12);
+    if (!list.length) return err(res, 400, 'Bitte mindestens eine Aufgabe wählen.');
+    tasks = list.map(s => ({ scenario: s, actual: s === 'mystery' ? pool[crypto.randomInt(pool.length)] : null }));
+    b.scenario = list[0];
+  }
   if (!SCENARIOS.includes(b.scenario)) return err(res, 400, 'Bitte ein Szenario wählen.');
   const busy = qa("SELECT * FROM competitions WHERE status IN ('lobby', 'running')").map(refreshComp).filter(c => ['lobby', 'running'].includes(c.status) && compClasses(c).some(id => classIds.includes(id)));
   if (busy.length) return err(res, 409, `Für diese Klasse läuft schon ein Wettkampf („${busy[0].title}“). Bitte erst beenden.`);
-  const pool = SCENARIOS.filter(s => !['build', 'mystery'].includes(s));
-  const actual = b.scenario === 'mystery' ? pool[crypto.randomInt(pool.length)] : null;
+  const actual = kind === 'comp' && b.scenario === 'mystery' ? pool[crypto.randomInt(pool.length)] : null;
+  const options = { lexikon: !!b.lexikon, solvePts: Math.max(0, Math.min(50, Math.round(+b.solvePts || 4))), reportPts: Math.max(0, Math.min(50, Math.round(+b.reportPts || 6))) };
   const limit = Math.max(0, Math.min(180, Math.round(+b.timeLimit || 0)));
   const title = String(b.title || '').trim().slice(0, 60) || 'Wettkampf';
-  const r = run("INSERT INTO competitions (teacher_id, title, class_ids, scenario, actual, time_limit, hints, status, created) VALUES (?, ?, ?, ?, ?, ?, ?, 'lobby', ?)",
-    req.teacher.id, title, JSON.stringify(classIds), b.scenario, actual, limit, b.hints ? 1 : 0, now());
+  const r = run("INSERT INTO competitions (teacher_id, title, class_ids, scenario, actual, time_limit, hints, status, created, kind, tasks, options) VALUES (?, ?, ?, ?, ?, ?, ?, 'lobby', ?, ?, ?, ?)",
+    req.teacher.id, title, JSON.stringify(classIds), b.scenario, actual, limit, b.hints ? 1 : 0, now(), kind, tasks ? JSON.stringify(tasks) : null, JSON.stringify(options));
   send(res, 200, { ok: true, id: Number(r.lastInsertRowid) });
 }, 'admin');
 route('GET', '/api/admin/comps/:id', (req, res, b, q, m) => {
   const c = refreshComp(q1('SELECT * FROM competitions WHERE id = ?', +m.id));
   if (!ownsComp(req.teacher, c)) return err(res, 404, 'nicht gefunden');
   const names = new Map(qa('SELECT id, name FROM classes').map(x => [x.id, x.name]));
-  send(res, 200, { comp: { ...compPublic(c, true), classes: compClasses(c).map(id => names.get(id) || '?') }, board: compBoard(c), now: now() });
+  send(res, 200, { comp: { ...compPublic(c, true), classes: compClasses(c).map(id => names.get(id) || '?'), taskList: c.kind === 'exam' ? JSON.parse(c.tasks) : null },
+    board: c.kind === 'exam' ? examBoard(c) : compBoard(c), now: now() });
 }, 'admin');
 for (const [action, from, to] of [['start', ['lobby'], 'running'], ['end', ['running', 'lobby'], 'finished'], ['cancel', ['lobby', 'running'], 'cancelled']]) {
   route('POST', `/api/admin/comps/:id/${action}`, (req, res, b, q, m) => {

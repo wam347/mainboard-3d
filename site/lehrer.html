@@ -51,6 +51,24 @@
     .cb-count { font-size: 180px; font-weight: 900; text-align: center; color: #facc15; margin-top: 40px; }
     table.cb { width: 100%; border-collapse: collapse; font-size: 28px; } table.cb td { padding: 12px 14px; border-bottom: 1px solid #1f2937; } table.cb td.rk { width: 90px; font-size: 34px; }
     table.cb tr.done td { color: #fff; } table.cb .muted { font-size: 22px; } table.cb tr.play td { color: #94a3b8; } table.cb .st { color: #facc15; } table.cb .tm { font-family: Consolas, monospace; font-weight: 700; }
+    #f-comp.exam .only-comp, #f-comp:not(.exam) .only-exam, #comp-card:not(.exam) p.only-exam { display: none; }
+    #exam-tasks, #comp-classes { display: flex; flex-wrap: wrap; gap: 6px; } #exam-tasks label { padding: 5px 9px; font-size: 13px; }
+    .exam-tasks-sel label.on { border-color: #38bdf8; background: #38bdf822; }
+    .ord { display: inline-grid; place-content: center; width: 20px; height: 20px; border-radius: 50%; background: #38bdf8; color: #0b1220; font-size: 12px; font-weight: 800; }
+    .tcell { display: inline-block; min-width: 26px; text-align: center; padding: 2px 6px; border-radius: 6px; background: #1e293b; margin-right: 3px; font-size: 13px; }
+    .tcell.ok { background: #14532d; color: #86efac; } .tcell.skip { background: #713f12; color: #fde68a; } .tcell.act { background: #0c4a6e; color: #7dd3fc; } .tcell.late { background: #7f1d1d; color: #fecaca; }
+    .grade { border: 1px solid #1f2937; border-radius: 12px; padding: 12px; margin-bottom: 12px; background: #0b1220; }
+    .grade h4 { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 16px; margin-bottom: 8px; } .grade h4 .sp { margin-left: auto; }
+    .rep { display: grid; grid-template-columns: 120px 1fr; gap: 4px 12px; font-size: 14px; margin: 6px 0; } .rep dt { color: var(--text2); } .rep dd { white-space: pre-wrap; }
+    .grade details { font-size: 13px; color: #cbd5e1; margin: 6px 0; } .grade details li { margin-left: 18px; }
+    .grade .gform { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; } .grade .gform input { padding: 7px 9px; border-radius: 7px; border: 1px solid #334155; background: #0f172a; color: #fff; font-size: 14px; }
+    #print-area { display: none; }
+    @media print {
+      body > *:not(#print-area) { display: none !important; } #print-area { display: block; color: #000; font: 11pt/1.4 Calibri, sans-serif; }
+      .pp { page-break-after: always; } .pp h1 { font-size: 18pt; margin-bottom: 4px; } .pp h2 { font-size: 13pt; margin: 12px 0 4px; border-bottom: 1px solid #999; }
+      .pp table { border-collapse: collapse; width: 100%; } .pp td, .pp th { border: 1px solid #999; padding: 3px 6px; text-align: left; vertical-align: top; } .pp .muted { color: #555; }
+      @page { size: A4 portrait; margin: 15mm; }
+    }
     .podium { display: flex; justify-content: center; align-items: flex-end; gap: 20px; margin: 10px 0 30px; }
     .podium div { width: 240px; text-align: center; border-radius: 14px 14px 0 0; padding: 18px 10px; background: #1e293b; }
     .podium b { display: block; font-size: 30px; } .podium span { font-size: 20px; color: #cbd5e1; } .podium i { display: block; font-style: normal; font-size: 54px; }
@@ -75,15 +93,21 @@
       </div>
 
       <section class="t-card" id="comp-card">
-        <h2>🏁 Wettkampf <span class="muted">– alle starten gleichzeitig dasselbe Szenario</span></h2>
+        <h2>🏁 Wettkampf &amp; 📝 Prüfung</h2>
         <form class="t-form" id="f-comp">
+          <label>Art<select name="kind" id="comp-kind"><option value="comp">🏁 Wettkampf – alle gleichzeitig, schnellste Zeit gewinnt</option><option value="exam">📝 Prüfung – mehrere Aufgaben, mit Reparaturbericht</option></select></label>
           <label>Titel<input name="title" maxlength="60" placeholder="z. B. Fehlerjagd Runde 1"></label>
-          <label>Szenario<select name="scenario" id="comp-scen"></select></label>
+          <label class="only-comp">Szenario<select name="scenario" id="comp-scen"></select></label>
           <label>Zeitlimit<select name="limit"><option value="0">ohne</option><option value="5">5 min</option><option value="10" selected>10 min</option><option value="15">15 min</option><option value="20">20 min</option><option value="30">30 min</option></select></label>
           <label class="chk"><span>Hinweise</span><span><input type="checkbox" name="hints"> erlaubt</span></label>
+          <label class="chk only-exam"><span>Lexikon</span><span><input type="checkbox" name="lexikon"> erlaubt</span></label>
+          <label class="only-exam">Punkte Lösung<input name="solvePts" type="number" min="0" max="50" value="4" style="width:80px"></label>
+          <label class="only-exam">Punkte Bericht (max.)<input name="reportPts" type="number" min="0" max="50" value="6" style="width:80px"></label>
+          <div class="cls-pick only-exam"><span class="muted">Aufgaben (Reihenfolge wie gewählt):</span><span id="exam-tasks"></span></div>
           <div class="cls-pick"><span class="muted">Klassen:</span><span id="comp-classes"></span></div>
           <button class="t-btn pri">Warteraum öffnen</button>
         </form>
+        <p class="muted only-exam" style="margin-top:8px">In der Prüfung: keine Lösung, kein Quiz, keine Bestenliste. Nach jeder Aufgabe schreiben die Schüler einen Reparaturbericht (Symptom, Diagnose, Maßnahme, Test). Aufgaben können übersprungen werden. Die Punkte für den Bericht vergibst du beim Bewerten.</p>
         <div id="comp-live"></div>
         <div id="comp-list"></div>
       </section>
@@ -138,6 +162,7 @@
     <div id="cb-body"></div>
   </section>
 
+  <div id="print-area"></div>
   <div id="toast" class="toast"></div>
   <script type="module" src="js/teacher.js"></script>
 </body>

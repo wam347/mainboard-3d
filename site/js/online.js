@@ -87,11 +87,14 @@ export async function scenarioStart(scenarioId, actual, compId) {
   if (!online || !me) return null;
   try {
     const r = await api('attempt/start', compId ? { compId } : { scenario: scenarioId, actual });
-    attempt = { id: r.id, scenario: scenarioId, started: r.started ? r.started - offset : Date.now(), compId };
+    if (r.done) return null;
+    attempt = { id: r.id, scenario: scenarioId, started: r.started ? r.started - offset : Date.now(), compId, task: r.task };
   } catch (e) { toast(e.message, 'warn'); }
   return attempt;
 }
-export function scenarioEvent(type) { if (attempt && !attempt.done) api('attempt/event', { id: attempt.id, type }).catch(() => { }); }
+export function scenarioEvent(type, text) { if (attempt && !attempt.done) api('attempt/event', { id: attempt.id, type, text }).catch(() => { }); }
+export const currentAttempt = () => attempt;
+export async function examSkip() { if (!attempt) return false; await api('exam/skip', { attemptId: attempt.id }); attempt.done = true; return true; }
 export async function scenarioSolved() {
   if (!attempt || attempt.done) return null;
   attempt.done = true;
@@ -102,7 +105,8 @@ export function bestFor(scenarioId) { return stats?.scen?.[scenarioId] || null; 
 export function resultHTML(r) {
   if (!r) return online ? (me ? '' : `<div class="res-note">Tipp: <b>Melde dich an</b>, dann kommt dein Ergebnis in die Bestenliste.</div>`) : '';
   const badges = [];
-  if (r.comp) badges.push(r.comp.late ? '🏁 Leider nach Ablauf der Zeit gelöst – zählt nicht im Wettkampf.' : `🏁 Platz ${r.comp.rank} im Wettkampf!`);
+  if (r.comp?.exam) badges.push('📝 Aufgabe gelöst – jetzt den Reparaturbericht schreiben.');
+  else if (r.comp) badges.push(r.comp.late ? '🏁 Leider nach Ablauf der Zeit gelöst – zählt nicht im Wettkampf.' : `🏁 Platz ${r.comp.rank} im Wettkampf!`);
   if (r.firstOverall) badges.push('🏆 Als Erste/r im ganzen Schuljahr gelöst!');
   else if (r.firstInClass) badges.push('🥇 Als Erste/r in deiner Klasse gelöst!');
   if (r.rankClass) badges.push(`⏱ Platz ${r.rankClass} nach Zeit in deiner Klasse`);
@@ -251,7 +255,7 @@ function renderScores() {
 
 // ---------------------------------------------------------------- Wettkampf
 let comp = null, offset = 0, startedComp = null, dismissed = new Set(), joining = false;
-export const activeComp = () => (comp && comp.status === 'running' && startedComp === comp.id) ? comp : null;
+export const activeComp = () => (comp && comp.status === 'running' && (startedComp === comp.id || (comp.kind === 'exam' && last?.joined))) ? comp : null;
 const sNow = () => Date.now() + offset;
 const clk = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 let last = null;
@@ -266,12 +270,23 @@ async function pollComp() {
   }
   if (prev && comp && prev.id === comp.id && prev.status !== comp.status && ['finished', 'cancelled'].includes(comp.status)) {
     hooks.onCompEnd?.(comp);
-    if (comp.status === 'finished') toast('🏁 Der Wettkampf ist beendet!', 'info');
+    if (comp.status === 'finished') toast(comp.kind === 'exam' ? '📝 Die Prüfung ist beendet.' : '🏁 Der Wettkampf ist beendet!', 'info');
+  }
+  document.body.classList.toggle('in-exam', !!(comp && comp.kind === 'exam' && comp.status === 'running' && last.joined));
+  document.body.classList.toggle('exam-lexikon', !!(comp && comp.kind === 'exam' && comp.options?.lexikon));
+  if (comp?.kind === 'exam' && comp.status === 'running' && last.exam) {
+    if (last.exam.pendingReport && !reportOpen) hooks.onExamReport?.(last.exam.pendingReport);
+    else if (last.exam.task && !last.exam.pendingReport && sNow() >= comp.started) {
+      const key = comp.id + ':' + last.exam.idx;
+      if (startedExamKey !== key) { startedExamKey = key; hooks.onExamTask?.(comp, last.exam.task); }
+    }
   }
   renderComp();
 }
+let startedExamKey = null;
+export const pollNow = () => pollComp();
 function maybeStart() {
-  if (!comp || comp.status !== 'running' || startedComp === comp.id) return;
+  if (!comp || comp.kind === 'exam' || comp.status !== 'running' || startedComp === comp.id) return;
   if (sNow() < comp.started) return;
   startedComp = comp.id;
   hooks.onCompStart?.(comp);
@@ -293,6 +308,19 @@ function renderComp() {
   document.body.classList.toggle('in-comp', comp.status === 'running');
   const meR = last.me, top = last.top || [];
   const medal = (r) => r ? (['🥇', '🥈', '🥉'][r - 1] || r + '.') : '';
+  if (comp.kind === 'exam') {
+    const ex = last.exam || {};
+    box.classList.add('exam');
+    let b2 = '';
+    if (comp.status === 'lobby') b2 = `<div class="cmp-big">Warte auf den Start …</div><div class="cmp-small">${comp.tasks} Aufgabe(n) · ${comp.timeLimit ? comp.timeLimit + ' Minuten' : 'ohne Zeitlimit'} · ${comp.options?.lexikon ? 'Lexikon erlaubt' : 'ohne Lexikon'} · ${comp.hints ? 'Hinweise erlaubt' : 'ohne Hinweise'}</div>`;
+    else if (comp.status === 'running') b2 = `<div class="cmp-big" id="cmp-clock"></div><div class="cmp-small">${ex.done ? '✓ Alle Aufgaben bearbeitet. Du bist fertig – warte auf das Ende.' : `Aufgabe <b>${ex.idx + 1} von ${ex.total}</b>${ex.pendingReport ? ' · Bericht fehlt noch' : ''}`}</div>`;
+    else if (comp.status === 'finished') b2 = `<div class="cmp-small">Die Prüfung ist beendet. Du hast ${Math.min(ex.idx ?? 0, ex.total ?? 0)} von ${ex.total} Aufgaben bearbeitet. Die Lehrkraft bewertet deine Berichte.</div>`;
+    else b2 = '<div class="cmp-small">Die Prüfung wurde abgebrochen.</div>';
+    box.innerHTML = `<div class="cmp-head"><span>📝 PRÜFUNG</span><b>${esc(comp.title)}</b>${['finished', 'cancelled'].includes(comp.status) ? '<button class="cmp-x" title="Schließen">✕</button>' : ''}</div>${b2}`;
+    box.querySelector('.cmp-x')?.addEventListener('click', () => { dismissed.add(comp.id + comp.status); renderComp(); });
+    tick(); return;
+  }
+  box.classList.remove('exam');
   let body = '';
   if (comp.status === 'lobby') body = `<div class="cmp-big">Warte auf den Start …</div><div class="cmp-small">${last.count} im Warteraum · ${comp.timeLimit ? comp.timeLimit + ' Minuten' : 'ohne Zeitlimit'} · Hinweise ${comp.hints ? 'erlaubt' : 'nicht erlaubt'}</div>`;
   else if (comp.status === 'running') body = `<div class="cmp-big" id="cmp-clock"></div><div class="cmp-small">${meR?.solved ? `✓ Geschafft in ${clk(meR.time)} – <b>Platz ${meR.rank}</b>` : 'Finde den Fehler und repariere den PC!'} · ${top.filter(r => r.solved).length} von ${last.count} fertig</div>
@@ -303,4 +331,29 @@ function renderComp() {
   box.innerHTML = `<div class="cmp-head"><span>🏁 WETTKAMPF</span><b>${esc(comp.title)}</b>${['finished', 'cancelled'].includes(comp.status) ? '<button class="cmp-x" title="Schließen">✕</button>' : ''}</div>${body}`;
   box.querySelector('.cmp-x')?.addEventListener('click', () => { dismissed.add(comp.id + comp.status); renderComp(); });
   tick();
+}
+
+
+// ---------------------------------------------------------------- Reparaturbericht
+let reportOpen = false;
+export function openReport({ attemptId, mandatory, skipped, title }) {
+  return new Promise((resolve) => {
+    reportOpen = true;
+    const m = $('#report'); m.hidden = false;
+    $('#rep-title').textContent = skipped ? 'Aufgabe übersprungen – was hast du herausgefunden?' : 'Reparaturbericht';
+    $('#rep-sub').textContent = title || '';
+    $('#rep-close').hidden = !!mandatory;
+    $('#rep-msg').textContent = '';
+    const f = $('#rep-form'); f.reset();
+    f.querySelectorAll('textarea').forEach(t => t.required = !!mandatory && !skipped);
+    const done = (ok) => { m.hidden = true; reportOpen = false; resolve(ok); };
+    $('#rep-close').onclick = () => done(false);
+    f.onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        await api('report', { attemptId, symptom: f.symptom.value, cause: f.cause.value, action: f.action.value, result: f.result.value });
+        toast('Bericht gespeichert.', 'info'); done(true); pollComp();
+      } catch (er) { $('#rep-msg').textContent = er.message; }
+    };
+  });
 }

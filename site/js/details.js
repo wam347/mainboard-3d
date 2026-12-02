@@ -427,6 +427,15 @@ export const PAGES = [
         ${box('warn', '<b>Wichtig:</b> Jeder BIOS-Hersteller hat eigene Codes – immer im Handbuch nachsehen. Die Tabelle zeigt die Muster, die diese Simulation verwendet.')}
         <p>Das B760 DS3H GEN5 hat keinen eigenen Lautsprecher. Für die Pieptöne braucht man einen kleinen <b>Gehäuselautsprecher</b> am Front-Panel-Anschluss (<code>F_PANEL</code>, Kontakte SPEAK).</p>` },
       { h: 'Systematisch vorgehen', html: troubleshoot() + `<ol><li><b>Beobachten:</b> Was passiert genau? Lüfter, LEDs, Piepen, Bild?</li><li><b>Einfaches zuerst:</b> Kabel, Stecker, Schalter.</li><li><b>Minimalkonfiguration:</b> nur CPU, Kühler, ein RAM-Modul, Netzteil. Startet das, Teile einzeln wieder einbauen.</li><li><b>Ausschlussverfahren:</b> Verdächtiges Teil gegen ein funktionierendes tauschen.</li><li><b>Dokumentieren:</b> Was wurde geprüft, was war die Ursache?</li></ol>` },
+      { h: 'Werkzeuge der Fehlersuche', html: table(['Werkzeug', 'Wofür?'], [
+        ['Debug-LEDs und Pieptöne', 'zeigen, an welcher Stelle der Selbsttest hängen bleibt'],
+        ['Multimeter', 'Spannungen messen: CMOS-Batterie (ca. 3 V), Netzteil (+12 V, +5 V, +3,3 V, Standby)'],
+        ['Netzteiltester', 'prüft das Netzteil ohne Mainboard – liegen alle Spannungen innerhalb von ±5 %?'],
+        ['Schraubendreher am F_PANEL', 'die Kontakte PW+ und PW− kurz überbrücken: Startet der PC, ist der Gehäuseschalter bzw. sein Kabel schuld'],
+        ['Lupe und Pinzette', 'verbogene Kontakte im CPU-Sockel finden und vorsichtig ausrichten'],
+        ['Clear CMOS', 'BIOS-Einstellungen zurücksetzen (Jumper CLR_CMOS oder Batterie kurz entfernen) – vorher Netzstecker ziehen!'],
+        ['BIOS-Setup', 'Bootreihenfolge, Speicher-Einstellungen, Lüfter prüfen']]) +
+        box('warn', '<b>Abstandsbolzen:</b> Nur dort setzen, wo das Mainboard Montagelöcher hat. Ein Bolzen an der falschen Stelle verursacht einen Kurzschluss – das Netzteil schaltet sofort ab.') },
       { h: 'Wichtige Regeln', html: box('warn', '<b>Sicherheit:</b> Nie im eingeschalteten Zustand Bauteile ein- oder ausbauen. Vor dem Arbeiten Netzstecker ziehen, ESD-Schutz verwenden (Armband, ESD-Matte).') },
     ],
     quiz: [

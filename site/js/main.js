@@ -5,10 +5,11 @@ import { RoomEnvironment } from 'three/addons/RoomEnvironment.js';
 import { buildBoard } from './board.js';
 import { buildCPU, buildCooler, buildRAM, buildGPU, buildNVMe, buildM2Heatsink, buildBattery, buildATXPlug, buildEPSPlug } from './parts.js';
 import { setAniso } from './textures.js';
+import { L, M } from './layout.js';
 import { createFlow, BUSES, BUS_TYPES } from './flow.js';
 import { bootSteps, ROUTES, SCENARIOS, DEFAULT_LAYOUT } from './sim.js';
 import { PAGES, PAGE_OF } from './details.js';
-import { initOnline, isOnline, currentUser, scenarioStart, scenarioEvent, scenarioSolved, attemptStarted, bestFor, resultHTML, fmtTime, activeComp } from './online.js';
+import { initOnline, isOnline, currentUser, scenarioStart, scenarioEvent, scenarioSolved, attemptStarted, bestFor, resultHTML, fmtTime, activeComp, openReport, examSkip, currentAttempt, pollNow } from './online.js';
 
 const DATA = await (await fetch('data/components.json')).json();
 const $ = (s) => document.querySelector(s);
@@ -141,14 +142,30 @@ function movePart(p, toPos, toQuat, dur = 0.7, arc = 3, done) {
 function socketTo(v, done) { const f = sockAnim.open; tween(0.6, k => setSocketOpen(f + (v - f) * k), done); }
 
 // ================================================================ Szenario-Zustand (Fehler)
-const faults = { ramDefect: null, cmosEmpty: false, biosOld: false };
-let stats = { boots: 0, measured: false, cpuChecked: false, qflashSeen: false, lastWarnCmos: false, hints: 0, lastOk: false };
-let batOut = false;
+const FAULTS0 = { ramDefect: null, cmosEmpty: false, biosOld: false, psuBad: false, fpanelWrong: false, shortBolt: false, bentPins: false, fanUnplugged: false, bootFirst: null, badSetting: false };
+const faults = { ...FAULTS0 };
+const STATS0 = { boots: 0, measured: false, measuredPsu: false, cpuChecked: false, qflashSeen: false, pinsChecked: false, biosSeen: false, fpanelChecked: false, lastWarnCmos: false, lastWarnFan: false, lastBypass: false, hints: 0, lastOk: false };
+let stats = { ...STATS0 };
+let batOut = false, bypass = false;
+const LABELS = { cpu: 'CPU', cooler: 'CPU-Kühler', ram1: 'RAM-Modul 1', ram2: 'RAM-Modul 2', ram3: 'RAM-Modul 3', ram4: 'RAM-Modul 4', gpu: 'Grafikkarte', m2hs: 'M.2-Kühlkörper', nvme1: 'NVMe-SSD 1', nvme2: 'NVMe-SSD 2', bat: 'CMOS-Batterie', atx24: '24-Pin-Stecker', eps8: '8-Pin-Stecker' };
+const act = (t) => scenarioEvent('act', t);
 function onRemoved(p) {
-  if (p.type === 'bat' && faults.cmosEmpty) batOut = true;
+  act(`${LABELS[p.id] || p.id} ausgebaut`);
+  if (p.type === 'bat') batOut = true;
+}
+function clearCMOS(how) {
+  const changed = faults.badSetting || faults.bootFirst;
+  faults.badSetting = false; faults.bootFirst = null;
+  toast(`CMOS gelöscht (${how}): Die BIOS-Einstellungen sind auf Werkseinstellung zurückgesetzt.${changed ? '' : ' Uhrzeit neu stellen nicht vergessen.'}`, 'info');
+  act('CMOS gelöscht (' + how + ')'); refresh();
 }
 function onInserted(p) {
-  if (p.type === 'bat' && batOut && faults.cmosEmpty) { faults.cmosEmpty = false; batOut = false; toast('Neue CR2032 eingesetzt – Messwert 3,0 V.', 'info'); }
+  act(`${LABELS[p.id] || p.id} eingebaut${S[p.slot]?.name ? ' in ' + S[p.slot].name : ''}`);
+  if (p.type === 'bat' && batOut) {
+    batOut = false;
+    if (faults.cmosEmpty) { faults.cmosEmpty = false; toast('Neue CR2032 eingesetzt – Messwert 3,0 V.', 'info'); act('neue CMOS-Batterie eingesetzt'); }
+    if (faults.badSetting || faults.bootFirst) clearCMOS('Batterie entfernt');
+  }
   if (p.type === 'ram') ramHint();
   if (p.type === 'gpu' && p.slot !== 'pcie16') toast('Achtung: Dieser Steckplatz hat nur PCIe 3.0 x1 – die Grafikkarte wäre stark ausgebremst.', 'warn');
   if ((p.type === 'atx24' || p.type === 'eps8') && scenario?.def.id === 'build') {
@@ -223,6 +240,34 @@ function setCPU(key) {
   cpuModelKey = key; partById.cpu.obj.userData.setModel(DATA.cpuModels[key]); refresh();
 }
 
+// ================================================================ Netzteil-Messung
+function psuMeasure() {
+  if (!S.atx24.occupant) return '<b class="bad">Der 24-Pin-Stecker steckt nicht – am Board lässt sich nichts messen.</b>';
+  const row = (n, v, ok) => `<tr><td>${n}</td><td><b class="${ok ? 'good' : 'bad'}">${v}</b></td><td>${ok ? '✓' : '✕'}</td></tr>`;
+  const bad = faults.psuBad;
+  const tester = `<b>Netzteiltester (Netzteil allein)</b><table class="mtab">${row('+12 V (gelb)', bad ? '10,31 V' : '12,08 V', !bad)}${row('+5 V (rot)', bad ? '4,71 V' : '5,03 V', !bad)}${row('+3,3 V (orange)', bad ? '3,29 V' : '3,34 V', true)}${row('+5 V Standby (lila)', '5,02 V', true)}${row('Power Good (grau)', bad ? 'fehlt' : 'OK', !bad)}</table>`;
+  let board;
+  if (faults.shortBolt) board = '<b class="bad">Am Board beim Einschalten: Alle Spannungen brechen nach weniger als 0,1 s auf 0 V ein – das Netzteil schaltet sich selbst ab.</b>';
+  else if (faults.fpanelWrong) board = '<b>Am Board: +5 V Standby liegt an (5,02 V).</b><small>Beim Drücken des Einschalters schaltet das Netzteil gar nicht erst ein.</small>';
+  else if (bad) board = '<b class="bad">Am Board beim Einschalten: gleiche Werte wie am Tester, dann schaltet das Board ab.</b>';
+  else board = '<b>Am Board beim Einschalten: alle Spannungen stabil.</b>';
+  return tester + '<small>Erlaubt sind ±5 % (z. B. +12 V: 11,40–12,60 V).</small>' + board;
+}
+const badBolt = new THREE.Group();
+{
+  const p = L(392, 705);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 1.04, 6), M.brass); m.position.y = -0.68; m.castShadow = true; m.userData.id = 'badbolt'; badBolt.add(m);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.08, 8, 32), new THREE.MeshBasicMaterial({ color: 0xff3030 })); ring.rotation.x = Math.PI / 2; ring.position.y = -1.12; ring.visible = false; badBolt.add(ring);
+  badBolt.userData.ring = ring; badBolt.userData.mesh = m;
+  badBolt.position.set(p.x, 0, p.z); badBolt.visible = false; scene.add(badBolt);
+}
+function setBadBolt(on) {
+  badBolt.visible = on; badBolt.userData.ring.visible = false;
+  const i = board.pick.indexOf(badBolt.userData.mesh);
+  if (on && i < 0) board.pick.push(badBolt.userData.mesh);
+  if (!on && i >= 0) board.pick.splice(i, 1);
+}
+
 // ================================================================ Auswahl & Inspector
 let selected = null;
 const selBox = new THREE.Box3Helper(new THREE.Box3(), 0x38bdf8);
@@ -285,7 +330,71 @@ function select(id, focus = true) {
   if (id === 'qflash') action('⚡ Q-Flash Plus drücken (BIOS vom USB-Stick)', qflash);
   if (id === 'bios') {
     const d = document.createElement('div'); d.className = 'mini-note'; d.textContent = 'Installierte BIOS-Version: ' + (faults.biosOld ? 'F2 (alt)' : 'F9 (aktuell)'); extra.appendChild(d);
+    const box = document.createElement('div'); box.className = 'tool-box'; box.hidden = true; extra.appendChild(box);
+    action('⚙ BIOS-Setup öffnen: Bootreihenfolge', () => {
+      stats.biosSeen = true; act('BIOS-Setup geöffnet'); refresh();
+      const nv = ['nvme1', 'nvme2'].filter(x => partById[x].slot);
+      const name = { nvme1: 'Windows Boot Manager (NVMe-SSD 1 TB)', nvme2: 'NVMe-SSD 512 GB (keine Startdateien)' };
+      const cur = bootInfo().bootPart;
+      box.hidden = false;
+      box.innerHTML = nv.length ? `<b>BIOS-Setup → Boot → Boot Option #1</b><select id="boot-first">${nv.map(x => `<option value="${x}" ${x === cur ? 'selected' : ''}>${name[x]} – ${S[partById[x].slot].name}</option>`).join('')}</select><small>Vereinfachte Ansicht. Die Änderung wird sofort gespeichert („Save & Exit“).</small>` : '<b>Kein Laufwerk gefunden.</b>';
+      box.querySelector('select')?.addEventListener('change', (e) => { faults.bootFirst = e.target.value; act('Bootreihenfolge geändert: ' + name[e.target.value]); toast('Gespeichert: Boot Option #1 = ' + name[e.target.value], 'info'); refresh(); });
+    });
   }
+  if (id === 'atx24') {
+    const out = document.createElement('div'); out.className = 'tool-box'; out.hidden = true; extra.appendChild(out);
+    action('📏 Netzteil messen (Multimeter + Netzteiltester)', () => { stats.measuredPsu = true; act('Netzteil gemessen'); out.hidden = false; out.innerHTML = psuMeasure(); refresh(); });
+    action('🔁 Netzteil gegen Ersatznetzteil tauschen', () => {
+      if (powered) return toast('Erst den PC ausschalten!', 'warn');
+      faults.psuBad = false; act('Netzteil getauscht');
+      toast('Ersatznetzteil eingebaut und angeschlossen.', 'info'); refresh();
+    });
+  }
+  if (id === 'fpanel') {
+    const out = document.createElement('div'); out.className = 'tool-box'; out.hidden = true; extra.appendChild(out);
+    action('🔍 Belegung am F_PANEL prüfen', () => {
+      stats.fpanelChecked = true; act('F_PANEL-Belegung geprüft'); out.hidden = false;
+      out.innerHTML = faults.fpanelWrong ? '<b class="bad">Stecker „POWER SW“ steckt auf RES+/RES−, Stecker „RESET SW“ steckt auf PW+/PW−.</b><small>Laut Handbuch gehört POWER SW auf PW.</small>' : '<b>Alle Stecker sitzen richtig:</b><small>POWER SW → PW, RESET SW → RES, POWER LED → PLED, HDD LED → HD</small>';
+      if (faults.fpanelWrong) select('fpanel', false), setTimeout(() => { const o = document.querySelector('#inspector-extra .tool-box'); if (o) { o.hidden = false; o.innerHTML = out.innerHTML; } }, 0);
+      refresh();
+    });
+    if (faults.fpanelWrong && stats.fpanelChecked) action('🔧 Stecker richtig umstecken', () => { if (powered) return toast('Erst den PC ausschalten!', 'warn'); faults.fpanelWrong = false; act('F_PANEL-Stecker richtig umgesteckt'); toast('POWER SW steckt jetzt auf PW+/PW−.', 'info'); select('fpanel', false); refresh(); });
+    action('🪛 PW-Kontakte mit Schraubendreher überbrücken (Test)', () => { if (powered) return toast('Der PC läuft schon.', 'warn'); toast('Kontakte PW+ und PW− kurz überbrückt …', 'info'); powerOn({ bypass: true }); });
+  }
+  if (id === 'board') action('🔦 Board ausbauen und Unterseite prüfen', () => {
+    if (powered) return toast('Erst den PC ausschalten!', 'warn');
+    act('Board-Unterseite geprüft');
+    if (faults.shortBolt) { badBolt.userData.ring.visible = true; select('badbolt', false); const p = badBolt.position; flyTo(new THREE.Vector3(p.x + 14, 4, p.z + 18), new THREE.Vector3(p.x, -0.8, p.z), 1.2); toast('Unter dem Board steckt ein Abstandsbolzen an einer Stelle ohne Montageloch!', 'warn'); }
+    else toast('Unterseite in Ordnung: Alle Abstandsbolzen sitzen unter Montagelöchern.', 'info');
+  });
+  if (id === 'badbolt') action('🔧 Abstandsbolzen entfernen', () => {
+    if (powered) return toast('Erst den PC ausschalten!', 'warn');
+    faults.shortBolt = false; setBadBolt(false); act('falschen Abstandsbolzen entfernt'); deselect(); toast('Bolzen entfernt, Board wieder eingebaut.', 'info'); refresh();
+  });
+  if (id === 'socket') {
+    const out = document.createElement('div'); out.className = 'tool-box'; out.hidden = true; extra.appendChild(out);
+    action('🔍 Kontakte mit der Lupe prüfen', () => {
+      if (S.socket.occupant) return toast('Dafür erst Kühler und CPU ausbauen.', 'warn');
+      stats.pinsChecked = true; act('Sockel-Kontakte geprüft'); refresh();
+      select('socket', false);
+      const o = document.querySelector('#inspector-extra .tool-box'); o.hidden = false;
+      o.innerHTML = faults.bentPins ? '<b class="bad">Im unteren Bereich sind mehrere Kontakte verbogen!</b><small>Sie berühren die CPU nicht mehr richtig.</small>' : '<b>Alle Kontakte sind gerade.</b>';
+    });
+    if (faults.bentPins && stats.pinsChecked && !S.socket.occupant) action('🔧 Kontakte vorsichtig ausrichten (Lupe + Pinzette)', () => { faults.bentPins = false; act('Sockel-Kontakte ausgerichtet'); toast('Kontakte ausgerichtet. Jetzt CPU und Kühler wieder einbauen.', 'info'); select('socket', false); refresh(); });
+  }
+  if (id === 'cooler' && partById.cooler.slot) {
+    const out = document.createElement('div'); out.className = 'tool-box'; out.hidden = true; extra.appendChild(out);
+    action('👀 Lüfterkabel prüfen', () => {
+      act('Lüfterkabel geprüft'); out.hidden = false;
+      out.innerHTML = faults.fanUnplugged ? '<b class="bad">Das Lüfterkabel hängt lose – es ist nirgends angeschlossen.</b>' : '<b>Das Lüfterkabel steckt an CPU_FAN.</b>';
+    });
+    if (faults.fanUnplugged) action('🔌 Lüfterkabel an CPU_FAN anschließen', () => { if (powered) return toast('Erst den PC ausschalten!', 'warn'); faults.fanUnplugged = false; act('Lüfterkabel an CPU_FAN angeschlossen'); toast('Lüfterkabel steckt jetzt an CPU_FAN.', 'info'); select('cooler', false); refresh(); });
+  }
+  if (id === 'clrcmos') action('🪛 Jumper kurz überbrücken (Clear CMOS)', () => {
+    if (powered) return toast('Erst den PC ausschalten!', 'warn');
+    if (S.atx24.occupant) return toast('Vorher den Netzstecker ziehen! (Hier: 24-Pin-Stecker abziehen.)', 'warn');
+    clearCMOS('Jumper CLR_CMOS');
+  });
   $('#specs-grid').innerHTML = specs.map(([k, v]) => `<div class="spec"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('');
   if (PAGE_OF[id]) action('📖 Mehr erfahren – ' + PAGES.find(p => p.id === PAGE_OF[id]).title, () => openDetail(PAGE_OF[id], id), 'more');
   const ps = parts.filter(p => p.info === id);
@@ -410,7 +519,14 @@ function state() {
     boot: ['m2a', 'm2p'].filter(k => S[k].occupant),
     atx: !!S.atx24.occupant, eps: !!S.eps8.occupant, cpu: !!S.socket.occupant, cooler: !!S.cooler.occupant,
     bat: !!S.bat.occupant, hs: !!S.m2hs.occupant, cmosEmpty: faults.cmosEmpty, biosOld: faults.biosOld,
+    psuBad: faults.psuBad, fpanel: faults.fpanelWrong, short: faults.shortBolt, bent: faults.bentPins, fan: faults.fanUnplugged,
+    badSetting: faults.badSetting, bypass, ...bootInfo(),
   };
+}
+function bootInfo() {
+  const nv = ['nvme1', 'nvme2'].filter(id => partById[id].slot);
+  const bootPart = faults.bootFirst && partById[faults.bootFirst].slot ? faults.bootFirst : (nv.includes('nvme1') ? 'nvme1' : nv[0] || null);
+  return { bootPart, bootSlot: bootPart ? partById[bootPart].slot : null, bootNoOS: bootPart === 'nvme2' && faults.bootFirst === 'nvme2' };
 }
 function checks() {
   const s = state(); const out = [];
@@ -564,8 +680,10 @@ $('#seq-speed').onchange = e => player.speed = +e.target.value;
 $('#seq-close').onclick = () => { if (player.kind === 'boot') powerOff(); else stopSeq(); };
 
 // ================================================================ Einschalten / Ausschalten
-function powerOn() {
+function powerOn(opts = {}) {
   if (powered) { powerOff(); return; }
+  bypass = !!opts.bypass;
+  act(bypass ? 'PC über Überbrücken der PW-Kontakte gestartet' : 'PC eingeschaltet');
   if (allBuses) showAllBuses(false);
   deselect();
   powered = true; stats.boots++; if (scenario && !scenario.solved) scenarioEvent('boot');
@@ -575,13 +693,15 @@ function powerOn() {
   refresh();
 }
 function bootFailed(f) {
+  act('Start abgebrochen: ' + f.title);
   setStatus('START FEHLGESCHLAGEN', 'err');
   stats.lastOk = false; refresh();
 }
 function bootSucceeded() {
   const s = state();
   setStatus('SYSTEM AN · BCLK 100 MHz', 'on');
-  stats.lastOk = true; stats.lastWarnCmos = !s.bat || s.cmosEmpty;
+  stats.lastOk = true; stats.lastWarnCmos = !s.bat || s.cmosEmpty; stats.lastWarnFan = s.fan; stats.lastBypass = bypass;
+  act('Start erfolgreich' + (stats.lastWarnCmos ? ' (CMOS-Warnung)' : '') + (s.fan ? ' (CPU Fan Error)' : ''));
   refresh();
   checkScenario(true);
 }
@@ -647,12 +767,14 @@ renderLegend();
 // ================================================================ Lernszenarien
 let scenario = null; // { def, shown hints }
 function startScenario(def, mystery = false, comp = null) {
+  if (!comp && activeComp()?.kind === 'exam') { toast('Während der Prüfung kannst du keine anderen Szenarien starten.', 'warn'); return; }
   if (!comp && activeComp() && scenario?.comp && !scenario.solved) { toast('Gerade läuft ein Wettkampf – erst den Fehler finden!', 'warn'); return; }
   powerOff();
   if (def.mystery) { const pick = def.mystery[Math.floor(Math.random() * def.mystery.length)]; return startScenario(SCENARIOS.find(s => s.id === pick), true, comp); }
-  faults.ramDefect = def.faults.ramDefect === 'random' ? (Math.random() < 0.5 ? 'ram1' : 'ram2') : null;
-  faults.cmosEmpty = !!def.faults.cmosEmpty; faults.biosOld = !!def.faults.biosOld;
-  stats = { boots: 0, measured: false, cpuChecked: false, qflashSeen: false, lastWarnCmos: false, hints: 0, lastOk: false };
+  Object.assign(faults, FAULTS0, def.faults || {});
+  faults.ramDefect = def.faults?.ramDefect === 'random' ? (Math.random() < 0.5 ? 'ram1' : 'ram2') : null;
+  stats = { ...STATS0 };
+  setBadBolt(faults.shortBolt);
   scenario = { def, mystery, hints: 0, solved: false, showSolution: false, result: null, tracked: false, comp };
   scenarioStart(mystery ? 'mystery' : def.id, mystery ? def.id : null, comp?.id).then(a => { if (scenario && scenario.def === def) { scenario.tracked = !!a; renderScenario(); } });
   setCPU(def.cpu || 'i5-13400');
@@ -662,8 +784,8 @@ function startScenario(def, mystery = false, comp = null) {
   refresh();
 }
 function endScenario() {
-  if (scenario?.comp && activeComp() && !scenario.solved) { toast('Während des Wettkampfs kannst du nicht aussteigen.', 'warn'); return; }
-  scenario = null; faults.ramDefect = null; faults.cmosEmpty = false; faults.biosOld = false;
+  if (scenario?.comp && activeComp() && (!scenario.solved || scenario.comp.kind === 'exam')) { toast(scenario.comp.kind === 'exam' ? 'Während der Prüfung kannst du nicht aussteigen.' : 'Während des Wettkampfs kannst du nicht aussteigen.', 'warn'); return; }
+  scenario = null; Object.assign(faults, FAULTS0); setBadBolt(false);
   powerOff(); refresh();
 }
 function checkScenario(afterBoot) {
@@ -674,7 +796,10 @@ function checkScenario(afterBoot) {
     renderScenario(); setTab('scen');
     toast('Auftrag erfüllt! 🎉', 'info');
     const sc = scenario;
-    scenarioSolved().then(r => { sc.result = r; if (scenario === sc) renderScenario(); });
+    scenarioSolved().then(r => {
+      sc.result = r; sc.attemptId = currentAttempt()?.id; if (scenario === sc) renderScenario();
+      if (r && sc.comp?.kind === 'exam') openReport({ attemptId: sc.attemptId, mandatory: true, title: sc.mystery ? 'Überraschungsfehler' : sc.def.title }).then(() => { sc.reported = true; renderScenario(); });
+    });
   } else if (afterBoot) {
     toast('Der PC startet – aber der Auftrag ist noch nicht ganz erledigt. Schau in die Aufgabenliste.', 'info');
   }
@@ -692,17 +817,20 @@ function renderScenario() {
   const stars = 'Stufe ' + '●'.repeat(d.level) + '○'.repeat(3 - d.level);
   act.innerHTML = `
     <div class="scen-head"><span class="lvl">${scenario.mystery ? 'Stufe ●●●' : stars}</span><h3>${esc(title)}</h3></div>
-    ${scenario.comp ? `<div class="scen-comp">🏁 Wettkampf: <b>${esc(scenario.comp.title)}</b></div>` : ''}
+    ${scenario.comp && scenario.comp.kind !== 'exam' ? `<div class="scen-comp">🏁 Wettkampf: <b>${esc(scenario.comp.title)}</b></div>` : ''}
     <div class="scen-track">${scenario.tracked ? `<span class="live">● wird gewertet</span> <span id="sc-timer">${scenario.result ? fmtTime(scenario.result.duration) : ''}</span>` : isOnline() ? '<span class="off">nicht angemeldet – wird nicht gewertet</span>' : '<span class="off">Gastmodus – ohne Wertung</span>'}</div>
     <p class="story">${esc(scenario.mystery ? SCENARIOS.find(x => x.id === 'mystery').story : d.story)}</p>
     <h4>Aufgaben</h4>
     <ul class="tasks">${tasks.map(([t, fn]) => `<li class="${fn(s, stats.lastOk, stats) ? 'done' : ''}"><span></span>${esc(t)}</li>`).join('')}</ul>
     <div class="hints">${d.hints.slice(0, scenario.hints).map((h, i) => `<p><b>Hinweis ${i + 1}:</b> ${esc(h)}</p>`).join('')}</div>
+    ${scenario.comp?.kind === 'exam' ? `<div class="scen-comp">📝 Prüfung: <b>${esc(scenario.comp.title)}</b> · Aufgabe ${(scenario.comp.examTask?.idx ?? 0) + 1} von ${scenario.comp.tasks}</div>` : ''}
     ${scenario.solved ? `<div class="solved"><b>Auftrag erfüllt!</b><small>Starts: ${stats.boots} · Hinweise genutzt: ${scenario.hints}</small>${scenario.tracked ? (scenario.result ? resultHTML(scenario.result) : '<div class="res-note">Ergebnis wird gespeichert …</div>') : resultHTML(null)}</div>` : ''}
     ${scenario.showSolution ? `<div class="solution"><b>${scenario.mystery ? 'Es war: ' + esc(d.title) : 'Lösung'}</b><p>${esc(d.solution)}</p></div>` : ''}
     <div class="scen-btns">
       ${!scenario.comp || scenario.comp.hints ? `<button id="sc-hint" ${scenario.hints >= d.hints.length ? 'disabled' : ''}>💡 Hinweis (${d.hints.length - scenario.hints})</button>` : '<button disabled>💡 Hinweise aus</button>'}
-      ${!scenario.comp || scenario.solved ? `<button id="sc-solution">${scenario.showSolution ? 'Lösung ausblenden' : 'Lösung zeigen'}</button>` : ''}
+      ${(!scenario.comp && true) || (scenario.solved && scenario.comp?.kind !== 'exam') ? `<button id="sc-solution">${scenario.showSolution ? 'Lösung ausblenden' : 'Lösung zeigen'}</button>` : ''}
+      ${scenario.comp?.kind === 'exam' && !scenario.solved && !scenario.skipped ? '<button id="sc-skip">⏭ Aufgabe überspringen</button>' : ''}
+      ${scenario.solved && scenario.tracked && scenario.result && !scenario.comp ? `<button id="sc-report">📝 ${scenario.reported ? 'Bericht bearbeiten' : 'Reparaturbericht schreiben'}</button>` : ''}
       ${!scenario.comp ? '<button id="sc-restart">↺ Neu starten</button>' : ''}
       <button id="sc-end">✕ ${scenario.comp ? 'Schließen' : 'Beenden'}</button>
     </div>`;
@@ -712,6 +840,12 @@ function renderScenario() {
     if (!scenario.showSolution && !scenario.solved) scenarioEvent('solution');
     scenario.showSolution = !scenario.showSolution; renderScenario();
   });
+  $('#sc-skip') && ($('#sc-skip').onclick = async () => {
+    if (!confirm('Diese Aufgabe wirklich überspringen? Sie zählt dann als nicht gelöst.')) return;
+    const sc = scenario; await examSkip(); sc.skipped = true; powerOff(); renderScenario();
+    openReport({ attemptId: currentAttempt()?.id, mandatory: true, skipped: true, title: sc.mystery ? 'Überraschungsfehler' : sc.def.title });
+  });
+  $('#sc-report') && ($('#sc-report').onclick = () => openReport({ attemptId: scenario.attemptId, mandatory: false, title: scenario.mystery ? 'Überraschungsfehler' : scenario.def.title }).then(ok => { if (ok) { scenario.reported = true; renderScenario(); } }));
   $('#sc-restart') && ($('#sc-restart').onclick = () => startScenario(scenario.mystery ? SCENARIOS.find(x => x.id === 'mystery') : d));
   $('#sc-end').onclick = endScenario;
 }
@@ -922,7 +1056,7 @@ function loop() {
     p.obj.position.copy(tmpV); p.obj.quaternion.copy(p.base.quat);
   }
   if (powered && player.frames[player.i]?.id && ['thermal', 'ram', 'devices', 'cmos', 'boot', 'os', 'run'].includes(player.frames[player.i].id) && !player.stopped) {
-    if (partById.cooler.slot) partById.cooler.obj.userData.rotor.rotation.y += dt * 18;
+    if (partById.cooler.slot && !faults.fanUnplugged) partById.cooler.obj.userData.rotor.rotation.y += dt * 18;
     if (partById.gpu.slot) partById.gpu.obj.userData.fans.forEach(f => f.rotation.z += dt * 8);
   }
   if (player.kind && player.playing && !player.stopped) {
@@ -957,6 +1091,17 @@ initOnline({
     toast('🏁 Los geht\'s! Finde den Fehler so schnell wie möglich.', 'info');
   },
   onCompEnd: () => { if (scenario?.comp && !scenario.solved) { powerOff(); toast('Die Zeit ist um.', 'warn'); } },
+  onExamTask: (c, task) => {
+    deselect(); closeDetail(); ['auth', 'quiz', 'scores'].forEach(id => $('#' + id).hidden = true);
+    const def = SCENARIOS.find(x => x.id === (task.actual || task.scenario)); if (!def) return;
+    if (scenario) scenario.comp = null;
+    startScenario(def, task.scenario === 'mystery', { ...c, examTask: task });
+    toast(`📝 Aufgabe ${task.idx + 1} von ${c.tasks}: ${task.scenario === 'mystery' ? 'Überraschungsfehler' : def.title}`, 'info');
+  },
+  onExamReport: (attemptId) => {
+    const sc = scenario;
+    openReport({ attemptId, mandatory: true, skipped: !!sc?.skipped, title: sc ? (sc.mystery ? 'Überraschungsfehler' : sc.def.title) : '' });
+  },
 });
 { const hdr = document.querySelector('header.top'); const fit = () => { $('#side').style.top = (hdr.getBoundingClientRect().bottom + 8) + 'px'; }; new ResizeObserver(fit).observe(hdr); addEventListener('resize', fit); fit(); }
 window.__app = { openDetail, parts: partById, slots: S, select, toggle, powerOn, camera, controls, startScenario, SCENARIOS, player, flow, faults, state };

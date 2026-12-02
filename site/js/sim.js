@@ -3,8 +3,9 @@
 // ---------------------------------------------------------------- Boot-Ablauf
 // s = aktueller Zustand des Boards (siehe main.js → state())
 export function bootSteps(s) {
-  const ch = [...new Set(s.ram.map(n => 'ddr' + n[0]))];
-  const bootBus = s.boot.includes('m2a') ? 'm2a' : s.boot.includes('m2p') ? 'm2p' : null;
+  const chAll = [...new Set(s.ram.map(n => 'ddr' + n[0]))];
+  const ch = s.bent ? chAll.filter(c => c !== 'ddrB') : chAll;      // verbogene Kontakte: Kanal B fehlt
+  const bootBus = s.bootSlot || null;
   const gfxBus = s.gpuSlot ? (s.gpuSlot === 'pcie16' ? 'pcie16' : 'pcie1') : null;
   const igpu = s.cpu && s.m.igpu;
   const steps = [];
@@ -16,10 +17,13 @@ export function bootSteps(s) {
     err: !s.atx ? 'Das Netzteil ist nicht angeschlossen (24-Pin fehlt). Auf dem Board passiert gar nichts – keine LED, kein Lüfter.' : null });
   add({ id: 'button', title: 'Einschalttaster wird gedrückt',
     desc: 'Der Taster am Gehäuse schließt über F_PANEL kurz einen Kontakt. Der Chipsatz zieht daraufhin die grüne Leitung PS_ON auf Masse – das Netzteil schaltet ein.',
-    buses: ['pwrbtn', 'pson'], focus: 'fpanel' });
+    buses: ['pwrbtn', 'pson'], focus: 'fpanel', errBuses: ['pwrbtn'],
+    err: s.fpanel && !s.bypass ? 'Beim Drücken des Einschalters passiert gar nichts. Kein Lüfter, kein Ton.' : null });
   add({ id: 'psu', title: 'Netzteil liefert alle Spannungen',
     desc: 'Über den 24-Pin-Stecker kommen 12 V, 5 V und 3,3 V. Sind alle Spannungen stabil, meldet das Netzteil „Power Good“ (graue Leitung). Der 8-Pin-Stecker bringt 12 V zum Spannungswandler der CPU.',
-    buses: ['psu24', ...(s.eps ? ['eps'] : [])], focus: 'atx24' });
+    buses: ['psu24', ...(s.eps ? ['eps'] : [])], focus: 'atx24', errBuses: ['psu24'],
+    err: s.short ? 'Das Netzteil springt kurz an (Klick) und schaltet sofort wieder ab.'
+      : s.psuBad ? 'Die Lüfter zucken kurz – dann ist alles wieder dunkel. Power Good kommt nicht.' : null });
   add({ id: 'vrm', title: 'Spannungswandler (VRM) versorgen die CPU',
     desc: 'Das VRM macht aus 12 V die niedrige Kernspannung Vcore (ca. 0,7–1,5 V) – mit über 100 A. Die 8+2+1 Phasen arbeiten abwechselnd, damit die Spannung glatt bleibt.',
     buses: s.eps ? ['eps', 'vcore'] : ['eps'], led: 'CPU', focus: 'vrm', errBuses: ['eps'],
@@ -35,14 +39,16 @@ export function bootSteps(s) {
   add({ id: 'thermal', title: 'CPU läuft – Temperatur wird überwacht',
     desc: 'Die CPU arbeitet jetzt. Der Kühler führt die Wärme ab. Der Super-I/O-Chip liest die Temperatursensoren und regelt die Lüfter über PWM.',
     buses: ['espi'], led: 'CPU', focus: 'cooler',
-    err: !s.cooler ? 'Ohne Kühler steigt die Temperatur in wenigen Sekunden über 100 °C → Notabschaltung (THERMTRIP). Der PC geht sofort wieder aus.' : null });
+    err: !s.cooler ? 'Ohne Kühler steigt die Temperatur in wenigen Sekunden über 100 °C → Notabschaltung (THERMTRIP). Der PC geht sofort wieder aus.' : null,
+    warn: s.cooler && s.fan ? 'Meldung auf dem Bildschirm: „CPU Fan Error! Press F1 to Run SETUP“ – der Start hält an, bis F1 gedrückt wird.' : null });
   add({ id: 'ram', title: 'Speichertraining (UEFI-Phase PEI)',
     desc: 'Die Firmware liest über den SPD-Chip die Daten der RAM-Module und stellt Takt und Timings ein. Danach werden die Module getestet. Erst jetzt kann der Arbeitsspeicher benutzt werden.',
     buses: ch, led: 'DRAM', focus: 'ram', errBuses: ch,
-    err: !s.ram.length ? 'DRAM-LED bleibt an: Kein Arbeitsspeicher gefunden – das Board piept.'
-      : s.ramDefect ? 'DRAM-LED bleibt an: Der Speichertest schlägt fehl.' : null,
-    beep: !s.ram.length || s.ramDefect ? 'LLLL' : null,
-    warn: s.ram.length && ch.length === 1 ? 'Nur ein Speicherkanal belegt (Single-Channel) – halbe Bandbreite.' : null });
+    err: !s.ram.length || !ch.length ? 'DRAM-LED bleibt an: Kein Arbeitsspeicher gefunden – das Board piept.'
+      : s.ramDefect || s.badSetting ? 'DRAM-LED bleibt an: Der Speichertest schlägt fehl.' : null,
+    beep: !s.ram.length || !ch.length || s.ramDefect || s.badSetting ? 'LLLL' : null,
+    warn: s.bent && chAll.length === 2 ? `Es werden nur ${s.ram.filter(n => n[0] === 'A').length * 16} GB erkannt – eingebaut sind ${s.ram.length * 16} GB.`
+      : s.ram.length && ch.length === 1 ? 'Nur ein Speicherkanal belegt (Single-Channel) – halbe Bandbreite.' : null });
   const dev = [gfxBus, ...s.boot, 'sata', 'usb', 'lan', 'audio', 'dmi'].filter(Boolean);
   add({ id: 'devices', title: 'Geräte erkennen (UEFI-Phase DXE)',
     desc: 'Treiber der Firmware suchen alle Geräte: Grafik, SSDs, SATA, USB, Netzwerk und Audio. Jedes PCIe-Gerät bekommt Adressen und Ressourcen zugeteilt (Enumeration).',
@@ -58,7 +64,7 @@ export function bootSteps(s) {
   add({ id: 'boot', title: 'Startlaufwerk suchen (UEFI-Phase BDS)',
     desc: 'Die Firmware geht die Bootreihenfolge durch und sucht ein Laufwerk mit EFI-Systempartition. Dort startet sie den Bootloader (z. B. Windows Boot Manager oder GRUB).',
     buses: bootBus ? [bootBus, ...(bootBus === 'm2p' ? ['dmi'] : [])] : [], dir: { m2a: -1, m2p: -1, dmi: 1 }, led: 'BOOT', focus: 'nvme', beep: cmosBad ? null : 'K',
-    err: !bootBus ? 'BOOT-LED bleibt an: „Reboot and Select proper Boot device“ – es wurde kein Startlaufwerk gefunden.' : null,
+    err: !bootBus || s.bootNoOS ? 'BOOT-LED bleibt an: „Reboot and Select proper Boot device“ – es wurde kein Startlaufwerk gefunden.' : null,
     warn: s.boot.includes('m2a') && !s.hs ? 'Die SSD in M2A_CPU hat keinen Kühlkörper – bei großen Datenmengen wird sie heiß und bremst (Thermal Throttling).' : null });
   add({ id: 'os', title: 'Betriebssystem wird in den RAM geladen',
     desc: 'Der Bootloader lädt den Kernel des Betriebssystems von der SSD in den Arbeitsspeicher. Die CPU führt ihn aus – ab jetzt hat das Betriebssystem die Kontrolle.',
@@ -256,8 +262,71 @@ export const SCENARIOS = [
     goal: (s, ok) => ok && s.gpuSlot === 'pcie16',
   },
   {
+    id: 'psu', level: 2, title: 'Kurzes Zucken, dann ist alles aus',
+    story: 'Ein älterer Büro-PC: Beim Einschalten zucken kurz die Lüfter, dann ist alles dunkel. Ersatzteile aus dem Lager stehen bereit.',
+    layout: { ...DEFAULT_LAYOUT }, cpu: 'i5-13400', faults: { psuBad: true },
+    tasks: [['Fehler beobachten', (s, ok, st) => st.boots > 0], ['Ursache messtechnisch nachweisen', (s, ok, st) => st.measuredPsu], ['Fehler beheben', s => !s.psuBad], ['PC startet', (s, ok) => ok]],
+    hints: ['Liefert das Netzteil die richtigen Spannungen? Miss am 24-Pin-Stecker (Info-Fenster des Steckers).', 'Die Spannungen dürfen höchstens 5 % abweichen: +12 V also zwischen 11,4 und 12,6 V.', 'Das Netzteil gegen das Ersatznetzteil tauschen.'],
+    solution: 'Das Netzteil ist defekt: +12 V liegt nur bei ca. 10,3 V und +5 V bei 4,7 V (erlaubt: ±5 %). Deshalb meldet es kein „Power Good“ und das Board schaltet ab. Netzteil tauschen.',
+    goal: (s, ok) => ok && !s.psuBad,
+  },
+  {
+    id: 'fpanel', level: 2, title: 'Der Einschalter tut nichts',
+    story: 'Nach einem Gehäusewechsel lässt sich ein PC nicht mehr einschalten. Das Netzteil ist neu und laut Kunde in Ordnung.',
+    layout: { ...DEFAULT_LAYOUT }, cpu: 'i5-13400', faults: { fpanelWrong: true },
+    tasks: [['Fehler beobachten', (s, ok, st) => st.boots > 0], ['Netzteil als Ursache ausschließen', (s, ok, st) => st.measuredPsu], ['Ursache finden und beheben', s => !s.fpanel], ['PC startet über den Einschalter', (s, ok, st) => ok && !st.lastBypass]],
+    hints: ['Liegt am 24-Pin-Stecker die Standby-Spannung (lila, 5 V) an? Dann bekommt das Board Strom.', 'Wie kommt der Druck auf den Einschalter zum Mainboard? Teste: Startet der PC, wenn man die Kontakte direkt überbrückt?', 'Prüfe die Belegung am Front-Panel-Anschluss F_PANEL.'],
+    solution: 'Das Kabel des Einschalters („POWER SW“) steckt auf den RESET-Kontakten – und umgekehrt. Am F_PANEL auf PW+/PW− umstecken. Profi-Test: PW-Kontakte kurz mit einem Schraubendreher überbrücken – startet der PC, sind Board und Netzteil in Ordnung.',
+    goal: (s, ok, st) => ok && !s.fpanel && !st.lastBypass,
+  },
+  {
+    id: 'short', level: 3, title: 'Nach dem Umbau springt nichts an',
+    story: 'Ein Kollege hat das Mainboard in ein neues Gehäuse eingebaut. Beim Einschalten klickt das Netzteil kurz – dann passiert nichts mehr. Ein anderes Netzteil zeigt das gleiche Verhalten.',
+    layout: { ...DEFAULT_LAYOUT }, cpu: 'i5-13400', faults: { shortBolt: true },
+    tasks: [['Fehler beobachten', (s, ok, st) => st.boots > 0], ['Spannungen prüfen', (s, ok, st) => st.measuredPsu], ['Ursache finden und beheben', s => !s.short], ['PC startet', (s, ok) => ok]],
+    hints: ['Die Spannungen brechen sofort zusammen. Wann schaltet ein Netzteil zum Schutz ab?', 'Was hat sich beim Umbau geändert? Sieh dir an, wie das Board im Gehäuse befestigt ist.', 'Im Info-Fenster des Mainboards: „Unterseite prüfen“.'],
+    solution: 'Ein zusätzlicher Abstandsbolzen im Gehäuse sitzt dort, wo das Board kein Montageloch hat. Er berührt Leiterbahnen auf der Unterseite → Kurzschluss → das Netzteil schaltet zum Schutz ab. Bolzen nur unter den Montagelöchern setzen.',
+    goal: (s, ok) => ok && !s.short,
+  },
+  {
+    id: 'pins', level: 3, title: 'Nur die Hälfte vom Arbeitsspeicher',
+    story: 'Ein Kunde: „Windows zeigt nur 16 GB an, obwohl 32 GB eingebaut sind. Das ist so, seit ich einen neuen CPU-Kühler montiert habe.“',
+    layout: { ...DEFAULT_LAYOUT }, cpu: 'i5-13400', faults: { bentPins: true },
+    tasks: [['Fehler im Start-Ablauf nachvollziehen', (s, ok, st) => st.boots > 0], ['Ursache finden', (s, ok, st) => st.pinsChecked], ['Fehler beheben', s => !s.bent], ['PC startet mit 32 GB im Dual-Channel', (s, ok) => ok]],
+    hints: ['Tausch oder Umstecken der Module ändert nichts. Wo sitzt eigentlich der Speicher-Controller?', 'Der Speicher-Controller ist in der CPU. Kanal B ist über viele Kontakte im Sockel angebunden.', 'Kühler und CPU ausbauen, dann den Sockel mit der Lupe prüfen (Info-Fenster des Sockels).'],
+    solution: 'Beim Kühlerwechsel wurde die CPU herausgenommen. Dabei wurden Kontakte im Sockel verbogen – Kanal B des Speichers ist nicht mehr angebunden. Die Kontakte vorsichtig mit Lupe und Pinzette ausrichten (in der Praxis oft ein Fall für die Werkstatt).',
+    goal: (s, ok) => ok && !s.bent && s.ram.includes('A2') && s.ram.includes('B2'),
+  },
+  {
+    id: 'fan', level: 1, title: 'Der PC will beim Start eine Taste',
+    story: 'Bei jedem Start bleibt der PC mit einer englischen Meldung stehen und wartet, bis man F1 drückt.',
+    layout: { ...DEFAULT_LAYOUT }, cpu: 'i5-13400', faults: { fanUnplugged: true },
+    tasks: [['Meldung lesen', (s, ok, st) => st.boots > 0], ['Ursache beheben', s => !s.fan], ['PC startet ohne Meldung', (s, ok, st) => ok && !st.lastWarnFan]],
+    hints: ['Lies die Meldung beim Start genau. Was bedeutet „Fan“?', 'Dreht sich der CPU-Lüfter, wenn der PC läuft?', 'Im Info-Fenster des CPU-Kühlers siehst du, ob das Lüfterkabel steckt.'],
+    solution: 'Das Lüfterkabel des CPU-Kühlers ist nicht angeschlossen. Das BIOS erkennt keine Drehzahl und meldet „CPU Fan Error“. Kabel an CPU_FAN anschließen (nicht an SYS_FAN).',
+    goal: (s, ok, st) => ok && !s.fan && !st.lastWarnFan,
+  },
+  {
+    id: 'bootorder', level: 2, title: 'Windows ist verschwunden',
+    story: 'Ein Kunde hat eine zweite SSD eingebaut, um mehr Platz zu haben. Seitdem startet Windows nicht mehr. Die neue SSD soll auf jeden Fall im PC bleiben.',
+    layout: { ...DEFAULT_LAYOUT, nvme2: 'm2p' }, cpu: 'i5-13400', faults: { bootFirst: 'nvme2' },
+    tasks: [['Fehlermeldung lesen', (s, ok, st) => st.boots > 0], ['Ursache finden', (s, ok, st) => st.biosSeen], ['Fehler beheben – beide SSDs bleiben drin', s => !s.bootNoOS && s.boot.length === 2], ['Windows startet', (s, ok) => ok]],
+    hints: ['Die SSD mit Windows ist noch eingebaut. Woher weiß die Firmware, von welchem Laufwerk sie starten soll?', 'Im BIOS-Setup gibt es die Bootreihenfolge.', 'BIOS-Chip anklicken → „BIOS-Setup: Bootreihenfolge“ → die SSD mit Windows Boot Manager an Stelle 1.'],
+    solution: 'Nach dem Einbau hat das BIOS die neue, leere SSD an die erste Stelle der Bootreihenfolge gesetzt. Im BIOS-Setup die SSD mit dem „Windows Boot Manager“ als erstes Startlaufwerk einstellen.',
+    goal: (s, ok) => ok && !s.bootNoOS && s.boot.length === 2,
+  },
+  {
+    id: 'clrcmos', level: 2, title: 'Gestern ging er noch',
+    story: 'Ein Schüler hat gestern „ein bisschen im BIOS herumprobiert“, um seinen PC schneller zu machen. Heute startet der PC nicht mehr und piept.',
+    layout: { ...DEFAULT_LAYOUT }, cpu: 'i5-13400', faults: { badSetting: true },
+    tasks: [['Fehler beobachten', (s, ok, st) => st.boots > 0], ['Ursache eingrenzen', (s, ok, st) => st.boots >= 2], ['Fehler beheben', s => !s.badSetting], ['PC startet', (s, ok) => ok]],
+    hints: ['Die LED zeigt auf den Arbeitsspeicher. Sind die Module wirklich kaputt? Teste sie einzeln.', 'Wenn jedes Modul einzeln versagt, liegt es nicht an den Modulen. Was wurde zuletzt verändert?', 'BIOS-Einstellungen zurücksetzen: Jumper CLR_CMOS (vorher Netzstecker ziehen!) oder die Batterie kurz herausnehmen.'],
+    solution: 'Im BIOS wurde ein zu hoher Speichertakt eingestellt (Übertakten). Das Speichertraining schlägt fehl. Mit Clear CMOS (Jumper CLR_CMOS oder Batterie kurz entfernen) werden die Werkseinstellungen geladen – danach startet der PC wieder.',
+    goal: (s, ok) => ok && !s.badSetting,
+  },
+  {
     id: 'mystery', level: 3, title: 'Überraschungsfehler',
     story: 'Ein PC aus der Werkstatt startet nicht richtig. Niemand weiß, was kaputt ist. Nutze Debug-LEDs, Start-Ablauf und Systemcheck, um den Fehler zu finden.',
-    mystery: ['ram', 'cmos', 'nogfx', 'boot', 'heat', 'eps', 'channel', 'gpuslot'],
+    mystery: ['ram', 'cmos', 'nogfx', 'boot', 'heat', 'eps', 'channel', 'gpuslot', 'psu', 'fpanel', 'short', 'pins', 'fan', 'bootorder', 'clrcmos'],
   },
 ];

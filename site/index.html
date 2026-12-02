@@ -179,6 +179,19 @@
   <nav id="bottom-dock" class="glass"></nav>
   <div class="hint">Ziehen = Teil herausnehmen / einsetzen · Doppelklick = schnell ein-/ausbauen · rechte Maustaste = verschieben · P = Einschalten · Leertaste = Pause</div>
   <section id="comp-banner" class="glass" hidden></section>
+  <section id="report" class="modal" hidden>
+    <div class="modal-box wide glass">
+      <div class="modal-head"><div><h2 id="rep-title">Reparaturbericht</h2><div id="rep-sub" class="sub"></div></div><button id="rep-close" class="close-btn" title="Später">✕</button></div>
+      <form id="rep-form" class="rep-form">
+        <label><b>1. Symptom</b> – Was hast du beobachtet?<textarea name="symptom" rows="2" maxlength="2000" placeholder="z. B. Der PC piept, die DRAM-LED leuchtet, kein Bild."></textarea></label>
+        <label><b>2. Diagnose</b> – Wie hast du die Ursache gefunden? Was war die Ursache?<textarea name="cause" rows="3" maxlength="2000" placeholder="z. B. Module einzeln getestet: Mit Modul 2 startet der PC nicht → Modul 2 ist defekt."></textarea></label>
+        <label><b>3. Maßnahme</b> – Was hast du repariert, getauscht oder eingestellt?<textarea name="action" rows="2" maxlength="2000" placeholder="z. B. Modul 2 gegen Ersatzmodul getauscht, in DDR5_B2 eingesetzt."></textarea></label>
+        <label><b>4. Test</b> – Wie hast du geprüft, dass alles funktioniert?<textarea name="result" rows="2" maxlength="2000" placeholder="z. B. PC gestartet: keine LED, kein Piepen, 32 GB im Dual-Channel erkannt."></textarea></label>
+        <button type="submit" class="primary">Bericht speichern</button>
+        <p id="rep-msg" class="auth-msg"></p>
+      </form>
+    </div>
+  </section>
   <div id="toast" class="toast"></div>
 
   <script type="module" src="js/main.js"></script>

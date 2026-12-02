@@ -7,12 +7,15 @@ Alles läuft offline im Schulnetz. Ein einziger Container: Node.js liefert die S
 - **3D-Board** nach Layoutplan und Foto, herausnehmbare Teile (CPU, Kühler, RAM, Grafikkarte, NVMe, M.2-Kühler, CMOS-Batterie, Stromstecker)
 - **Start-Ablauf** in 13 animierten Schritten mit Datenstrom, Debug-LEDs und Fehlerstopp
 - **Datenfluss:** 24 Busse, 7 Datenwege (z. B. USB-Stick → RAM)
-- **11 Lernszenarien** (Grundaufbau, defekter RAM, CMOS leer, BIOS-Update, Überraschungsfehler …)
+- **18 Lernszenarien** mit neutralen Titeln (Grundaufbau, defekter RAM, CMOS leer, BIOS-Update, Netzteil, Front-Panel, Kurzschluss, Sockel-Pins, CPU-Lüfter, Bootreihenfolge, Clear CMOS, Überraschungsfehler …)
+- **Diagnose-Werkzeuge:** Multimeter, Netzteiltester, F_PANEL überbrücken, Board-Unterseite, Sockel-Lupe, BIOS-Setup, Clear CMOS, Pieptöne
+- **Reparaturbericht** (Symptom, Diagnose, Maßnahme, Test) nach jedem gelösten Szenario
 - **Lexikon** mit 13 Detailseiten, Rechnern und Kontrollfragen (Einfach/Experte, Druck A4)
 - **Quiz** mit 64 Fragen zu allen Themen (je Thema oder gemischt)
 - **Konten und Bestenlisten:** Sterne, Punkte, Erstlöser, Bestzeiten – pro Klasse und gesamt
 - **Lehrer-Ansicht** (`/lehrer.html`): eigene Konten je Lehrkraft, Klassen und Codes, Schülerliste, Passwort zurücksetzen, CSV-Export, Beamer-Rangliste
 - **Wettkampf-Modus:** alle Schüler einer oder mehrerer Klassen starten gleichzeitig dasselbe Szenario – mit Countdown, Live-Rangliste und Siegertreppchen
+- **Prüfungsmodus:** mehrere Aufgaben, Pflicht-Reparaturbericht, Bewertung durch die Lehrkraft, CSV-Export und Druckprotokolle
 
 ## Start mit Portainer
 **Variante A – aus einem Git-Repository**
@@ -52,6 +55,20 @@ Die Datenbank liegt im Volume `mainboard3d-data` und bleibt dabei erhalten.
 3. **Start!** → nach 3 Sekunden Countdown startet das Szenario bei allen gleichzeitig. Die Zeit läuft für alle ab demselben Moment.
 4. **📽 Auf den Beamer**: großer Countdown, Live-Rangliste („sucht …“ / Zeit und Sterne), am Ende Siegertreppchen.
 5. Ende nach Ablauf des Zeitlimits automatisch oder per **Beenden**.
+
+## Prüfungsmodus
+1. Lehrer-Ansicht → **Wettkampf & Prüfung** → Art **📝 Prüfung**.
+2. Aufgaben anklicken (die Reihenfolge der Klicks = Reihenfolge der Aufgaben), Zeitlimit, Lexikon ja/nein, Hinweise ja/nein,
+   Punkte für die Lösung (automatisch) und für den Bericht (vergibt die Lehrkraft), Klasse(n) → **Warteraum öffnen** → **Prüfung starten**.
+3. Die Schüler bearbeiten die Aufgaben nacheinander. Nach jeder gelösten Aufgabe ist ein **Reparaturbericht** Pflicht:
+   Symptom – Diagnose – Maßnahme – Test. Danach startet automatisch die nächste Aufgabe. Überspringen ist möglich (zählt als nicht gelöst).
+4. Gesperrt während der Prüfung: Lösung, Quiz, Bestenliste, andere Szenarien und (wenn gewählt) Lexikon und Hinweise.
+5. Live-Übersicht: Fortschritt jeder Person (✓ gelöst, ⏭ übersprungen, … in Arbeit).
+6. **Bewerten:** Bericht lesen, das **Protokoll der Arbeitsschritte** ansehen (was wurde wann aus- und eingebaut, gemessen, gestartet),
+   Punkte und Kommentar vergeben.
+7. **⬇ CSV** für die Notenliste, **🖨 Protokolle drucken**: eine A4-Seite je Schüler mit Übersicht und Berichten.
+
+Nach dem Beenden haben die Schüler noch 5 Minuten, um einen angefangenen Bericht abzugeben.
 
 Im Wettkampf gibt es keine Lösung zum Anzeigen, kein Neustarten und keinen Wechsel in andere Szenarien.
 Die Ergebnisse zählen zusätzlich ganz normal für Sterne und Bestenliste. Wer zu spät kommt, kann noch einsteigen –
@@ -120,6 +137,6 @@ site/js/flow.js          Busse und Datenstrom-Animation
 site/js/sim.js           Start-Ablauf, Datenwege und Lernszenarien
 site/js/details.js       Lexikon-Seiten
 site/js/online.js        Anmeldung, Quiz, Bestenliste
-site/js/teacher.js       Lehrer-Ansicht
+site/js/teacher.js       Lehrer-Ansicht (Konten, Klassen, Wettkampf, Prüfung, Bewertung)
 site/data/components.json  Texte und technische Daten der Bauteile
 ```
