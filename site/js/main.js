@@ -9,7 +9,9 @@ import { L, M } from './layout.js';
 import { createFlow, BUSES, BUS_TYPES } from './flow.js';
 import { bootSteps, ROUTES, SCENARIOS, DEFAULT_LAYOUT } from './sim.js';
 import { PAGES, PAGE_OF } from './details.js';
-import { initOnline, isOnline, currentUser, scenarioStart, scenarioEvent, scenarioSolved, attemptStarted, bestFor, resultHTML, fmtTime, activeComp, openReport, examSkip, currentAttempt, pollNow } from './online.js';
+import { initKonfig } from './konfig.js';
+import { createBios, CMOS_DEFAULTS, memInfo, FAN_RPM } from './bios.js';
+import { api, initOnline, isOnline, currentUser, scenarioStart, scenarioEvent, scenarioSolved, attemptStarted, bestFor, resultHTML, fmtTime, activeComp, openReport, examSkip, currentAttempt, pollNow } from './online.js';
 
 const DATA = await (await fetch('data/components.json')).json();
 const $ = (s) => document.querySelector(s);
@@ -142,9 +144,13 @@ function movePart(p, toPos, toQuat, dur = 0.7, arc = 3, done) {
 function socketTo(v, done) { const f = sockAnim.open; tween(0.6, k => setSocketOpen(f + (v - f) * k), done); }
 
 // ================================================================ Szenario-Zustand (Fehler)
-const FAULTS0 = { ramDefect: null, cmosEmpty: false, biosOld: false, psuBad: false, fpanelWrong: false, shortBolt: false, bentPins: false, fanUnplugged: false, bootFirst: null, badSetting: false };
+const FAULTS0 = { ramDefect: null, cmosEmpty: false, biosOld: false, psuBad: false, fpanelWrong: false, shortBolt: false, bentPins: false, fanUnplugged: false };
+// BIOS-Einstellungen im CMOS (bleiben über Neustarts erhalten)
+let cmos = structuredClone(CMOS_DEFAULTS);
+let usbStick = null, useCase = null, diskInfo = {}, bootOnce = null, wantSetup = false;
+const cmosChanged = () => JSON.stringify({ ...cmos, dateOk: true }) !== JSON.stringify({ ...CMOS_DEFAULTS, dateOk: true });
 const faults = { ...FAULTS0 };
-const STATS0 = { boots: 0, measured: false, measuredPsu: false, cpuChecked: false, qflashSeen: false, pinsChecked: false, biosSeen: false, fpanelChecked: false, lastWarnCmos: false, lastWarnFan: false, lastBypass: false, hints: 0, lastOk: false };
+const STATS0 = { boots: 0, measured: false, measuredPsu: false, cpuChecked: false, qflashSeen: false, pinsChecked: false, biosSeen: false, fpanelChecked: false, lastWarnCmos: false, lastWarnFan: false, lastWarnOs: false, lastBypass: false, hints: 0, lastOk: false };
 let stats = { ...STATS0 };
 let batOut = false, bypass = false;
 const LABELS = { cpu: 'CPU', cooler: 'CPU-Kühler', ram1: 'RAM-Modul 1', ram2: 'RAM-Modul 2', ram3: 'RAM-Modul 3', ram4: 'RAM-Modul 4', gpu: 'Grafikkarte', m2hs: 'M.2-Kühlkörper', nvme1: 'NVMe-SSD 1', nvme2: 'NVMe-SSD 2', bat: 'CMOS-Batterie', atx24: '24-Pin-Stecker', eps8: '8-Pin-Stecker' };
@@ -154,9 +160,8 @@ function onRemoved(p) {
   if (p.type === 'bat') batOut = true;
 }
 function clearCMOS(how) {
-  const changed = faults.badSetting || faults.bootFirst;
-  faults.badSetting = false; faults.bootFirst = null;
-  toast(`CMOS gelöscht (${how}): Die BIOS-Einstellungen sind auf Werkseinstellung zurückgesetzt.${changed ? '' : ' Uhrzeit neu stellen nicht vergessen.'}`, 'info');
+  cmos = structuredClone(CMOS_DEFAULTS); cmos.dateOk = false;
+  toast(`CMOS gelöscht (${how}): Die BIOS-Einstellungen sind auf Werkseinstellung zurückgesetzt. Datum und Uhrzeit im BIOS neu stellen.`, 'info');
   act('CMOS gelöscht (' + how + ')'); refresh();
 }
 function onInserted(p) {
@@ -164,7 +169,7 @@ function onInserted(p) {
   if (p.type === 'bat' && batOut) {
     batOut = false;
     if (faults.cmosEmpty) { faults.cmosEmpty = false; toast('Neue CR2032 eingesetzt – Messwert 3,0 V.', 'info'); act('neue CMOS-Batterie eingesetzt'); }
-    if (faults.badSetting || faults.bootFirst) clearCMOS('Batterie entfernt');
+    if (cmosChanged()) clearCMOS('Batterie entfernt'); else cmos.dateOk = false;
   }
   if (p.type === 'ram') ramHint();
   if (p.type === 'gpu' && p.slot !== 'pcie16') toast('Achtung: Dieser Steckplatz hat nur PCIe 3.0 x1 – die Grafikkarte wäre stark ausgebremst.', 'warn');
@@ -330,16 +335,7 @@ function select(id, focus = true) {
   if (id === 'qflash') action('⚡ Q-Flash Plus drücken (BIOS vom USB-Stick)', qflash);
   if (id === 'bios') {
     const d = document.createElement('div'); d.className = 'mini-note'; d.textContent = 'Installierte BIOS-Version: ' + (faults.biosOld ? 'F2 (alt)' : 'F9 (aktuell)'); extra.appendChild(d);
-    const box = document.createElement('div'); box.className = 'tool-box'; box.hidden = true; extra.appendChild(box);
-    action('⚙ BIOS-Setup öffnen: Bootreihenfolge', () => {
-      stats.biosSeen = true; act('BIOS-Setup geöffnet'); refresh();
-      const nv = ['nvme1', 'nvme2'].filter(x => partById[x].slot);
-      const name = { nvme1: 'Windows Boot Manager (NVMe-SSD 1 TB)', nvme2: 'NVMe-SSD 512 GB (keine Startdateien)' };
-      const cur = bootInfo().bootPart;
-      box.hidden = false;
-      box.innerHTML = nv.length ? `<b>BIOS-Setup → Boot → Boot Option #1</b><select id="boot-first">${nv.map(x => `<option value="${x}" ${x === cur ? 'selected' : ''}>${name[x]} – ${S[partById[x].slot].name}</option>`).join('')}</select><small>Vereinfachte Ansicht. Die Änderung wird sofort gespeichert („Save & Exit“).</small>` : '<b>Kein Laufwerk gefunden.</b>';
-      box.querySelector('select')?.addEventListener('change', (e) => { faults.bootFirst = e.target.value; act('Bootreihenfolge geändert: ' + name[e.target.value]); toast('Gespeichert: Boot Option #1 = ' + name[e.target.value], 'info'); refresh(); });
-    });
+    action('⚙ BIOS-Setup öffnen (Neustart + Entf)', () => requestSetup(true));
   }
   if (id === 'atx24') {
     const out = document.createElement('div'); out.className = 'tool-box'; out.hidden = true; extra.appendChild(out);
@@ -520,14 +516,24 @@ function state() {
     atx: !!S.atx24.occupant, eps: !!S.eps8.occupant, cpu: !!S.socket.occupant, cooler: !!S.cooler.occupant,
     bat: !!S.bat.occupant, hs: !!S.m2hs.occupant, cmosEmpty: faults.cmosEmpty, biosOld: faults.biosOld,
     psuBad: faults.psuBad, fpanel: faults.fpanelWrong, short: faults.shortBolt, bent: faults.bentPins, fan: faults.fanUnplugged,
-    badSetting: faults.badSetting, bypass, ...bootInfo(),
+    bypass, ...bootInfo(), b: cmos, use: useCase, temp: cpuTemp(), memMT: memInfo(cmos).mt, memFail: memInfo(cmos).fail,
   };
 }
-function bootInfo() {
-  const nv = ['nvme1', 'nvme2'].filter(id => partById[id].slot);
-  const bootPart = faults.bootFirst && partById[faults.bootFirst].slot ? faults.bootFirst : (nv.includes('nvme1') ? 'nvme1' : nv[0] || null);
-  return { bootPart, bootSlot: bootPart ? partById[bootPart].slot : null, bootNoOS: bootPart === 'nvme2' && faults.bootFirst === 'nvme2' };
+const DISK = { nvme1: { name: 'Windows Boot Manager (NVMe-SSD 1 TB)', os: true }, nvme2: { name: 'NVMe-SSD 512 GB (leer)', os: false } };
+function bootDevices() {
+  const list = [];
+  for (const id of ['nvme1', 'nvme2']) if (partById[id].slot) list.push({ id, slot: partById[id].slot, ...DISK[id], ...(diskInfo[id] || {}) });
+  if (usbStick && (!usbStick.legacy || cmos.csm)) list.push({ id: 'usb', slot: 'usb', os: true, ...usbStick });
+  return list;
 }
+function bootInfo() {
+  const devs = bootDevices(), ids = devs.map(d => d.id);
+  const order = [...cmos.bootOrder.filter(i => ids.includes(i)), ...ids.filter(i => !cmos.bootOrder.includes(i))];
+  const d = devs.find(x => x.id === (bootOnce && ids.includes(bootOnce) ? bootOnce : order[0]));
+  return { bootPart: d?.id || null, bootSlot: d?.slot || null, bootNoOS: d ? !d.os : false, bootName: d?.name || null };
+}
+function cpuTemp() { return S.cooler.occupant ? (faults.fanUnplugged ? 58 : cmos.fanMode === 'silent' ? 41 : 36) : 99; }
+
 function checks() {
   const s = state(); const out = [];
   out.push(['Hauptstrom (24-Pin)', s.atx ? 'ok' : 'err', s.atx ? 'angeschlossen' : 'fehlt – Board bekommt keinen Strom']);
@@ -609,6 +615,7 @@ function playSeq(kind, frames, opts = {}) {
 }
 function gotoFrame(i) {
   const f = player.frames[i]; if (!f) return;
+  if (player.kind === 'boot' && wantSetup && f.id === 'boot') { enterSetup(); return; }
   player.i = i; player.t = 0;
   const route = player.kind === 'route';
   // Busse
@@ -643,11 +650,15 @@ function renderBanner() {
   const isLast = player.i === n - 1;
   if (f.err) { box.className = 'seq-msg err'; box.textContent = f.err; }
   else if (f.warn) { box.className = 'seq-msg warn'; box.textContent = f.warn; }
+  else if (f.note) { box.className = 'seq-msg info'; box.textContent = f.note; }
   else if (player.kind === 'route' && isLast && player.note) { box.className = 'seq-msg info'; box.textContent = player.note; }
   else { box.className = 'seq-msg'; box.textContent = ''; }
   const bp = $('#seq-beep');
   if (player.kind === 'boot' && f.beep) { bp.hidden = false; bp.innerHTML = `<span>🔊 Piepton:</span> <b>${beepWords(f.beep)}</b>${f.err ? ' <small>(wiederholt sich)</small>' : ''}${soundOn ? '' : ' <small>(Ton ist aus)</small>'}`; bp.onclick = () => playBeep(f.beep); }
   else bp.hidden = true;
+  const del = $('#seq-del'); const bi = player.frames.findIndex(x => x.id === 'boot');
+  del.hidden = !(player.kind === 'boot' && !player.stopped && player.i < bi);
+  del.classList.toggle('on', wantSetup); del.textContent = wantSetup ? '⌨ Entf gedrückt – BIOS-Setup wird geöffnet …' : (f.warn && f.id === 'thermal' ? '⌨ F1 / Entf: BIOS-Setup' : '⌨ Entf: BIOS-Setup öffnen');
   $('#seq-play').textContent = player.playing ? '⏸' : '▶';
   $('#seq-bar').style.width = ((player.i + 1) / n * 100) + '%';
   // Bus-Legende für aktuellen Schritt
@@ -700,13 +711,14 @@ function bootFailed(f) {
 function bootSucceeded() {
   const s = state();
   setStatus('SYSTEM AN · BCLK 100 MHz', 'on');
-  stats.lastOk = true; stats.lastWarnCmos = !s.bat || s.cmosEmpty; stats.lastWarnFan = s.fan; stats.lastBypass = bypass;
-  act('Start erfolgreich' + (stats.lastWarnCmos ? ' (CMOS-Warnung)' : '') + (s.fan ? ' (CPU Fan Error)' : ''));
+  const run = player.frames.find(x => x.id === 'run');
+  stats.lastOk = true; stats.lastWarnCmos = !s.bat || s.cmosEmpty; stats.lastWarnFan = s.fan && cmos.fanWarn; stats.lastBypass = bypass; stats.lastWarnOs = !!run?.warn;
+  act('Start erfolgreich' + (s.bootName ? ' von ' + s.bootName : '') + (stats.lastWarnCmos ? ' (CMOS-Warnung)' : '') + (stats.lastWarnFan ? ' (CPU Fan Error)' : '') + (run?.warn ? ' (Meldung: ' + run.warn.slice(0, 60) + '…)' : ''));
   refresh();
   checkScenario(true);
 }
 function powerOff() {
-  ledsOff(); powered = false; stopSeq();
+  ledsOff(); powered = false; stopSeq(); wantSetup = false; bootOnce = null; if (bios.isOpen()) bios.close();
   setStatus('SYSTEM AUS', ''); $('#btn-power').textContent = '⏻ PC einschalten';
   refresh();
 }
@@ -714,6 +726,42 @@ function setStatus(t, cls) { $('#system-status-text').textContent = t; $('#power
 $('#btn-power').onclick = powerOn;
 $('#opt-sound').checked = soundOn;
 $('#opt-sound').onchange = (e) => { soundOn = e.target.checked; try { localStorage.setItem('mb3d-sound', soundOn ? 'on' : 'off'); } catch (er) { } if (soundOn) playBeep('K'); };
+
+// ================================================================ BIOS-Setup
+const bios = createBios({
+  onEvent: (t) => act('BIOS: ' + t),
+  onClose: ({ saved, changes, override }) => {
+    if (saved) {
+      cmos = saved; if (cmos.dateOk === undefined) cmos.dateOk = true;
+      act(changes.length ? 'BIOS gespeichert: ' + changes.map(([n, a, b]) => `${n} ${a} → ${b}`).join(', ') : 'BIOS ohne Änderungen gespeichert');
+      toast(changes.length ? `Gespeichert (${changes.length} Änderung${changes.length > 1 ? 'en' : ''}). Neustart …` : 'Setup beendet. Neustart …', 'info');
+    } else { act('BIOS-Setup ohne Speichern verlassen'); toast('Änderungen verworfen. Neustart …', 'info'); }
+    powerOff(); bootOnce = override;
+    setTimeout(() => powerOn(), 700);
+  },
+});
+function requestSetup(restart) {
+  if (player.kind === 'boot' && !player.stopped && powered) {
+    const bi = player.frames.findIndex(x => x.id === 'boot');
+    if (player.i >= bi) { if (!restart) return toast('Zu spät – das Betriebssystem startet schon. Neu starten und früher Entf drücken.', 'warn'); }
+    else { wantSetup = true; player.playing = true; renderBanner(); return; }
+  }
+  if (powered && player.stopped && !restart) return toast('Der Start ist abgebrochen – ins BIOS-Setup kommt man so nicht. Erst den Fehler beheben (oder Clear CMOS).', 'warn');
+  if (powered) powerOff();
+  powerOn(); wantSetup = true; player.playing = true; renderBanner(); toast('Neustart – Entf wird gedrückt …', 'info');
+}
+function enterSetup() {
+  wantSetup = false; player.playing = false;
+  stats.biosSeen = true; act('BIOS-Setup geöffnet'); refresh();
+  const s = state();
+  const m = DATA.cpuModels[cpuModelKey];
+  bios.open({
+    biosOld: faults.biosOld, cpu: s.cpu ? `Intel(R) Core(TM) ${m.name}` : null, cpuMHz: s.cpu ? Math.round(parseFloat(String(m.pBase).replace(',', '.')) * 1000) : 0,
+    ramGB: s.ram.length * 16 - (s.bent ? s.ram.filter(n => n[0] === 'B').length * 16 : 0), temp: cpuTemp(), fanOk: S.cooler.occupant && !faults.fanUnplugged,
+    today: new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' }), time: '',
+    devs: bootDevices(),
+  }, { ...cmos, dateOk: cmos.dateOk && !faults.cmosEmpty && s.bat });
+}
 
 // Q-Flash Plus
 function qflash() {
@@ -772,11 +820,13 @@ function startScenario(def, mystery = false, comp = null) {
   powerOff();
   if (def.mystery) { const pick = def.mystery[Math.floor(Math.random() * def.mystery.length)]; return startScenario(SCENARIOS.find(s => s.id === pick), true, comp); }
   Object.assign(faults, FAULTS0, def.faults || {});
+  cmos = { ...structuredClone(CMOS_DEFAULTS), ...structuredClone(def.bios || {}) };
+  usbStick = def.usb || null; useCase = def.use || null; diskInfo = def.disks || {};
   faults.ramDefect = def.faults?.ramDefect === 'random' ? (Math.random() < 0.5 ? 'ram1' : 'ram2') : null;
   stats = { ...STATS0 };
   setBadBolt(faults.shortBolt);
   scenario = { def, mystery, hints: 0, solved: false, showSolution: false, result: null, tracked: false, comp };
-  scenarioStart(mystery ? 'mystery' : def.id, mystery ? def.id : null, comp?.id).then(a => { if (scenario && scenario.def === def) { scenario.tracked = !!a; renderScenario(); } });
+  (def.local ? Promise.resolve(null) : scenarioStart(mystery ? 'mystery' : def.id, mystery ? def.id : null, comp?.id)).then(a => { if (scenario && scenario.def === def) { scenario.tracked = !!a; renderScenario(); } });
   setCPU(def.cpu || 'i5-13400');
   applyLayout(def.layout);
   deselect(); flyTo(HOME.pos, HOME.target, 1);
@@ -786,6 +836,7 @@ function startScenario(def, mystery = false, comp = null) {
 function endScenario() {
   if (scenario?.comp && activeComp() && (!scenario.solved || scenario.comp.kind === 'exam')) { toast(scenario.comp.kind === 'exam' ? 'Während der Prüfung kannst du nicht aussteigen.' : 'Während des Wettkampfs kannst du nicht aussteigen.', 'warn'); return; }
   scenario = null; Object.assign(faults, FAULTS0); setBadBolt(false);
+  cmos = structuredClone(CMOS_DEFAULTS); usbStick = null; useCase = null; diskInfo = {};
   powerOff(); refresh();
 }
 function checkScenario(afterBoot) {
@@ -818,7 +869,7 @@ function renderScenario() {
   act.innerHTML = `
     <div class="scen-head"><span class="lvl">${scenario.mystery ? 'Stufe ●●●' : stars}</span><h3>${esc(title)}</h3></div>
     ${scenario.comp && scenario.comp.kind !== 'exam' ? `<div class="scen-comp">🏁 Wettkampf: <b>${esc(scenario.comp.title)}</b></div>` : ''}
-    <div class="scen-track">${scenario.tracked ? `<span class="live">● wird gewertet</span> <span id="sc-timer">${scenario.result ? fmtTime(scenario.result.duration) : ''}</span>` : isOnline() ? '<span class="off">nicht angemeldet – wird nicht gewertet</span>' : '<span class="off">Gastmodus – ohne Wertung</span>'}</div>
+    <div class="scen-track">${d.local ? '<span class="off">Übungsaufbau – ohne Wertung</span>' : scenario.tracked ? `<span class="live">● wird gewertet</span> <span id="sc-timer">${scenario.result ? fmtTime(scenario.result.duration) : ''}</span>` : isOnline() ? '<span class="off">nicht angemeldet – wird nicht gewertet</span>' : '<span class="off">Gastmodus – ohne Wertung</span>'}</div>
     <p class="story">${esc(scenario.mystery ? SCENARIOS.find(x => x.id === 'mystery').story : d.story)}</p>
     <h4>Aufgaben</h4>
     <ul class="tasks">${tasks.map(([t, fn]) => `<li class="${fn(s, stats.lastOk, stats) ? 'done' : ''}"><span></span>${esc(t)}</li>`).join('')}</ul>
@@ -847,6 +898,7 @@ function renderScenario() {
   });
   $('#sc-report') && ($('#sc-report').onclick = () => openReport({ attemptId: scenario.attemptId, mandatory: false, title: scenario.mystery ? 'Überraschungsfehler' : scenario.def.title }).then(ok => { if (ok) { scenario.reported = true; renderScenario(); } }));
   $('#sc-restart') && ($('#sc-restart').onclick = () => startScenario(scenario.mystery ? SCENARIOS.find(x => x.id === 'mystery') : d));
+  if (d.local) $('#sc-solution')?.remove();
   $('#sc-end').onclick = endScenario;
 }
 function renderScenList() {
@@ -1023,6 +1075,7 @@ addEventListener('keydown', e => {
   if (map[k]) document.querySelector(`[data-toggle="${map[k]}"]`).click();
   if (k === 'escape') { if (!$('#detail').hidden) closeDetail(); else deselect(); }
   if (k === 'p') powerOn();
+  if ((k === 'delete' || k === 'f2' || k === 'f1') && player.kind === 'boot') { e.preventDefault(); requestSetup(false); return; }
   if (player.kind) {
     if (k === ' ') { e.preventDefault(); $('#seq-play').click(); }
     if (k === 'arrowright') nextFrame();
@@ -1056,13 +1109,13 @@ function loop() {
     p.obj.position.copy(tmpV); p.obj.quaternion.copy(p.base.quat);
   }
   if (powered && player.frames[player.i]?.id && ['thermal', 'ram', 'devices', 'cmos', 'boot', 'os', 'run'].includes(player.frames[player.i].id) && !player.stopped) {
-    if (partById.cooler.slot && !faults.fanUnplugged) partById.cooler.obj.userData.rotor.rotation.y += dt * 18;
+    if (partById.cooler.slot && !faults.fanUnplugged) partById.cooler.obj.userData.rotor.rotation.y += dt * (cmos.fanMode === 'full' ? 40 : cmos.fanMode === 'silent' ? 12 : 18);
     if (partById.gpu.slot) partById.gpu.obj.userData.fans.forEach(f => f.rotation.z += dt * 8);
   }
   if (player.kind && player.playing && !player.stopped) {
     player.t += dt * player.speed;
     const f = player.frames[player.i];
-    if (f && player.t > f.dur) nextFrame();
+    if (f && player.t > (wantSetup ? 0.6 : f.dur)) nextFrame();
   }
   flow.update(dt);
   if (selBox.visible && selBox.userData.id) {
@@ -1104,4 +1157,33 @@ initOnline({
   },
 });
 { const hdr = document.querySelector('header.top'); const fit = () => { $('#side').style.top = (hdr.getBoundingClientRect().bottom + 8) + 'px'; }; new ResizeObserver(fit).observe(hdr); addEventListener('resize', fit); fit(); }
-window.__app = { openDetail, parts: partById, slots: S, select, toggle, powerOn, camera, controls, startScenario, SCENARIOS, player, flow, faults, state };
+// ================================================================ PC-Konfigurator
+const konfig = initKonfig({ api, getUser: () => currentUser(), toast, onBuild3D: startCustomBuild });
+$('#btn-konfig').onclick = () => { if (activeComp()?.kind === 'exam') return toast('Während der Prüfung nicht verfügbar.', 'warn'); konfig.open(); };
+function startCustomBuild(c) {
+  const ramSlots = { 1: ['A2'], 2: ['A2', 'B2'], 3: ['A1', 'A2', 'B2'], 4: ['A1', 'A2', 'B1', 'B2'] }[c.ram] || ['A2', 'B2'];
+  const has = (n) => ramSlots.every(x => n.includes(x)) && n.length === ramSlots.length;
+  const tasks = [
+    ['CPU einsetzen (' + c.cpu + ')', s => s.cpu],
+    ['CPU-Kühler montieren', s => s.cooler],
+    [`${c.ram} RAM-Modul${c.ram > 1 ? 'e' : ''} in ${ramSlots.map(x => 'DDR5_' + x).join(' + ')}`, s => has(s.ram)],
+    ['NVMe-SSD in M2A_CPU', s => s.boot.includes('m2a')],
+    ...(c.nvme > 1 ? [['2. NVMe-SSD in M2P_SB', s => s.boot.length === 2]] : []),
+    ['M.2-Kühlkörper montieren', s => s.hs],
+    ...(c.gpu ? [['Grafikkarte in PCIEX16', s => s.gpuSlot === 'pcie16']] : []),
+    ['CMOS-Batterie, 8-Pin und 24-Pin anschließen', s => s.bat && s.eps && s.atx],
+    ['PC startet ohne Fehler', (s, ok) => ok],
+  ];
+  const def = {
+    id: 'custom', local: true, level: 1, title: 'Aufbau: ' + c.title,
+    story: `Baue deine Konfiguration auf: ${c.cpu}, ${c.ram} × 16 GB DDR5 (im Modell), ${c.nvme} NVMe-SSD${c.gpu ? ', Grafikkarte (' + c.gpuName + ')' : ', ohne Grafikkarte'}. Teile, die nicht gebraucht werden, bleiben auf der Ablage.`,
+    layout: Object.fromEntries(Object.keys(DEFAULT_LAYOUT).map(k => [k, null])), cpu: c.cpu, faults: {},
+    tasks, hints: ['Reihenfolge: CPU → Kühler → RAM → SSD → Kühlkörper → (Grafikkarte) → Batterie → Stromstecker.'],
+    solution: 'Alle Teile in die vorgesehenen Steckplätze einbauen, Strom zuletzt anschließen und den PC starten.',
+    goal: (s, ok) => tasks.every(([, f]) => f(s, ok)),
+  };
+  startScenario(def);
+  toast('Konfiguration übernommen – jetzt zusammenbauen!', 'info');
+}
+
+window.__app = { konfig, get cmos() { return cmos; }, bios, requestSetup, openDetail, parts: partById, slots: S, select, toggle, powerOn, camera, controls, startScenario, SCENARIOS, player, flow, faults, state };

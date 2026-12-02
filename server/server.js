@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { QUIZ, TOPICS } from './quizbank.js';
+import { evaluate, autoScore, SLOTS } from '../site/js/konfig-rules.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = +(process.env.PORT || 8080);
@@ -15,7 +16,8 @@ const DB_PATH = process.env.DB_PATH || path.join(__dirname, 'data', 'mainboard3d
 const STAR_POINTS = +(process.env.STAR_POINTS || 10);
 const QUIZ_POINTS = +(process.env.QUIZ_POINTS || 2);
 const MIN_SOLVE_SECONDS = 5;
-const SCENARIOS = ['build', 'ram', 'cmos', 'nogfx', 'bios', 'boot', 'heat', 'eps', 'channel', 'gpuslot', 'psu', 'fpanel', 'short', 'pins', 'fan', 'bootorder', 'clrcmos', 'mystery'];
+const SCENARIOS = ['build', 'ram', 'cmos', 'nogfx', 'bios', 'boot', 'heat', 'eps', 'channel', 'gpuslot', 'psu', 'fpanel', 'short', 'pins', 'fan', 'bootorder', 'clrcmos', 'win11', 'vm', 'xmp', 'noise', 'legacy', 'mystery'];
+const MYSTERY_POOL = ['ram', 'cmos', 'nogfx', 'boot', 'heat', 'eps', 'channel', 'gpuslot', 'psu', 'fpanel', 'short', 'pins', 'fan', 'bootorder', 'clrcmos'];
 const MIX_SIZE = 15;
 
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
@@ -43,6 +45,11 @@ CREATE TABLE IF NOT EXISTS quiz_attempts (
   questions TEXT NOT NULL, answers TEXT NOT NULL DEFAULT '{}', started INTEGER NOT NULL, finished INTEGER,
   correct INTEGER, total INTEGER, duration INTEGER);
 CREATE INDEX IF NOT EXISTS ix_quiz_user ON quiz_attempts(user_id, topic);
+CREATE TABLE IF NOT EXISTS konfig_subs (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, order_id TEXT NOT NULL,
+  chosen TEXT NOT NULL, variants TEXT NOT NULL, matrix TEXT NOT NULL, reason TEXT NOT NULL, total INTEGER NOT NULL,
+  eval TEXT NOT NULL, auto INTEGER NOT NULL, points INTEGER, comment TEXT, created INTEGER NOT NULL, graded INTEGER);
+CREATE INDEX IF NOT EXISTS ix_konfig_user ON konfig_subs(user_id, order_id);
 `);
 
 // ---------------------------------------------------------------- Hilfen
@@ -122,7 +129,7 @@ const err = (res, code, msg) => send(res, code, { error: msg });
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let size = 0; const chunks = [];
-    req.on('data', c => { size += c.length; if (size > 20000) { reject(new Error('zu groß')); req.destroy(); } else chunks.push(c); });
+    req.on('data', c => { size += c.length; if (size > 200000) { reject(new Error('zu groß')); req.destroy(); } else chunks.push(c); });
     req.on('end', () => { try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}); } catch { reject(new Error('ungültiges JSON')); } });
   });
 }
@@ -582,6 +589,71 @@ route('PATCH', '/api/admin/reports/:id', (req, res, b, q, m) => {
   run('UPDATE reports SET points = ?, comment = ? WHERE id = ?', b.points === '' || b.points == null ? null : Math.max(0, Math.min(50, Math.round(+b.points))), String(b.comment || '').slice(0, 1000), r.id);
   send(res, 200, { ok: true });
 }, 'admin');
+
+// ---------------------------------------------------------------- PC-Konfigurator
+const CATALOG_DEFAULT_PATH = path.join(SITE, 'data', 'catalog.json');
+function catalog() {
+  const row = q1("SELECT value FROM settings WHERE key = 'catalog'");
+  if (row) { try { return JSON.parse(row.value); } catch { } }
+  return JSON.parse(fs.readFileSync(CATALOG_DEFAULT_PATH, 'utf8'));
+}
+function cleanSel(s) { const o = {}; for (const k of SLOTS) if (s && typeof s[k] === 'string' && s[k].length < 60) o[k] = s[k]; return o; }
+route('GET', '/api/catalog', (req, res) => send(res, 200, catalog()));
+route('POST', '/api/konfig/submit', (req, res, b) => {
+  const u = currentUser(req); if (!u) return err(res, 401, 'nicht angemeldet');
+  const cat = catalog(); const order = cat.orders.find(o => o.id === b.order);
+  if (!order) return err(res, 400, 'unbekannter Auftrag');
+  const variants = Object.fromEntries(['A', 'B', 'C'].map(v => [v, cleanSel(b.variants?.[v])]));
+  const chosen = ['A', 'B', 'C'].includes(b.chosen) ? b.chosen : 'A';
+  const reason = String(b.reason || '').trim().slice(0, 3000);
+  if (reason.length < 80) return err(res, 400, 'Die Begründung ist zu kurz.');
+  const recent = q1('SELECT created FROM konfig_subs WHERE user_id = ? ORDER BY created DESC LIMIT 1', u.id);
+  if (recent && now() - recent.created < 10000) return err(res, 429, 'Bitte kurz warten.');
+  const ev = evaluate(cat, variants[chosen], order); const sc = autoScore(ev);
+  const crit = (Array.isArray(b.crit) ? b.crit : []).slice(0, 10).map(c => ({ name: String(c.name || '').slice(0, 40), w: Math.max(0, Math.min(100, +c.w || 0)) }));
+  const scores = Object.fromEntries(['A', 'B', 'C'].map(v => [v, (Array.isArray(b.scores?.[v]) ? b.scores[v] : []).slice(0, 10).map(x => Math.max(0, Math.min(10, +x || 0)))]));
+  run('INSERT INTO konfig_subs (user_id, order_id, chosen, variants, matrix, reason, total, eval, auto, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    u.id, order.id, chosen, JSON.stringify(variants), JSON.stringify({ crit, scores }), reason, ev.total, JSON.stringify(ev), sc.pts, now());
+  send(res, 200, { ok: true, auto: sc.pts, max: sc.max });
+});
+route('GET', '/api/konfig/mine', (req, res) => {
+  const u = currentUser(req); if (!u) return err(res, 401, 'nicht angemeldet');
+  send(res, 200, qa('SELECT id, order_id AS "order", chosen, total, auto, points, comment, created FROM konfig_subs WHERE user_id = ? ORDER BY created DESC', u.id));
+});
+route('GET', '/api/admin/konfig', (req, res, b, q) => {
+  const [where, p] = teacherWhere(req.teacher, q);
+  const rows = qa(`SELECT k.*, u.first, u.last, c.name AS cls FROM konfig_subs k JOIN users u ON u.id = k.user_id JOIN classes c ON c.id = u.class_id WHERE ${where} ${q.order ? 'AND k.order_id = ?' : ''} ORDER BY k.created DESC LIMIT 500`, ...p, ...(q.order ? [q.order] : []));
+  send(res, 200, rows.map(r => ({ id: r.id, name: display(r), cls: r.cls, order: r.order_id, chosen: r.chosen, total: r.total, auto: r.auto, points: r.points, comment: r.comment, created: r.created,
+    reason: r.reason, variants: JSON.parse(r.variants), matrix: JSON.parse(r.matrix), eval: JSON.parse(r.eval) })));
+}, 'admin');
+route('PATCH', '/api/admin/konfig/:id', (req, res, b, q, m) => {
+  const r = q1('SELECT * FROM konfig_subs WHERE id = ?', +m.id);
+  if (!r || !ownsStudent(req.teacher, r.user_id)) return err(res, 403, 'kein Zugriff');
+  run('UPDATE konfig_subs SET points = ?, comment = ?, graded = ? WHERE id = ?', b.points === '' || b.points == null ? null : Math.max(0, Math.min(100, Math.round(+b.points))), String(b.comment || '').slice(0, 1000), now(), r.id);
+  send(res, 200, { ok: true });
+}, 'admin');
+route('DELETE', '/api/admin/konfig/:id', (req, res, b, q, m) => {
+  const r = q1('SELECT * FROM konfig_subs WHERE id = ?', +m.id);
+  if (!r || !ownsStudent(req.teacher, r.user_id)) return err(res, 403, 'kein Zugriff');
+  run('DELETE FROM konfig_subs WHERE id = ?', r.id); send(res, 200, { ok: true });
+}, 'admin');
+function validCatalog(c) {
+  if (!c || !Array.isArray(c.parts) || !Array.isArray(c.orders) || !Array.isArray(c.cats)) return 'parts, orders und cats müssen Listen sein.';
+  const ids = new Set();
+  for (const p of c.parts) {
+    if (!p.id || !p.cat || !p.name || typeof p.price !== 'number' || p.price < 0) return `Teil „${p.name || p.id}“: id, cat, name und price (Zahl) sind Pflicht.`;
+    if (ids.has(p.id)) return `Doppelte ID: ${p.id}`; ids.add(p.id);
+  }
+  for (const o of c.orders) if (!o.id || !o.title || typeof o.budget !== 'number' || !Array.isArray(o.reqs)) return `Auftrag „${o.title || o.id}“: id, title, budget, reqs sind Pflicht.`;
+  return null;
+}
+route('PUT', '/api/admin/catalog', (req, res, b) => {
+  const e = validCatalog(b); if (e) return err(res, 400, e);
+  run("INSERT INTO settings (key, value) VALUES ('catalog', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", JSON.stringify({ ...b, version: new Date().toISOString().slice(0, 10) }));
+  send(res, 200, { ok: true });
+}, 'admin');
+route('POST', '/api/admin/catalog/reset', (req, res) => { run("DELETE FROM settings WHERE key = 'catalog'"); send(res, 200, { ok: true }); }, 'super');
+
 route('GET', '/api/admin/comps/:id/export.csv', (req, res, b, q, m) => {
   const c = q1('SELECT * FROM competitions WHERE id = ?', +m.id); if (!ownsComp(req.teacher, c) || c.kind !== 'exam') return err(res, 404, 'nicht gefunden');
   const bd = examBoard(c), tasks = JSON.parse(c.tasks);
@@ -603,7 +675,7 @@ route('POST', '/api/admin/comps', (req, res, b) => {
   const classIds = (Array.isArray(b.classIds) ? b.classIds : []).map(Number).filter(id => ownsClass(req.teacher, id));
   if (!classIds.length) return err(res, 400, 'Bitte mindestens eine eigene Klasse wählen.');
   const kind = b.kind === 'exam' ? 'exam' : 'comp';
-  const pool = SCENARIOS.filter(s => !['build', 'mystery'].includes(s));
+  const pool = MYSTERY_POOL;
   let tasks = null;
   if (kind === 'exam') {
     const list = (Array.isArray(b.tasks) ? b.tasks : []).filter(s => SCENARIOS.includes(s)).slice(0, 12);

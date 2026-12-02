@@ -7,7 +7,9 @@ Alles läuft offline im Schulnetz. Ein einziger Container: Node.js liefert die S
 - **3D-Board** nach Layoutplan und Foto, herausnehmbare Teile (CPU, Kühler, RAM, Grafikkarte, NVMe, M.2-Kühler, CMOS-Batterie, Stromstecker)
 - **Start-Ablauf** in 13 animierten Schritten mit Datenstrom, Debug-LEDs und Fehlerstopp
 - **Datenfluss:** 24 Busse, 7 Datenwege (z. B. USB-Stick → RAM)
-- **18 Lernszenarien** mit neutralen Titeln (Grundaufbau, defekter RAM, CMOS leer, BIOS-Update, Netzteil, Front-Panel, Kurzschluss, Sockel-Pins, CPU-Lüfter, Bootreihenfolge, Clear CMOS, Überraschungsfehler …)
+- **23 Lernszenarien** mit neutralen Titeln (Grundaufbau, defekter RAM, CMOS leer, BIOS-Update, Netzteil, Front-Panel, Kurzschluss, Sockel-Pins, CPU-Lüfter, Bootreihenfolge, Clear CMOS, Windows 11, VT-x, XMP, Lüfterkurve, CSM/Legacy, Überraschungsfehler …)
+- **BIOS-Setup-Simulation:** UEFI-Menü mit Tastatur (← → ↑ ↓, Enter, +/−, F7, F10, Esc), erreichbar mit **Entf** beim Start
+- **PC-Konfigurator:** Kundenaufträge mit Budget, Teilekatalog mit Richtpreisen, Kompatibilitätsprüfung, Varianten A/B/C, gewichtete Entscheidungsmatrix, Abgabe mit Begründung, Bewertung durch die Lehrkraft, Aufbau im 3D-Modell
 - **Diagnose-Werkzeuge:** Multimeter, Netzteiltester, F_PANEL überbrücken, Board-Unterseite, Sockel-Lupe, BIOS-Setup, Clear CMOS, Pieptöne
 - **Reparaturbericht** (Symptom, Diagnose, Maßnahme, Test) nach jedem gelösten Szenario
 - **Lexikon** mit 13 Detailseiten, Rechnern und Kontrollfragen (Einfach/Experte, Druck A4)
@@ -74,6 +76,31 @@ Im Wettkampf gibt es keine Lösung zum Anzeigen, kein Neustarten und keinen Wech
 Die Ergebnisse zählen zusätzlich ganz normal für Sterne und Bestenliste. Wer zu spät kommt, kann noch einsteigen –
 die Uhr läuft aber ab dem gemeinsamen Start.
 
+## BIOS-Setup
+- Beim Start erscheint im Ablauf-Fenster **„⌨ Entf: BIOS-Setup öffnen“** (oder Taste **Entf**/F2 drücken). Das Setup öffnet sich nach dem
+  Speichertraining – wie im echten PC. Bricht der Start vorher ab (z. B. zu hoher RAM-Takt), kommt man nicht hinein → Clear CMOS.
+- Auch über das Info-Fenster des BIOS-Chips: **„BIOS-Setup öffnen (Neustart + Entf)“**.
+- Reiter: **Main** (Version, CPU, RAM, Datum/Uhrzeit), **Tweaker** (XMP, Speichertakt), **Settings** (Temperatur, Lüfterdrehzahl, Lüfterkurve,
+  CPU_FAN-Warnung, VT-x, VT-d, Intel PTT), **Boot** (Bootreihenfolge, CSM, Secure Boot), **Save & Exit** (Speichern, Verwerfen, Werkseinstellungen, Boot Override).
+- Begriffe auf Englisch wie im echten BIOS, Erklärungen rechts auf Deutsch. Beim Speichern (F10) wird eine Liste aller Änderungen angezeigt.
+- Die Einstellungen liegen im CMOS: Clear CMOS (Jumper oder Batterie) setzt sie zurück, Datum und Uhrzeit stehen danach auf 01/01/2023.
+- Neue Szenarien: **Die Installation bricht ab** (Windows 11: TPM/PTT, Secure Boot, CSM), **Die virtuelle Maschine will nicht** (VT-x),
+  **Langsamer als bezahlt** (XMP), **Lärm im Büro** (Lüfterkurve), **Das Prüfprogramm vom Hersteller** (CSM, Secure Boot, Boot Override).
+  Alle sind auch in Wettkampf und Prüfung wählbar (nicht im Überraschungsfehler, weil die Geschichte zum Lösen nötig ist).
+
+## PC-Konfigurator
+- Knopf **🛒 Konfigurator** unten in der Leiste. Fünf Kundenaufträge (Arztpraxis, Schulungslabor, Gaming, CAD, Hotelempfang) mit Budget und Anforderungen.
+- Schritt 1: Teile wählen (CPU, Mainboard, RAM, SSD, 2. Laufwerk, Grafikkarte, Kühler, Netzteil, Gehäuse). Rechts laufend: Gesamtpreis,
+  geschätzte Höchstlast mit Netzteil-Empfehlung, **Prüfung** (Sockel, DDR4/DDR5, Steckplätze, M.2-Plätze, F-CPU ohne Grafik, Kühlerleistung,
+  Kühlerhöhe, Grafikkartenlänge, Formfaktor, Netzteilleistung, Budget) und die Kundenanforderungen. Bis zu drei Varianten (A/B/C).
+  „Unpassende Teile markieren“ kann man für schwächere Schüler einschalten.
+- Schritt 2: **Kennzahlen** aller Varianten und **gewichtete Entscheidungsmatrix** (Kriterien und Gewichtung änderbar, Punkte 0–10).
+- Schritt 3: Variante empfehlen, **Begründung** schreiben, abgeben. Es gibt eine automatische Vorbewertung (0–10: vollständig, fehlerfrei, im Budget, Anforderungen).
+- Mit dem **GIGABYTE B760 DS3H GEN5** und einer Intel-CPU: **„Im 3D-Modell aufbauen“** startet einen Übungsaufbau mit genau diesen Teilen.
+- Lehrer-Ansicht: **Konfigurator-Abgaben** (alle Varianten, Prüfergebnisse, Matrix, Begründung → Punkte und Kommentar; die Schüler sehen beides)
+  und **Teilekatalog & Richtpreise** (Preise, Budgets, Teile aus-/einblenden; neue Teile und Aufträge über „JSON bearbeiten“;
+  Administratoren können auf die mitgelieferte Liste zurücksetzen). Die mitgelieferten Preise sind gerundete Richtwerte (Stand 12/2026).
+
 ## Schülerkonten
 - Registrierung mit Klassencode, Vorname, erstem Buchstaben des Nachnamens und Passwort.
 - Angezeigt wird z. B. „Lena K.“. Gibt es den Namen in der Klasse schon, kann man zwei Buchstaben nehmen („Lena Ko.“).
@@ -123,6 +150,7 @@ Dann `http://localhost:8080` öffnen. Die Datenbank landet in `server/data/`.
 | Doppelklick auf Bauteil | schnell aus- / einbauen |
 | E / L / R / D / P | Explosion / Beschriftung / Drehen / alle Busse / Einschalten |
 | Leertaste, ← → | Ablauf pausieren, Schritt zurück / vor |
+| Entf / F2 (beim Start) | BIOS-Setup öffnen |
 
 ## Dateien
 ```
@@ -136,6 +164,10 @@ site/js/parts.js         herausnehmbare Bauteile
 site/js/flow.js          Busse und Datenstrom-Animation
 site/js/sim.js           Start-Ablauf, Datenwege und Lernszenarien
 site/js/details.js       Lexikon-Seiten
+site/js/bios.js          BIOS-Setup (UEFI-Menü)
+site/js/konfig.js        PC-Konfigurator (Oberfläche)
+site/js/konfig-rules.js  Prüfregeln des Konfigurators (Browser und Server)
+site/data/catalog.json   mitgelieferter Teilekatalog, Richtpreise und Kundenaufträge
 site/js/online.js        Anmeldung, Quiz, Bestenliste
 site/js/teacher.js       Lehrer-Ansicht (Konten, Klassen, Wettkampf, Prüfung, Bewertung)
 site/data/components.json  Texte und technische Daten der Bauteile

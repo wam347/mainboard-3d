@@ -28,6 +28,16 @@
     .muted { color: var(--text2); font-size: 13px; }
     .warnbox { padding: 12px 14px; border-radius: 10px; background: rgba(250,204,21,.12); border: 1px solid #facc1577; margin-bottom: 16px; }
     .off td { opacity: .5; }
+    table.t.sm { font-size: 13.5px; } table.t.sm td, table.t.sm th { padding: 5px 7px; } .bad { color: #f87171; }
+    #dm-body .gform { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; } #dm-body .gform input { padding: 7px 9px; border-radius: 7px; border: 1px solid #334155; background: #0f172a; color: #fff; font-size: 14px; }
+    .kfa-vars { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; margin: 8px 0 14px; }
+    .kfa-var { border: 1px solid #334155; border-radius: 10px; padding: 10px; } .kfa-var.chosen { border-color: #22c55e; box-shadow: 0 0 0 1px #22c55e inset; }
+    .kfa-var h4 { display: flex; justify-content: space-between; margin-bottom: 6px; }
+    .kfa-iss { list-style: none; font-size: 12.5px; margin-top: 6px; } .kfa-iss li { padding: 2px 0; } .kfa-iss .err { color: #fca5a5; } .kfa-iss .warn { color: #fde68a; } .kfa-iss .ok { color: #86efac; }
+    .kfa-reason { white-space: pre-wrap; background: #0b1220; border-radius: 8px; padding: 10px; line-height: 1.45; }
+    #dm-body h4 { margin: 12px 0 6px; }
+    .cat-grp { margin-bottom: 8px; border: 1px solid #1f2937; border-radius: 10px; padding: 8px 10px; } .cat-grp summary { cursor: pointer; font-weight: 600; }
+    .cat-grp input[type=number] { padding: 5px 7px; border-radius: 6px; border: 1px solid #334155; background: #0b1220; color: #fff; }
     #beamer { position: fixed; inset: 0; z-index: 50; background: #0b0f18; padding: 28px 40px; overflow: auto; }
     #beamer h1 { font-size: 40px; display: flex; gap: 16px; align-items: baseline; }
     #beamer h1 small { font-size: 20px; color: var(--text2); font-weight: 400; }
@@ -110,6 +120,20 @@
         <p class="muted only-exam" style="margin-top:8px">In der Prüfung: keine Lösung, kein Quiz, keine Bestenliste. Nach jeder Aufgabe schreiben die Schüler einen Reparaturbericht (Symptom, Diagnose, Maßnahme, Test). Aufgaben können übersprungen werden. Die Punkte für den Bericht vergibst du beim Bewerten.</p>
         <div id="comp-live"></div>
         <div id="comp-list"></div>
+      </section>
+
+      <section class="t-card" id="konfig-card">
+        <h2>🛒 Konfigurator-Abgaben
+          <select id="kf-class" class="t-sel"></select><select id="kf-order" class="t-sel"></select>
+          <span class="sp"></span><button id="kf-reload" class="t-btn">↻</button></h2>
+        <div id="kf-subs"></div>
+      </section>
+
+      <section class="t-card" id="catalog-card">
+        <h2>🏷 Teilekatalog &amp; Richtpreise <span class="muted">– gilt für alle Lehrkräfte</span>
+          <span class="sp"></span><button id="cat-save" class="t-btn pri">Speichern</button><button id="cat-json" class="t-btn">{ } JSON bearbeiten</button><button id="cat-reset" class="t-btn" hidden>Werkseinstellung</button></h2>
+        <p class="muted">Preise ändern und Teile aus- oder einblenden. Neue Teile und Kundenaufträge legst du über „JSON bearbeiten“ an (Felder wie bei den vorhandenen Einträgen).</p>
+        <div id="cat-body"></div>
       </section>
 
       <section class="t-card" id="teachers-card" hidden>

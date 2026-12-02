@@ -12,7 +12,7 @@ let online = false, me = null, stats = null, toast = () => { };
 let hooks = {};
 let offlineQuiz = null;
 
-async function api(path, body, method) {
+export async function api(path, body, method) {
   const r = await fetch('api/' + path, { method: method || (body ? 'POST' : 'GET'), headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin' });
   let data = null; try { data = await r.json(); } catch { }
   if (!r.ok) throw new Error(data?.error || 'Fehler ' + r.status);

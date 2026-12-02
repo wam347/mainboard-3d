@@ -1,6 +1,7 @@
 // Lehrer-Ansicht: Konten, Klassen, Schüler, Wettkampf, Export, Beamer
 import { SCENARIOS } from './sim.js';
 import { boardTable, recordsHTML, fmtTime } from './online.js';
+import { evaluate, SLOTS, specLine } from './konfig-rules.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -33,6 +34,7 @@ async function boot() {
   if (me.isAdmin) await loadTeachers();
   await loadClasses();
   await loadStudents();
+  await initKonfigAdmin();
   await loadComps();
 }
 $('#f-login').onsubmit = async (e) => { e.preventDefault(); try { await api('admin/login', { username: e.target.user.value, password: e.target.pw.value }); boot(); } catch (er) { $('#login-msg').textContent = er.message; } };
@@ -331,3 +333,76 @@ function printExam(c, b) {
   </div>`).join('');
   try { window.print(); } catch { toast('Drucken wird von diesem Browser blockiert.', 'warn'); }
 }
+
+
+// ================================================================ PC-Konfigurator: Abgaben & Katalog
+let kcat = null, ksubs = [];
+const eur = (n) => (+n || 0).toLocaleString('de-DE') + ' €';
+async function initKonfigAdmin() {
+  kcat = await api('catalog');
+  $('#kf-class').innerHTML = '<option value="">Alle meine Klassen</option>' + classes.map(c => `<option value="${c.id}">${esc(c.name)} (${esc(c.year)})</option>`).join('');
+  $('#kf-order').innerHTML = '<option value="">Alle Aufträge</option>' + kcat.orders.map(o => `<option value="${o.id}">${esc(o.title)}</option>`).join('');
+  $('#kf-class').onchange = $('#kf-order').onchange = $('#kf-reload').onclick = loadSubs;
+  $('#cat-reset').hidden = !me.isAdmin;
+  renderCatalog(); await loadSubs();
+}
+async function loadSubs() {
+  const q = new URLSearchParams(); if ($('#kf-class').value) q.set('classId', $('#kf-class').value); if ($('#kf-order').value) q.set('order', $('#kf-order').value);
+  ksubs = await api('admin/konfig?' + q);
+  const oT = (id) => kcat.orders.find(o => o.id === id)?.title || id;
+  $('#kf-subs').innerHTML = ksubs.length ? `<table class="t"><thead><tr><th>Name</th><th>Klasse</th><th>Auftrag</th><th>Abgegeben</th><th>Preis</th><th>Prüfung</th><th>Vorbew.</th><th>Punkte</th><th></th></tr></thead><tbody>
+    ${ksubs.map(k => { const e = k.eval.issues.filter(i => i.lvl === 'err').length, rq = k.eval.reqs.filter(r => r.ok).length; return `<tr><td><b>${esc(k.name)}</b></td><td>${esc(k.cls)}</td><td>${esc(oT(k.order))}</td><td class="muted">${dt(k.created)}</td><td>${eur(k.total)}</td>
+      <td>${e ? `<span class="bad">${e} Fehler</span>` : '✓'} · Anf. ${rq}/${k.eval.reqs.length}</td><td>${k.auto} / 10</td><td>${k.points ?? '<span class="muted">offen</span>'}</td>
+      <td><button class="t-btn sm" data-k="${k.id}">Ansehen &amp; bewerten</button></td></tr>`; }).join('')}</tbody></table>` : '<p class="muted">Noch keine Abgaben.</p>';
+  $('#kf-subs').querySelectorAll('[data-k]').forEach(b => b.onclick = () => showSub(+b.dataset.k));
+}
+function showSub(id) {
+  const k = ksubs.find(x => x.id === id); if (!k) return;
+  const P = Object.fromEntries(kcat.parts.map(p => [p.id, p]));
+  const o = kcat.orders.find(x => x.id === k.order);
+  const V = ['A', 'B', 'C'].filter(v => Object.values(k.variants[v] || {}).some(Boolean));
+  const res = (v) => k.matrix.crit.reduce((a, c, i) => a + c.w * (k.matrix.scores[v]?.[i] || 0), 0) / 100;
+  $('#dm-title').textContent = `${k.name} · ${k.cls} · ${o?.title || k.order}`;
+  $('#dm-body').innerHTML = `
+    <p class="muted">Budget ${eur(o?.budget)} · abgegeben ${dt(k.created)} · empfohlen: <b>Variante ${esc(k.chosen)}</b></p>
+    <div class="kfa-vars">${V.map(v => { const s = k.variants[v], ev = evaluate(kcat, s, o); return `<div class="kfa-var ${v === k.chosen ? 'chosen' : ''}"><h4>Variante ${v} ${v === k.chosen ? '★' : ''}<span>${eur(ev.total)}</span></h4>
+      <table class="t sm">${SLOTS.filter(x => s[x]).map(x => `<tr><td class="muted">${esc(kcat.cats.find(c => c.id === x)?.name)}</td><td>${esc(P[s[x]]?.name || s[x])}</td><td style="white-space:nowrap">${eur(P[s[x]]?.price)}</td></tr>`).join('')}</table>
+      <ul class="kfa-iss">${ev.issues.filter(i => i.lvl !== 'info').map(i => `<li class="${i.lvl}">${esc(i.text)}</li>`).join('') || '<li class="ok">keine Fehler</li>'}${ev.reqs.map(r => `<li class="${r.ok ? 'ok' : 'err'}">${r.ok ? '✓' : '✕'} ${esc(r.label)} (${esc(r.detail)})</li>`).join('')}</ul></div>`; }).join('')}</div>
+    <h4>Entscheidungsmatrix</h4>
+    <table class="t sm"><tr><th>Kriterium</th><th>Gew.</th>${V.map(v => `<th>${v}</th>`).join('')}</tr>
+      ${k.matrix.crit.map((c, i) => `<tr><td>${esc(c.name)}</td><td>${c.w} %</td>${V.map(v => `<td>${k.matrix.scores[v]?.[i] ?? '–'}</td>`).join('')}</tr>`).join('')}
+      <tr><th>Ergebnis</th><th>${k.matrix.crit.reduce((a, c) => a + c.w, 0)} %</th>${V.map(v => `<th>${res(v).toLocaleString('de-DE', { maximumFractionDigits: 2 })}</th>`).join('')}</tr></table>
+    <h4>Begründung</h4><p class="kfa-reason">${esc(k.reason)}</p>
+    <div class="gform">Vorbewertung: <b>${k.auto} / 10</b> · Punkte: <input type="number" id="kfa-pts" min="0" max="100" value="${k.points ?? ''}" style="width:80px">
+      <input id="kfa-cmt" value="${esc(k.comment || '')}" placeholder="Kommentar für den Schüler" style="flex:1;min-width:220px"><button class="t-btn sm pri" id="kfa-save">Speichern</button><button class="t-btn sm" id="kfa-del">Löschen</button></div>`;
+  $('#detail-modal').hidden = false;
+  $('#kfa-save').onclick = async () => { try { await api('admin/konfig/' + id, { points: $('#kfa-pts').value, comment: $('#kfa-cmt').value }, 'PATCH'); toast('Bewertung gespeichert.'); await loadSubs(); showSub(id); } catch (e) { toast(e.message, 'warn'); } };
+  $('#kfa-del').onclick = async () => { if (!confirm('Abgabe löschen?')) return; await api('admin/konfig/' + id, null, 'DELETE'); $('#detail-modal').hidden = true; loadSubs(); };
+}
+function renderCatalog() {
+  $('#cat-body').innerHTML = kcat.cats.filter(c => !c.from).map(c => `<details class="cat-grp"><summary>${c.icon} ${esc(c.name)} <span class="muted">(${kcat.parts.filter(p => p.cat === c.id).length})</span></summary>
+    <table class="t sm"><thead><tr><th>Aktiv</th><th>Bezeichnung</th><th>Daten</th><th>Preis (€)</th></tr></thead><tbody>
+    ${kcat.parts.filter(p => p.cat === c.id).map(p => `<tr><td><input type="checkbox" data-cact="${p.id}" ${p.active === false ? '' : 'checked'}></td><td>${esc(p.name)}</td><td class="muted">${esc(specLine(p))}</td><td><input type="number" min="0" step="1" data-price="${p.id}" value="${p.price}" style="width:90px"></td></tr>`).join('')}
+    </tbody></table></details>`).join('') + `<details class="cat-grp"><summary>📋 Kundenaufträge (${kcat.orders.length})</summary><table class="t sm"><thead><tr><th>Auftrag</th><th>Budget (€)</th></tr></thead><tbody>
+    ${kcat.orders.map(o => `<tr><td><b>${esc(o.title)}</b><br><span class="muted">${esc(o.story)}</span></td><td><input type="number" min="0" data-budget="${o.id}" value="${o.budget}" style="width:90px"></td></tr>`).join('')}</tbody></table></details>
+    <p class="muted">Katalog-Stand: ${esc(kcat.version || '')}</p>`;
+}
+function collectCatalog() {
+  document.querySelectorAll('[data-price]').forEach(i => { const p = kcat.parts.find(x => x.id === i.dataset.price); p.price = Math.max(0, Math.round(+i.value || 0)); });
+  document.querySelectorAll('[data-cact]').forEach(i => { const p = kcat.parts.find(x => x.id === i.dataset.cact); if (i.checked) delete p.active; else p.active = false; });
+  document.querySelectorAll('[data-budget]').forEach(i => { const o = kcat.orders.find(x => x.id === i.dataset.budget); o.budget = Math.max(0, Math.round(+i.value || 0)); });
+}
+$('#cat-save').onclick = async () => { collectCatalog(); try { await api('admin/catalog', kcat, 'PUT'); kcat = await api('catalog'); renderCatalog(); toast('Katalog gespeichert.'); } catch (e) { toast(e.message, 'warn'); } };
+$('#cat-reset').onclick = async () => { if (!confirm('Katalog auf die mitgelieferten Teile und Preise zurücksetzen? Eigene Änderungen gehen verloren.')) return; await api('admin/catalog/reset', {}); kcat = await api('catalog'); renderCatalog(); toast('Katalog zurückgesetzt.'); };
+$('#cat-json').onclick = () => {
+  collectCatalog();
+  $('#dm-title').textContent = 'Katalog als JSON bearbeiten';
+  $('#dm-body').innerHTML = `<p class="muted">Teile: id, cat, name, price + Kategorie-Felder (siehe vorhandene Einträge). Aufträge: id, title, customer, story, budget, reqs (Typen: minRam, minStorage, minDrives, gpu, minVram, minThreads, outputs, quiet, wifi, form).</p>
+    <textarea id="cat-ta" spellcheck="false" style="width:100%;height:60vh;font-family:Consolas,monospace;font-size:13px;background:#0b1220;color:#e2e8f0;border:1px solid #334155;border-radius:8px;padding:8px">${esc(JSON.stringify(kcat, null, 1))}</textarea>
+    <div class="gform"><button class="t-btn pri" id="cat-ta-save">Übernehmen &amp; speichern</button><span id="cat-ta-msg" class="bad"></span></div>`;
+  $('#detail-modal').hidden = false;
+  $('#cat-ta-save').onclick = async () => {
+    let d; try { d = JSON.parse($('#cat-ta').value); } catch (e) { $('#cat-ta-msg').textContent = 'Ungültiges JSON: ' + e.message; return; }
+    try { await api('admin/catalog', d, 'PUT'); kcat = await api('catalog'); renderCatalog(); $('#detail-modal').hidden = true; toast('Katalog gespeichert.'); } catch (e) { $('#cat-ta-msg').textContent = e.message; }
+  };
+};

@@ -40,13 +40,13 @@ export function bootSteps(s) {
     desc: 'Die CPU arbeitet jetzt. Der Kühler führt die Wärme ab. Der Super-I/O-Chip liest die Temperatursensoren und regelt die Lüfter über PWM.',
     buses: ['espi'], led: 'CPU', focus: 'cooler',
     err: !s.cooler ? 'Ohne Kühler steigt die Temperatur in wenigen Sekunden über 100 °C → Notabschaltung (THERMTRIP). Der PC geht sofort wieder aus.' : null,
-    warn: s.cooler && s.fan ? 'Meldung auf dem Bildschirm: „CPU Fan Error! Press F1 to Run SETUP“ – der Start hält an, bis F1 gedrückt wird.' : null });
+    warn: s.cooler && s.fan && s.b.fanWarn ? 'Meldung auf dem Bildschirm: „CPU Fan Error! Press F1 to Run SETUP“ – der Start hält an, bis F1 gedrückt wird.' : null });
   add({ id: 'ram', title: 'Speichertraining (UEFI-Phase PEI)',
     desc: 'Die Firmware liest über den SPD-Chip die Daten der RAM-Module und stellt Takt und Timings ein. Danach werden die Module getestet. Erst jetzt kann der Arbeitsspeicher benutzt werden.',
     buses: ch, led: 'DRAM', focus: 'ram', errBuses: ch,
     err: !s.ram.length || !ch.length ? 'DRAM-LED bleibt an: Kein Arbeitsspeicher gefunden – das Board piept.'
-      : s.ramDefect || s.badSetting ? 'DRAM-LED bleibt an: Der Speichertest schlägt fehl.' : null,
-    beep: !s.ram.length || !ch.length || s.ramDefect || s.badSetting ? 'LLLL' : null,
+      : s.ramDefect || s.memFail ? 'DRAM-LED bleibt an: Der Speichertest schlägt fehl.' : null,
+    beep: !s.ram.length || !ch.length || s.ramDefect || s.memFail ? 'LLLL' : null,
     warn: s.bent && chAll.length === 2 ? `Es werden nur ${s.ram.filter(n => n[0] === 'A').length * 16} GB erkannt – eingebaut sind ${s.ram.length * 16} GB.`
       : s.ram.length && ch.length === 1 ? 'Nur ein Speicherkanal belegt (Single-Channel) – halbe Bandbreite.' : null });
   const dev = [gfxBus, ...s.boot, 'sata', 'usb', 'lan', 'audio', 'dmi'].filter(Boolean);
@@ -63,16 +63,35 @@ export function bootSteps(s) {
     warn: cmosBad ? `CMOS-Prüfsumme falsch – BIOS lädt Standardwerte. Uhrzeit: 01.01.2023 00:00. Meldung: „CMOS Checksum Error – Press F1 to continue“.` : null });
   add({ id: 'boot', title: 'Startlaufwerk suchen (UEFI-Phase BDS)',
     desc: 'Die Firmware geht die Bootreihenfolge durch und sucht ein Laufwerk mit EFI-Systempartition. Dort startet sie den Bootloader (z. B. Windows Boot Manager oder GRUB).',
-    buses: bootBus ? [bootBus, ...(bootBus === 'm2p' ? ['dmi'] : [])] : [], dir: { m2a: -1, m2p: -1, dmi: 1 }, led: 'BOOT', focus: 'nvme', beep: cmosBad ? null : 'K',
+    buses: bootBus ? [bootBus, ...(['m2p', 'usb'].includes(bootBus) ? ['dmi'] : [])] : [], dir: { m2a: -1, m2p: -1, usb: -1, dmi: 1 }, led: 'BOOT', focus: 'nvme', beep: cmosBad ? null : 'K',
     err: !bootBus || s.bootNoOS ? 'BOOT-LED bleibt an: „Reboot and Select proper Boot device“ – es wurde kein Startlaufwerk gefunden.' : null,
     warn: s.boot.includes('m2a') && !s.hs ? 'Die SSD in M2A_CPU hat keinen Kühlkörper – bei großen Datenmengen wird sie heiß und bremst (Thermal Throttling).' : null });
   add({ id: 'os', title: 'Betriebssystem wird in den RAM geladen',
     desc: 'Der Bootloader lädt den Kernel des Betriebssystems von der SSD in den Arbeitsspeicher. Die CPU führt ihn aus – ab jetzt hat das Betriebssystem die Kontrolle.',
-    buses: [bootBus, ...(bootBus === 'm2p' ? ['dmi'] : []), ...ch].filter(Boolean), dir: { m2a: -1, m2p: -1, dmi: 1, ddrA: 1, ddrB: 1 }, focus: 'ram' });
+    buses: [bootBus, ...(['m2p', 'usb'].includes(bootBus) ? ['dmi'] : []), ...ch].filter(Boolean), dir: { m2a: -1, m2p: -1, usb: -1, dmi: 1, ddrA: 1, ddrB: 1 }, focus: 'ram',
+    err: s.use === 'win11' && bootBus === 'usb' && !(s.b.ptt && s.b.secureBoot && !s.b.csm) ? 'Windows-Setup: „Auf diesem PC kann Windows 11 nicht ausgeführt werden. Dieser PC erfüllt nicht die Mindestanforderungen an das System.“ Die Installation bricht ab.' : null,
+    note: s.use === 'win11' && bootBus === 'usb' ? 'Windows-11-Setup startet: „Wo möchten Sie Windows installieren?“'
+      : s.use === 'legacy' && bootBus === 'usb' ? 'Das DOS-Prüfprogramm startet vom USB-Stick: „WAAGE-TEST v2.1 – Kalibrierung prüfen …“' : null });
   add({ id: 'run', title: 'Betrieb – der PC läuft',
     desc: 'Die CPU tauscht ständig Daten mit dem RAM aus. Das Bild geht über die Grafik zum Monitor, Eingaben kommen über USB, Daten aus dem Netzwerk über den LAN-Chip.',
-    buses: [...ch, ...(s.gpuSlot ? [gfxBus, 'gpuout'] : ['display']), 'dmi', 'usb', 'lan', bootBus].filter(Boolean), focus: 'board', dur: 999 });
+    buses: [...ch, ...(s.gpuSlot ? [gfxBus, 'gpuout'] : ['display']), 'dmi', 'usb', 'lan', bootBus].filter(Boolean), focus: 'board', dur: 999,
+    warn: osWarn(s), note: osNote(s) });
   return steps;
+}
+
+// Meldungen im laufenden Betriebssystem (je nach Einstellungen und Auftrag)
+function osWarn(s) {
+  const w = [];
+  if (s.b.fanMode === 'full') w.push(`Die Lüfter drehen dauerhaft mit voller Drehzahl (ca. 2450 U/min) – sehr laut, obwohl die CPU nur ${s.temp} °C warm ist.`);
+  if (s.use === 'vm' && !s.b.vtx) w.push('VirtualBox: „VT-x is disabled in the BIOS for all CPU modes (VERR_VMX_MSR_ALL_VMX_DISABLED)“ – die virtuelle Maschine startet nicht.');
+  if (s.use === 'perf' && s.memMT < 6000) w.push(`Task-Manager → Arbeitsspeicher: „Geschwindigkeit: ${s.memMT} MT/s“. Auf der Rechnung steht: 2 × 16 GB DDR5-6000.`);
+  if (s.use === 'legacy' && s.bootSlot !== 'usb') w.push('Windows startet – das Prüfprogramm auf dem USB-Stick wird nicht gestartet.');
+  return w.join(' ') || null;
+}
+function osNote(s) {
+  if (s.use === 'vm' && s.b.vtx) return 'VirtualBox: Die virtuelle Maschine „Server 2022“ startet.';
+  if (s.use === 'perf' && s.memMT >= 6000) return `Task-Manager → Arbeitsspeicher: „Geschwindigkeit: ${s.memMT} MT/s“ – so wie bezahlt.`;
+  return null;
 }
 
 // ---------------------------------------------------------------- Datenwege
@@ -309,20 +328,68 @@ export const SCENARIOS = [
   {
     id: 'bootorder', level: 2, title: 'Windows ist verschwunden',
     story: 'Ein Kunde hat eine zweite SSD eingebaut, um mehr Platz zu haben. Seitdem startet Windows nicht mehr. Die neue SSD soll auf jeden Fall im PC bleiben.',
-    layout: { ...DEFAULT_LAYOUT, nvme2: 'm2p' }, cpu: 'i5-13400', faults: { bootFirst: 'nvme2' },
+    layout: { ...DEFAULT_LAYOUT, nvme2: 'm2p' }, cpu: 'i5-13400', faults: {}, bios: { bootOrder: ['nvme2', 'nvme1', 'usb'] },
     tasks: [['Fehlermeldung lesen', (s, ok, st) => st.boots > 0], ['Ursache finden', (s, ok, st) => st.biosSeen], ['Fehler beheben – beide SSDs bleiben drin', s => !s.bootNoOS && s.boot.length === 2], ['Windows startet', (s, ok) => ok]],
-    hints: ['Die SSD mit Windows ist noch eingebaut. Woher weiß die Firmware, von welchem Laufwerk sie starten soll?', 'Im BIOS-Setup gibt es die Bootreihenfolge.', 'BIOS-Chip anklicken → „BIOS-Setup: Bootreihenfolge“ → die SSD mit Windows Boot Manager an Stelle 1.'],
+    hints: ['Die SSD mit Windows ist noch eingebaut. Woher weiß die Firmware, von welchem Laufwerk sie starten soll?', 'Im BIOS-Setup gibt es die Bootreihenfolge. Ins Setup kommst du, wenn du beim Start Entf drückst.', 'BIOS-Setup → Reiter Boot → Boot Option #1 = Windows Boot Manager. Dann mit F10 speichern.'],
     solution: 'Nach dem Einbau hat das BIOS die neue, leere SSD an die erste Stelle der Bootreihenfolge gesetzt. Im BIOS-Setup die SSD mit dem „Windows Boot Manager“ als erstes Startlaufwerk einstellen.',
     goal: (s, ok) => ok && !s.bootNoOS && s.boot.length === 2,
   },
   {
     id: 'clrcmos', level: 2, title: 'Gestern ging er noch',
     story: 'Ein Schüler hat gestern „ein bisschen im BIOS herumprobiert“, um seinen PC schneller zu machen. Heute startet der PC nicht mehr und piept.',
-    layout: { ...DEFAULT_LAYOUT }, cpu: 'i5-13400', faults: { badSetting: true },
-    tasks: [['Fehler beobachten', (s, ok, st) => st.boots > 0], ['Ursache eingrenzen', (s, ok, st) => st.boots >= 2], ['Fehler beheben', s => !s.badSetting], ['PC startet', (s, ok) => ok]],
+    layout: { ...DEFAULT_LAYOUT }, cpu: 'i5-13400', faults: {}, bios: { xmp: true, memFreq: '7200' },
+    tasks: [['Fehler beobachten', (s, ok, st) => st.boots > 0], ['Ursache eingrenzen', (s, ok, st) => st.boots >= 2], ['Fehler beheben', s => !s.memFail], ['PC startet', (s, ok) => ok]],
     hints: ['Die LED zeigt auf den Arbeitsspeicher. Sind die Module wirklich kaputt? Teste sie einzeln.', 'Wenn jedes Modul einzeln versagt, liegt es nicht an den Modulen. Was wurde zuletzt verändert?', 'BIOS-Einstellungen zurücksetzen: Jumper CLR_CMOS (vorher Netzstecker ziehen!) oder die Batterie kurz herausnehmen.'],
-    solution: 'Im BIOS wurde ein zu hoher Speichertakt eingestellt (Übertakten). Das Speichertraining schlägt fehl. Mit Clear CMOS (Jumper CLR_CMOS oder Batterie kurz entfernen) werden die Werkseinstellungen geladen – danach startet der PC wieder.',
-    goal: (s, ok) => ok && !s.badSetting,
+    solution: 'Im BIOS wurde ein zu hoher Speichertakt eingestellt (DDR5-7200 statt 6000 – Übertakten). Das Speichertraining schlägt fehl, ins BIOS-Setup kommt man nicht mehr. Mit Clear CMOS (Jumper CLR_CMOS oder Batterie kurz entfernen) werden die Werkseinstellungen geladen – danach startet der PC wieder. Im Tweaker sieht man danach wieder „Auto“.',
+    goal: (s, ok) => ok && !s.memFail,
+  },
+  {
+    id: 'win11', level: 2, title: 'Die Installation bricht ab',
+    story: 'Ein neuer Büro-PC soll Windows 11 bekommen. Der Installations-Stick steckt und der PC startet davon – aber das Setup bricht mit einer Meldung ab. Die Hardware ist neu und passt eigentlich.',
+    layout: { ...DEFAULT_LAYOUT }, cpu: 'i5-13400', faults: {}, use: 'win11',
+    usb: { name: 'UEFI: USB-Stick (Windows 11 Setup)' }, disks: { nvme1: { name: 'NVMe-SSD 1 TB (leer)', os: false } },
+    bios: { csm: true, secureBoot: false, ptt: false, bootOrder: ['usb', 'nvme1', 'nvme2'] },
+    tasks: [['Setup starten und Meldung lesen', (s, ok, st) => st.boots > 0], ['BIOS-Setup öffnen', (s, ok, st) => st.biosSeen], ['Voraussetzungen im BIOS herstellen', s => s.b.ptt && s.b.secureBoot && !s.b.csm], ['Windows-11-Setup läuft', (s, ok) => ok && s.bootSlot === 'usb']],
+    hints: ['Welche Voraussetzungen hat Windows 11 außer CPU und RAM? Denk an Sicherheit.', 'Windows 11 braucht TPM 2.0 und Secure Boot. Beides stellt man im BIOS-Setup ein (beim Start Entf drücken). Das TPM heißt bei Intel „PTT“.', 'Secure Boot lässt sich erst einschalten, wenn „CSM Support“ aus ist (Reiter Boot). Danach mit F10 speichern.'],
+    solution: 'Im BIOS war der Legacy-Modus (CSM) an, Secure Boot und das Firmware-TPM (Intel PTT) waren aus. Richtig: Settings → Intel PTT = Enabled; Boot → CSM Support = Disabled, dann Secure Boot = Enabled; mit F10 speichern. (Vereinfacht: Das echte Setup prüft TPM 2.0 und Secure-Boot-Fähigkeit.)',
+    goal: (s, ok) => ok && s.bootSlot === 'usb' && s.b.ptt && s.b.secureBoot && !s.b.csm,
+  },
+  {
+    id: 'vm', level: 1, title: 'Die virtuelle Maschine will nicht',
+    story: 'Ein Azubi soll auf seinem Schulungs-PC mit VirtualBox einen Windows-Server als virtuelle Maschine betreiben. Der PC startet normal, aber die VM bricht sofort mit einer Fehlermeldung ab.',
+    layout: { ...DEFAULT_LAYOUT }, cpu: 'i5-13400', faults: {}, use: 'vm',
+    tasks: [['PC starten und Meldung lesen', (s, ok, st) => st.boots > 0], ['BIOS-Setup öffnen', (s, ok, st) => st.biosSeen], ['Einstellung korrigieren', s => s.b.vtx], ['Die VM startet', (s, ok, st) => ok && s.b.vtx && !st.lastWarnOs]],
+    hints: ['Lies die Fehlermeldung genau: Welche Technik wird genannt, und wo ist sie ausgeschaltet?', 'VT-x ist die Hardware-Virtualisierung der Intel-CPU. Sie wird im BIOS-Setup eingeschaltet (beim Start Entf drücken).', 'Reiter Settings → „Intel Virtualization Technology“ = Enabled, dann F10.'],
+    solution: 'Die Hardware-Virtualisierung VT-x war im BIOS ausgeschaltet (bei vielen Boards ab Werk). Settings → Intel Virtualization Technology = Enabled, mit F10 speichern. Danach startet die VM.',
+    goal: (s, ok, st) => ok && s.b.vtx && !st.lastWarnOs,
+  },
+  {
+    id: 'xmp', level: 2, title: 'Langsamer als bezahlt',
+    story: 'Ein Gamer hat sich teuren DDR5-6000-Speicher gekauft. Im Task-Manager steht aber eine kleinere Geschwindigkeit. Er fragt, ob der Händler ihn betrogen hat.',
+    layout: { ...DEFAULT_LAYOUT }, cpu: 'i7-14700K', faults: {}, use: 'perf',
+    tasks: [['Geschwindigkeit nachprüfen', (s, ok, st) => st.boots > 0], ['BIOS-Setup öffnen', (s, ok, st) => st.biosSeen], ['Speicher mit der gekauften Geschwindigkeit betreiben', s => s.memMT === 6000 && !s.memFail], ['PC startet stabil', (s, ok) => ok && s.memMT === 6000]],
+    hints: ['Was bedeutet „DDR5-6000“? Mit welcher Geschwindigkeit läuft DDR5 ohne besondere Einstellung?', 'Im SPD-Chip des Moduls ist ein Profil mit den schnelleren Werten gespeichert. Es muss im BIOS-Setup aktiviert werden (Reiter Tweaker).', 'X.M.P. = Profile1, dann F10. Den Takt nicht von Hand über 6000 stellen!'],
+    solution: 'Der Händler hat nicht betrogen: DDR5 läuft ohne XMP nur mit dem Standardtakt 4800 MT/s. Im BIOS unter Tweaker das XMP-Profil (Profile1, DDR5-6000) aktivieren und speichern. Höhere Werte von Hand lassen das Speichertraining scheitern.',
+    goal: (s, ok) => ok && s.memMT === 6000,
+  },
+  {
+    id: 'noise', level: 1, title: 'Lärm im Büro',
+    story: 'Eine Kollegin beschwert sich: Ihr neuer PC ist direkt nach dem Einschalten so laut, dass sie nicht mehr telefonieren kann – obwohl sie nur E-Mails schreibt.',
+    layout: { ...DEFAULT_LAYOUT }, cpu: 'i5-13400', faults: {}, bios: { fanMode: 'full' },
+    tasks: [['Fehler beobachten', (s, ok, st) => st.boots > 0], ['BIOS-Setup öffnen', (s, ok, st) => st.biosSeen], ['Ursache beheben', s => s.b.fanMode !== 'full'], ['PC läuft leise', (s, ok, st) => ok && !st.lastWarnOs]],
+    hints: ['Ist die CPU wirklich heiß? Vergleiche Temperatur und Lüfterdrehzahl.', 'Wie schnell der Lüfter dreht, bestimmt die Lüfterkurve im BIOS (Reiter Settings, Smart Fan).', '„Full Speed“ bedeutet immer 100 %. Normal oder Silent wählen und mit F10 speichern.'],
+    solution: 'Im BIOS war die Lüftersteuerung auf „Full Speed“ gestellt – der Lüfter dreht immer mit 100 %, auch bei 35 °C. Settings → CPU_FAN Control Mode = Normal (oder Silent), F10. Die Lüfterkurve regelt dann nach Temperatur.',
+    goal: (s, ok, st) => ok && s.b.fanMode !== 'full' && !st.lastWarnOs,
+  },
+  {
+    id: 'legacy', level: 3, title: 'Das Prüfprogramm vom Hersteller',
+    story: 'Der Hersteller einer alten Laborwaage hat einen USB-Stick mit einem DOS-Prüfprogramm geschickt. Es soll auf diesem PC gestartet werden. Der Stick steckt, aber der PC startet immer nur Windows. Windows selbst darf nicht verändert werden.',
+    layout: { ...DEFAULT_LAYOUT }, cpu: 'i5-13400', faults: {}, use: 'legacy',
+    usb: { name: 'USB-Stick: Prüfprogramm (Legacy)', legacy: true }, bios: { secureBoot: true },
+    tasks: [['Fehler beobachten', (s, ok, st) => st.boots > 0], ['BIOS-Setup öffnen', (s, ok, st) => st.biosSeen], ['USB-Stick im BIOS sichtbar machen', s => s.b.csm], ['Prüfprogramm startet vom USB-Stick', (s, ok) => ok && s.bootSlot === 'usb']],
+    hints: ['Taucht der USB-Stick in der Bootreihenfolge überhaupt auf? Was ist an einem alten DOS-Programm anders als an Windows 11?', 'Alte Programme starten im Legacy-Modus (BIOS/MBR). Dafür braucht das UEFI das Kompatibilitätsmodul CSM.', 'CSM geht nur ohne Secure Boot. Danach den Stick über „Boot Override“ (Save & Exit) einmalig starten.'],
+    solution: 'Das Prüfprogramm startet nur im Legacy-Modus. Boot → Secure Boot = Disabled, dann CSM Support = Enabled, speichern. Jetzt erscheint der Stick; über Save & Exit → Boot Override einmalig davon starten. Danach CSM wieder aus und Secure Boot wieder an – sonst ist Windows weniger geschützt.',
+    goal: (s, ok) => ok && s.bootSlot === 'usb',
   },
   {
     id: 'mystery', level: 3, title: 'Überraschungsfehler',

@@ -105,6 +105,27 @@
    "l2p": "1,25 MB",
    "l2e": "2 MB"
   },
+  "i5-14600K": {
+   "family": "Intel Core",
+   "name": "i5-14600K",
+   "code": "14. Generation (Raptor Lake Refresh)",
+   "pCores": 6,
+   "eCores": 8,
+   "threads": 20,
+   "pBase": "3,5",
+   "pTurbo": "5,3",
+   "eBase": "2,6",
+   "eTurbo": "4,0",
+   "l2": "20 MB",
+   "l3": "24 MB",
+   "pbp": "125 W",
+   "mtp": "181 W",
+   "igpu": "Intel UHD 770",
+   "mem": "DDR5-5600",
+   "unlocked": true,
+   "l2p": "2 MB",
+   "l2e": "4 MB"
+  },
   "i7-14700K": {
    "family": "Intel Core",
    "name": "i7-14700K",
