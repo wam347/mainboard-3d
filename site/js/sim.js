@@ -1,0 +1,261 @@
+// Inhalte für Boot-Simulation, Datenwege und Lernszenarien
+
+// ---------------------------------------------------------------- Boot-Ablauf
+// s = aktueller Zustand des Boards (siehe main.js → state())
+export function bootSteps(s) {
+  const ch = [...new Set(s.ram.map(n => 'ddr' + n[0]))];
+  const bootBus = s.boot.includes('m2a') ? 'm2a' : s.boot.includes('m2p') ? 'm2p' : null;
+  const gfxBus = s.gpuSlot ? (s.gpuSlot === 'pcie16' ? 'pcie16' : 'pcie1') : null;
+  const igpu = s.cpu && s.m.igpu;
+  const steps = [];
+  const add = (o) => steps.push({ dur: 4.5, ...o });
+
+  add({ id: 'standby', title: 'Standby: 5 V liegen an',
+    desc: 'Auch im ausgeschalteten Zustand liefert das Netzteil über die lila Leitung 5 V Standby. Die CMOS-Batterie hält die Echtzeituhr (RTC) am Laufen.',
+    buses: s.atx ? ['5vsb', ...(s.bat ? ['rtc'] : [])] : [], focus: 'atx24',
+    err: !s.atx ? 'Das Netzteil ist nicht angeschlossen (24-Pin fehlt). Auf dem Board passiert gar nichts – keine LED, kein Lüfter.' : null });
+  add({ id: 'button', title: 'Einschalttaster wird gedrückt',
+    desc: 'Der Taster am Gehäuse schließt über F_PANEL kurz einen Kontakt. Der Chipsatz zieht daraufhin die grüne Leitung PS_ON auf Masse – das Netzteil schaltet ein.',
+    buses: ['pwrbtn', 'pson'], focus: 'fpanel' });
+  add({ id: 'psu', title: 'Netzteil liefert alle Spannungen',
+    desc: 'Über den 24-Pin-Stecker kommen 12 V, 5 V und 3,3 V. Sind alle Spannungen stabil, meldet das Netzteil „Power Good“ (graue Leitung). Der 8-Pin-Stecker bringt 12 V zum Spannungswandler der CPU.',
+    buses: ['psu24', ...(s.eps ? ['eps'] : [])], focus: 'atx24' });
+  add({ id: 'vrm', title: 'Spannungswandler (VRM) versorgen die CPU',
+    desc: 'Das VRM macht aus 12 V die niedrige Kernspannung Vcore (ca. 0,7–1,5 V) – mit über 100 A. Die 8+2+1 Phasen arbeiten abwechselnd, damit die Spannung glatt bleibt.',
+    buses: s.eps ? ['eps', 'vcore'] : ['eps'], led: 'CPU', focus: 'vrm', errBuses: ['eps'],
+    err: !s.eps ? 'CPU-LED bleibt an: Der 8-Pin-Stecker fehlt. Das VRM bekommt keine 12 V – die CPU hat keinen Strom. Die Lüfter drehen kurz, dann passiert nichts.' : null });
+  add({ id: 'clock', title: 'Der Takt startet',
+    desc: 'Der Quarz schwingt sehr gleichmäßig. Der Chipsatz erzeugt daraus den Basistakt BCLK = 100 MHz. Der CPU-Takt ist BCLK × Multiplikator, z. B. 100 MHz × 46 = 4,6 GHz.',
+    buses: ['xtal', 'bclk'], focus: 'crystal' });
+  add({ id: 'firmware', title: 'CPU holt die Firmware aus dem BIOS-Chip',
+    desc: 'Nach dem Reset springt die CPU an eine feste Adresse (Reset-Vektor). Die Befehle dafür kommen aus dem SPI-Flash (BIOS-Chip) über den Chipsatz und den DMI-Link. Dabei wird auch der Microcode für die CPU geladen.',
+    buses: ['spi', 'dmi'], dir: { dmi: 1 }, led: 'CPU', focus: 'bios', errBuses: ['dmi'],
+    err: !s.cpu ? 'CPU-LED bleibt an: Kein Prozessor im Sockel.'
+      : s.biosOld ? 'CPU-LED bleibt an: Die CPU wird nicht gestartet – obwohl sie richtig sitzt und Strom bekommt. Die Firmware kann mit diesem Prozessor nichts anfangen.' : null });
+  add({ id: 'thermal', title: 'CPU läuft – Temperatur wird überwacht',
+    desc: 'Die CPU arbeitet jetzt. Der Kühler führt die Wärme ab. Der Super-I/O-Chip liest die Temperatursensoren und regelt die Lüfter über PWM.',
+    buses: ['espi'], led: 'CPU', focus: 'cooler',
+    err: !s.cooler ? 'Ohne Kühler steigt die Temperatur in wenigen Sekunden über 100 °C → Notabschaltung (THERMTRIP). Der PC geht sofort wieder aus.' : null });
+  add({ id: 'ram', title: 'Speichertraining (UEFI-Phase PEI)',
+    desc: 'Die Firmware liest über den SPD-Chip die Daten der RAM-Module und stellt Takt und Timings ein. Danach werden die Module getestet. Erst jetzt kann der Arbeitsspeicher benutzt werden.',
+    buses: ch, led: 'DRAM', focus: 'ram', errBuses: ch,
+    err: !s.ram.length ? 'DRAM-LED bleibt an: Kein Arbeitsspeicher gefunden – das Board piept.'
+      : s.ramDefect ? 'DRAM-LED bleibt an: Ein Modul besteht den Speichertest nicht. Ein RAM-Modul ist defekt.' : null,
+    warn: s.ram.length && ch.length === 1 ? 'Nur ein Speicherkanal belegt (Single-Channel) – halbe Bandbreite.' : null });
+  const dev = [gfxBus, ...s.boot, 'sata', 'usb', 'lan', 'audio', 'dmi'].filter(Boolean);
+  add({ id: 'devices', title: 'Geräte erkennen (UEFI-Phase DXE)',
+    desc: 'Treiber der Firmware suchen alle Geräte: Grafik, SSDs, SATA, USB, Netzwerk und Audio. Jedes PCIe-Gerät bekommt Adressen und Ressourcen zugeteilt (Enumeration).',
+    buses: dev, led: 'VGA', focus: s.gpuSlot ? 'gpu' : 'io', errBuses: ['display'],
+    err: !s.gpuSlot && !igpu ? 'VGA-LED bleibt an: Keine Grafik gefunden. Die CPU hat ein „F“ im Namen und keine integrierte Grafik – und es steckt keine Grafikkarte.' : null,
+    warn: s.gpuSlot && s.gpuSlot !== 'pcie16' ? 'Die Grafikkarte steckt in einem x1-Steckplatz am Chipsatz – sie läuft nur mit ca. 1 GB/s statt 64 GB/s.' : null });
+  const cmosBad = !s.bat || s.cmosEmpty;
+  add({ id: 'cmos', title: 'Einstellungen aus dem CMOS laden',
+    desc: 'Datum, Uhrzeit und die BIOS-Einstellungen (z. B. die Bootreihenfolge) liegen im CMOS-Speicher des Chipsatzes. Die Batterie hält sie, wenn der PC vom Strom getrennt ist.',
+    buses: ['rtc'], errBuses: cmosBad ? ['rtc'] : [], softErr: cmosBad, focus: 'cmos',
+    warn: cmosBad ? `CMOS-Prüfsumme falsch – BIOS lädt Standardwerte. Uhrzeit: 01.01.2023 00:00. Meldung: „CMOS Checksum Error – Press F1 to continue“.` : null });
+  add({ id: 'boot', title: 'Startlaufwerk suchen (UEFI-Phase BDS)',
+    desc: 'Die Firmware geht die Bootreihenfolge durch und sucht ein Laufwerk mit EFI-Systempartition. Dort startet sie den Bootloader (z. B. Windows Boot Manager oder GRUB).',
+    buses: bootBus ? [bootBus, ...(bootBus === 'm2p' ? ['dmi'] : [])] : [], dir: { m2a: -1, m2p: -1, dmi: 1 }, led: 'BOOT', focus: 'nvme',
+    err: !bootBus ? 'BOOT-LED bleibt an: „Reboot and Select proper Boot device“ – es wurde kein Startlaufwerk gefunden.' : null,
+    warn: s.boot.includes('m2a') && !s.hs ? 'Die SSD in M2A_CPU hat keinen Kühlkörper – bei großen Datenmengen wird sie heiß und bremst (Thermal Throttling).' : null });
+  add({ id: 'os', title: 'Betriebssystem wird in den RAM geladen',
+    desc: 'Der Bootloader lädt den Kernel des Betriebssystems von der SSD in den Arbeitsspeicher. Die CPU führt ihn aus – ab jetzt hat das Betriebssystem die Kontrolle.',
+    buses: [bootBus, ...(bootBus === 'm2p' ? ['dmi'] : []), ...ch].filter(Boolean), dir: { m2a: -1, m2p: -1, dmi: 1, ddrA: 1, ddrB: 1 }, focus: 'ram' });
+  add({ id: 'run', title: 'Betrieb – der PC läuft',
+    desc: 'Die CPU tauscht ständig Daten mit dem RAM aus. Das Bild geht über die Grafik zum Monitor, Eingaben kommen über USB, Daten aus dem Netzwerk über den LAN-Chip.',
+    buses: [...ch, ...(s.gpuSlot ? [gfxBus, 'gpuout'] : ['display']), 'dmi', 'usb', 'lan', bootBus].filter(Boolean), focus: 'board', dur: 999 });
+  return steps;
+}
+
+// ---------------------------------------------------------------- Datenwege
+export const ROUTES = [
+  { id: 'prog', title: 'Programm starten', icon: '▶',
+    segs: [
+      { buses: ['m2a'], dir: { m2a: -1 }, title: 'SSD → CPU', desc: 'Die Programmdatei wird von der NVMe-SSD gelesen. Sie fließt über 4 PCIe-4.0-Lanes direkt zur CPU (ca. 8 GB/s).' },
+      { buses: ['ddrA', 'ddrB'], dir: { ddrA: 1, ddrB: 1 }, title: 'CPU → RAM', desc: 'Die CPU schreibt das Programm in den Arbeitsspeicher. Im Dual-Channel-Betrieb über beide Kanäle gleichzeitig (ca. 90 GB/s).' },
+      { buses: ['ddrA', 'ddrB'], dir: { ddrA: -1, ddrB: -1 }, title: 'RAM → CPU (Cache)', desc: 'Beim Ausführen holt die CPU die Befehle aus dem RAM in ihren Cache (L3 → L2 → L1) und arbeitet sie ab.' },
+    ],
+    note: 'Der RAM ist mehr als 10-mal schneller als die SSD. Deshalb werden Programme vor dem Ausführen in den RAM geladen.' },
+  { id: 'game', title: 'Spiel: Textur zur Grafikkarte', icon: '🎮',
+    segs: [
+      { buses: ['m2a'], dir: { m2a: -1 }, title: 'SSD → CPU', desc: 'Die Texturdatei wird von der SSD gelesen.' },
+      { buses: ['ddrA', 'ddrB'], dir: { ddrA: 1, ddrB: 1 }, title: 'CPU → RAM', desc: 'Die Daten werden im RAM zwischengespeichert und, falls nötig, entpackt.' },
+      { buses: ['ddrA', 'ddrB', 'pcie16'], dir: { ddrA: -1, ddrB: -1, pcie16: 1 }, title: 'RAM → Grafikkarte', desc: 'Über PCIe 5.0 x16 (ca. 64 GB/s) landen die Texturen im Grafikspeicher (VRAM).' },
+      { buses: ['gpuout'], title: 'Grafikkarte → Monitor', desc: 'Die GPU berechnet das Bild und gibt es über HDMI oder DisplayPort aus.' },
+    ],
+    note: 'Die Grafikkarte gehört in PCIEX16: Im x1-Steckplatz hätte sie nur ca. 1 GB/s – Texturen würden viel langsamer geladen.' },
+  { id: 'usb', title: 'Datei vom USB-Stick', icon: '🔌',
+    segs: [
+      { buses: ['usb'], dir: { usb: -1 }, title: 'USB-Stick → Chipsatz', desc: 'Der USB-Controller sitzt im Chipsatz (B760). Die Daten kommen dort an.' },
+      { buses: ['dmi'], dir: { dmi: 1 }, title: 'Chipsatz → CPU (DMI)', desc: 'Alles, was am Chipsatz hängt, muss durch den DMI-Link zur CPU (DMI 4.0 x4, ca. 8 GB/s).' },
+      { buses: ['ddrA', 'ddrB'], dir: { ddrA: 1, ddrB: 1 }, title: 'CPU → RAM', desc: 'Die Daten werden im Arbeitsspeicher abgelegt.' },
+    ],
+    note: 'Der DMI-Link ist ein Nadelöhr: USB, SATA, Netzwerk, Audio und der zweite M.2-Platz teilen sich seine Bandbreite.' },
+  { id: 'copy', title: 'Kopieren: SATA → NVMe', icon: '📁',
+    segs: [
+      { buses: ['sata'], dir: { sata: -1 }, title: 'SATA-SSD → Chipsatz', desc: 'Die SATA-SSD liefert höchstens ca. 550 MB/s.' },
+      { buses: ['dmi'], dir: { dmi: 1 }, title: 'Chipsatz → CPU', desc: 'Durch den DMI-Link zur CPU.' },
+      { buses: ['ddrA', 'ddrB'], dir: { ddrA: 1, ddrB: 1 }, title: 'CPU ↔ RAM', desc: 'Das Betriebssystem puffert die Daten im RAM.' },
+      { buses: ['m2a'], dir: { m2a: 1 }, title: 'CPU → NVMe-SSD', desc: 'Die NVMe-SSD könnte ca. 7 GB/s schreiben.' },
+    ],
+    note: 'Das langsamste Glied bestimmt die Geschwindigkeit: Hier ist es die SATA-SSD mit ca. 0,55 GB/s.' },
+  { id: 'net', title: 'Netzwerkpaket kommt an', icon: '🌐',
+    segs: [
+      { buses: ['lan'], dir: { lan: -1 }, title: 'RJ-45 → LAN-Chip → Chipsatz', desc: 'Das Paket kommt über das Netzwerkkabel. Der Realtek-Chip hängt mit einer PCIe-Lane am Chipsatz.' },
+      { buses: ['dmi'], dir: { dmi: 1 }, title: 'Chipsatz → CPU', desc: 'Weiter über den DMI-Link.' },
+      { buses: ['ddrA', 'ddrB'], dir: { ddrA: 1, ddrB: 1 }, title: 'in den RAM (DMA)', desc: 'Per DMA (Direct Memory Access) schreibt der Netzwerkchip die Daten in den RAM, ohne dass die CPU jedes Byte kopieren muss.' },
+    ],
+    note: '1 Gbit/s Netzwerk = ca. 125 MB/s – im Vergleich zu RAM und PCIe sehr wenig.' },
+  { id: 'key', title: 'Tastendruck bis zum Bild', icon: '⌨',
+    segs: [
+      { buses: ['usb'], dir: { usb: -1 }, title: 'Tastatur → Chipsatz', desc: 'Die USB-Tastatur meldet den Tastendruck an den USB-Controller im Chipsatz.' },
+      { buses: ['dmi'], dir: { dmi: 1 }, title: 'Chipsatz → CPU', desc: 'Ein Interrupt sagt der CPU: „Es gibt neue Eingaben“.' },
+      { buses: ['ddrA', 'ddrB'], title: 'CPU ↔ RAM', desc: 'Das Programm verarbeitet die Eingabe und ändert das Bild im Speicher.' },
+      { buses: ['pcie16', 'gpuout'], dir: { pcie16: 1 }, title: 'CPU → Grafik → Monitor', desc: 'Das neue Bild geht über die Grafikkarte zum Monitor.' },
+    ],
+    note: 'Für einen einzigen Buchstaben arbeiten fast alle Teile des Mainboards zusammen.' },
+  { id: 'm2cmp', title: 'Vergleich: M2A_CPU vs. M2P_SB', icon: '⚖',
+    segs: [
+      { buses: ['m2a'], dir: { m2a: -1 }, title: 'M2A_CPU: direkter Weg', desc: 'Die SSD in M2A_CPU ist direkt mit der CPU verbunden – kein Umweg.' },
+      { buses: ['m2p', 'dmi'], dir: { m2p: -1, dmi: 1 }, title: 'M2P_SB: Umweg über den Chipsatz', desc: 'Die SSD in M2P_SB schickt ihre Daten erst zum Chipsatz und dann über den DMI-Link zur CPU. Den teilt sie sich mit allen anderen Geräten am Chipsatz.' },
+    ],
+    note: 'Das Systemlaufwerk gehört deshalb in M2A_CPU.' },
+];
+
+// ---------------------------------------------------------------- Lernszenarien
+export const DEFAULT_LAYOUT = { atx24: 'atx24', eps8: 'eps8', bat: 'bat', cpu: 'socket', cooler: 'cooler', ram1: 'dimmA2', ram2: 'dimmB2', ram3: null, ram4: null, gpu: null, nvme1: 'm2a', nvme2: null, m2hs: 'm2hs' };
+const ALL_OUT = Object.fromEntries(Object.keys(DEFAULT_LAYOUT).map(k => [k, null]));
+const okBoot = 'Der PC startet ohne Fehler.';
+
+export const SCENARIOS = [
+  {
+    id: 'build', level: 1, title: 'Grundaufbau: einen PC zusammenbauen',
+    story: 'Ein Kunde hat alle Teile für einen Büro-PC gekauft. Bau das Mainboard fertig auf und teste es.',
+    layout: { ...ALL_OUT }, cpu: 'i5-13400', faults: {},
+    tasks: [
+      ['CPU in den Sockel einsetzen', s => s.cpu],
+      ['CPU-Kühler montieren', s => s.cooler],
+      ['2 RAM-Module in DDR5_A2 und DDR5_B2', s => s.ram.length === 2 && s.ram.includes('A2') && s.ram.includes('B2')],
+      ['NVMe-SSD in M2A_CPU', s => s.boot.includes('m2a')],
+      ['M.2-Kühlkörper montieren', s => s.hs],
+      ['CMOS-Batterie einsetzen', s => s.bat],
+      ['8-Pin CPU-Strom anschließen', s => s.eps],
+      ['24-Pin Hauptstrom anschließen (zuletzt!)', s => s.atx],
+      ['PC einschalten – Start erfolgreich', (s, ok) => ok],
+    ],
+    hints: ['Fang mit der CPU an: Hebel öffnen, CPU senkrecht einlegen (Dreieck beachten).', 'Bei zwei RAM-Modulen sagt das Handbuch: DDR5_A2 und DDR5_B2 – dann läuft Dual-Channel.', 'Die Stromstecker kommen erst ganz zum Schluss.'],
+    solution: 'Reihenfolge: CPU → Kühler → RAM (A2 + B2) → NVMe-SSD → M.2-Kühlkörper → CMOS-Batterie → 8-Pin → 24-Pin → einschalten. Eine Grafikkarte ist nicht nötig, weil der i5-13400 eine integrierte Grafik hat.',
+    goal: (s, ok) => ok && s.ram.length === 2 && s.ram.includes('A2') && s.ram.includes('B2') && s.hs && s.boot.includes('m2a') && s.bat,
+  },
+  {
+    id: 'ram', level: 2, title: 'Piepen beim Start – defekter RAM',
+    story: 'Ein Kunde meldet: „Mein PC piept beim Einschalten und zeigt kein Bild.“ Auf dem Mainboard leuchtet eine rote LED. Finde den Fehler und repariere den PC. Ein Ersatzmodul liegt auf der Ablage.',
+    layout: { ...DEFAULT_LAYOUT }, cpu: 'i5-13400', faults: { ramDefect: 'random' },
+    tasks: [
+      ['PC einschalten und Debug-LED ablesen', (s, ok, st) => st.boots > 0],
+      ['Fehlerhaftes Modul durch Ausschlussverfahren finden', (s, ok, st) => !s.ramDefect && st.boots > 0],
+      ['2 funktionierende Module in A2 + B2', s => !s.ramDefect && s.ram.length === 2 && s.ram.includes('A2') && s.ram.includes('B2')],
+      ['PC startet ohne Fehler', (s, ok) => ok],
+    ],
+    hints: ['Welche Debug-LED bleibt an? DRAM bedeutet: Problem mit dem Arbeitsspeicher.', 'Teste die Module einzeln: Nimm eines heraus und starte neu. Startet der PC jetzt, war das andere Modul in Ordnung.', 'Ersetze das defekte Modul durch das Ersatzmodul von der Ablage.'],
+    solution: 'Eines der beiden eingebauten Module ist defekt. Mit nur einem Modul testen → so findet man das defekte. Dieses durch das Ersatzmodul ersetzen und wieder A2 + B2 belegen.',
+    goal: (s, ok) => ok && !s.ramDefect && s.ram.length === 2 && s.ram.includes('A2') && s.ram.includes('B2'),
+  },
+  {
+    id: 'cmos', level: 1, title: 'Uhrzeit falsch – CMOS-Batterie leer',
+    story: 'Eine Kundin ärgert sich: „Jedes Mal, wenn ich den Stecker ziehe, steht die Uhr auf 01.01.2023 und ich muss beim Start F1 drücken.“ Finde die Ursache.',
+    layout: { ...DEFAULT_LAYOUT }, cpu: 'i5-13400', faults: { cmosEmpty: true },
+    tasks: [
+      ['PC einschalten und Meldung lesen', (s, ok, st) => st.boots > 0],
+      ['Batteriespannung messen (Multimeter im Info-Fenster der Batterie)', (s, ok, st) => st.measured],
+      ['Neue CR2032 einsetzen', s => s.bat && !s.cmosEmpty],
+      ['PC startet ohne Warnung', (s, ok, st) => ok && !st.lastWarnCmos],
+    ],
+    hints: ['Wo speichert das Mainboard Uhrzeit und Einstellungen, wenn kein Strom da ist?', 'Klicke die CMOS-Batterie an und miss die Spannung. Eine CR2032 hat neu ca. 3 V.', 'Batterie herausnehmen und wieder einsetzen = neue Batterie einsetzen.'],
+    solution: 'Die CMOS-Batterie ist leer (ca. 2,1 V statt 3 V). Ohne Batterie gehen Uhrzeit und BIOS-Einstellungen verloren, sobald der PC vom Netz getrennt wird. Neue CR2032 einsetzen, danach Uhrzeit und Einstellungen im BIOS neu setzen.',
+    goal: (s, ok, st) => ok && !s.cmosEmpty && s.bat && !st.lastWarnCmos,
+  },
+  {
+    id: 'nogfx', level: 1, title: 'Kein Bild am Monitor',
+    story: 'Ein Schüler hat sich einen PC gebaut. Der PC läuft (Lüfter drehen), aber der Monitor bleibt schwarz. Der Bildschirm hängt am HDMI-Anschluss des Mainboards.',
+    layout: { ...DEFAULT_LAYOUT }, cpu: 'i5-13400F', faults: {},
+    tasks: [
+      ['PC einschalten und Debug-LED ablesen', (s, ok, st) => st.boots > 0],
+      ['CPU-Modell prüfen (Info-Fenster der CPU)', (s, ok, st) => st.cpuChecked],
+      ['Bildausgabe herstellen', s => s.gpuSlot === 'pcie16' || !!s.m.igpu],
+      ['PC startet mit Bild', (s, ok) => ok],
+    ],
+    hints: ['Welche LED leuchtet? VGA bedeutet: Problem mit der Grafikausgabe.', 'Schau dir das CPU-Modell genau an. Was bedeutet das „F“ am Ende?', 'F-Modelle haben keine integrierte Grafik. Es braucht eine Grafikkarte – im richtigen Steckplatz.'],
+    solution: 'Der i5-13400F hat keine integrierte Grafik – HDMI und DisplayPort am Mainboard bleiben dunkel. Lösung: Grafikkarte in PCIEX16 einbauen und den Monitor dort anschließen (oder eine CPU ohne „F“ verwenden).',
+    goal: (s, ok) => ok && (s.gpuSlot === 'pcie16' || !!s.m.igpu),
+  },
+  {
+    id: 'bios', level: 3, title: 'Neue CPU – PC startet nicht',
+    story: 'Ein Kunde hat seinen alten Prozessor gegen einen Core i9-14900K getauscht. Jetzt startet der PC nicht mehr, die CPU-LED leuchtet. Die alte CPU hat er schon verkauft. Auf einem USB-Stick liegt die neueste BIOS-Datei.',
+    layout: { ...DEFAULT_LAYOUT }, cpu: 'i9-14900K', faults: { biosOld: true },
+    tasks: [
+      ['PC einschalten und Debug-LED ablesen', (s, ok, st) => st.boots > 0],
+      ['BIOS-Chip / Q-Flash Plus untersuchen', (s, ok, st) => st.qflashSeen],
+      ['BIOS mit Q-Flash Plus aktualisieren', s => !s.biosOld],
+      ['PC startet mit der neuen CPU', (s, ok) => ok],
+    ],
+    hints: ['Die CPU sitzt richtig und ist neu. Was muss das Mainboard über eine CPU „wissen“, um sie zu starten?', 'Neue CPUs brauchen oft eine neuere BIOS-Version (Microcode). Ohne alte CPU kann man aber nicht ins BIOS …', 'Q-Flash Plus: Taste auf dem Board. Funktioniert ohne CPU und RAM – nur der 24-Pin-Stecker muss stecken (Standby-Strom!).'],
+    solution: 'Die alte BIOS-Version unterstützt die 14. Generation noch nicht. Mit Q-Flash Plus wird das BIOS direkt vom USB-Stick in den SPI-Chip geschrieben – ohne CPU. Voraussetzung: PC aus, aber Netzteil angeschlossen (5 V Standby). (Vereinfachtes Szenario.)',
+    goal: (s, ok) => ok && !s.biosOld,
+  },
+  {
+    id: 'boot', level: 1, title: '„Reboot and Select proper Boot device“',
+    story: 'Nach dem Umbau zeigt ein PC nur noch eine schwarze Seite mit dem Text „Reboot and Select proper Boot device“. Finde heraus, was fehlt.',
+    layout: { ...DEFAULT_LAYOUT, nvme1: null, m2hs: null }, cpu: 'i5-13400', faults: {},
+    tasks: [
+      ['PC einschalten und Debug-LED ablesen', (s, ok, st) => st.boots > 0],
+      ['Startlaufwerk richtig einbauen', s => s.boot.includes('m2a')],
+      ['SSD kühlen', s => s.hs],
+      ['PC startet das Betriebssystem', (s, ok) => ok],
+    ],
+    hints: ['Die BOOT-LED bedeutet: Es wurde kein Laufwerk mit Betriebssystem gefunden.', 'Auf welchem Platz ist die Systemplatte am schnellsten angebunden?', 'Nach der SSD den M.2-Kühlkörper wieder aufschrauben.'],
+    solution: 'Die NVMe-SSD mit dem Betriebssystem fehlt. Sie gehört in M2A_CPU (direkt an der CPU), danach den Kühlkörper montieren.',
+    goal: (s, ok) => ok && s.boot.includes('m2a') && s.hs,
+  },
+  {
+    id: 'heat', level: 1, title: 'PC geht nach Sekunden aus',
+    story: 'Ein Azubi hat einen PC zusammengebaut. Nach dem Einschalten laufen die Lüfter kurz an, dann ist er sofort wieder aus.',
+    layout: { ...DEFAULT_LAYOUT, cooler: null }, cpu: 'i5-13400', faults: {},
+    tasks: [['Fehler im Start-Ablauf finden', (s, ok, st) => st.boots > 0], ['Fehler beheben', s => s.cooler], ['PC läuft stabil', (s, ok) => ok]],
+    hints: ['Beobachte, bei welchem Schritt der Start abbricht.', 'Was passiert mit einer CPU, die 65 W Wärme nicht loswird?'],
+    solution: 'Der CPU-Kühler fehlt. Die CPU überhitzt in Sekunden und schaltet sich zum Schutz ab (THERMTRIP). Kühler mit Wärmeleitpaste montieren.',
+    goal: (s, ok) => ok && s.cooler,
+  },
+  {
+    id: 'eps', level: 2, title: 'Lüfter drehen, sonst passiert nichts',
+    story: 'Nach einem Netzteiltausch drehen beim Einschalten nur kurz die Lüfter. Kein Bild, keine Töne. Die CPU-LED leuchtet.',
+    layout: { ...DEFAULT_LAYOUT, eps8: null }, cpu: 'i5-13400', faults: {},
+    tasks: [['Debug-LED ablesen', (s, ok, st) => st.boots > 0], ['Stromversorgung der CPU prüfen', s => s.eps], ['PC startet', (s, ok) => ok]],
+    hints: ['Die CPU-LED kann zwei Ursachen haben: keine CPU – oder keine Spannung für die CPU.', 'Woher bekommt das VRM seine 12 V?'],
+    solution: 'Der 8-Pin-Stecker (ATX_12V_2X4) wurde beim Netzteiltausch vergessen. Ohne ihn hat das VRM keine 12 V und die CPU keinen Strom.',
+    goal: (s, ok) => ok && s.eps,
+  },
+  {
+    id: 'channel', level: 2, title: 'PC ist langsamer als erwartet',
+    story: 'Ein Kunde sagt: „Ich habe 2 × 16 GB RAM eingebaut, aber der PC ist langsamer als der meines Kollegen mit den gleichen Teilen.“ Der PC startet ohne Fehler.',
+    layout: { ...DEFAULT_LAYOUT, ram1: 'dimmA1', ram2: 'dimmA2' }, cpu: 'i5-13400', faults: {},
+    tasks: [['Systemcheck ansehen', (s, ok, st) => st.boots > 0], ['RAM richtig verteilen', s => s.ram.includes('A2') && s.ram.includes('B2') && s.ram.length === 2], ['PC startet im Dual-Channel', (s, ok) => ok]],
+    hints: ['Achte im Start-Ablauf auf den Schritt „Speichertraining“ – wie viele Kanäle leuchten?', 'Kanal A = A1/A2, Kanal B = B1/B2. Beide Module stecken im selben Kanal.'],
+    solution: 'Beide Module stecken in Kanal A → Single-Channel, nur halbe Speicherbandbreite. Richtig: DDR5_A2 + DDR5_B2 (Dual-Channel).',
+    goal: (s, ok) => ok && s.ram.includes('A2') && s.ram.includes('B2') && s.ram.length === 2,
+  },
+  {
+    id: 'gpuslot', level: 2, title: 'Spiele ruckeln trotz guter Grafikkarte',
+    story: 'Ein Gamer beschwert sich: „Meine neue Grafikkarte ist kaum schneller als die alte integrierte Grafik.“',
+    layout: { ...DEFAULT_LAYOUT, gpu: 'pcie1_3' }, cpu: 'i5-13400F', faults: {},
+    tasks: [['PC starten und Meldungen lesen', (s, ok, st) => st.boots > 0], ['Grafikkarte richtig einbauen', s => s.gpuSlot === 'pcie16'], ['PC startet', (s, ok) => ok]],
+    hints: ['Schau dir den Datenweg „Spiel: Textur zur Grafikkarte“ an.', 'Die unteren Steckplätze sind lang, haben aber nur 1 Lane am Chipsatz.'],
+    solution: 'Die Grafikkarte steckt in PCIEX1_3 (PCIe 3.0 x1, ca. 1 GB/s). Richtig ist PCIEX16 (PCIe 5.0 x16 direkt an der CPU, ca. 64 GB/s).',
+    goal: (s, ok) => ok && s.gpuSlot === 'pcie16',
+  },
+  {
+    id: 'mystery', level: 3, title: 'Überraschungsfehler',
+    story: 'Ein PC aus der Werkstatt startet nicht richtig. Niemand weiß, was kaputt ist. Nutze Debug-LEDs, Start-Ablauf und Systemcheck, um den Fehler zu finden.',
+    mystery: ['ram', 'cmos', 'nogfx', 'boot', 'heat', 'eps', 'channel', 'gpuslot'],
+  },
+];

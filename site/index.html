@@ -23,19 +23,45 @@
   <header class="top glass">
     <div class="status"><span class="status-led" id="power-led"></span><span id="system-status-text">SYSTEM AUS</span></div>
     <h1>GIGABYTE B760 DS3H GEN5</h1>
-    <p>Interaktives 3D-Mainboard · Bauteile anklicken, herausziehen und wieder einsetzen</p>
+    <p>Bauteile anklicken, herausziehen, einsetzen · Start-Ablauf und Datenwege beobachten</p>
   </header>
 
-  <!-- Systemcheck -->
-  <section id="check-panel" class="glass open">
-    <h3>Systemcheck</h3>
-    <ul id="check-list"></ul>
-    <div class="dbg-row">
-      <span>Debug-LEDs:</span>
-      <i id="dbg-CPU">CPU</i><i id="dbg-DRAM">DRAM</i><i id="dbg-VGA">VGA</i><i id="dbg-BOOT">BOOT</i>
+  <!-- Seitenleiste mit Reitern -->
+  <section id="side" class="glass open">
+    <nav class="tabs">
+      <button class="tab active" data-tab="sys">⏻ System</button>
+      <button class="tab" data-tab="flow">⚡ Datenfluss</button>
+      <button class="tab" data-tab="scen">🎓 Szenarien</button>
+    </nav>
+
+    <div class="tab-page" data-page="sys">
+      <button id="btn-power" class="power-btn">⏻ PC einschalten</button>
+      <div class="opts">
+        <label><input type="checkbox" id="opt-step" /> Schritt für Schritt</label>
+        <label><input type="checkbox" id="opt-follow" checked /> Kamera folgt</label>
+      </div>
+      <div class="dbg-row">
+        <span>Debug-LEDs:</span>
+        <i id="dbg-CPU">CPU</i><i id="dbg-DRAM">DRAM</i><i id="dbg-VGA">VGA</i><i id="dbg-BOOT">BOOT</i>
+      </div>
+      <ol id="boot-steps"></ol>
+      <h3>Systemcheck</h3>
+      <ul id="check-list"></ul>
     </div>
-    <button id="btn-power" class="power-btn">⏻ PC einschalten (POST)</button>
-    <ul id="post-log"></ul>
+
+    <div class="tab-page" data-page="flow" hidden>
+      <p class="intro">Jede Farbe ist eine Art von Verbindung. Klicke einen Bus an, um nur ihn zu zeigen – oder starte einen Datenweg.</p>
+      <button id="btn-allbus" class="wide-btn">Alle Busse anzeigen</button>
+      <h3>Datenwege</h3>
+      <div id="route-list"></div>
+      <h3>Busse &amp; Leitungen</h3>
+      <div id="bus-legend"></div>
+    </div>
+
+    <div class="tab-page" data-page="scen" hidden>
+      <div id="scen-list"></div>
+      <div id="scen-active" hidden></div>
+    </div>
   </section>
 
   <!-- Inspector -->
@@ -57,19 +83,39 @@
     </div>
   </aside>
 
+  <!-- Ablauf-Anzeige (Boot / Datenweg) -->
+  <section id="seq-banner" class="glass">
+    <div class="seq-top"><span id="seq-kind">START-ABLAUF</span><span id="seq-count"></span></div>
+    <div class="seq-progress"><div id="seq-bar"></div></div>
+    <h2 id="seq-title"></h2>
+    <p id="seq-desc"></p>
+    <div id="seq-msg" class="seq-msg"></div>
+    <div id="seq-buses"></div>
+    <div class="seq-ctrl">
+      <button id="seq-prev" title="Zurück (←)">⏮</button>
+      <button id="seq-play" title="Pause / Weiter (Leertaste)">⏸</button>
+      <button id="seq-next" title="Nächster Schritt (→)">⏭</button>
+      <select id="seq-speed" title="Tempo">
+        <option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option>
+      </select>
+      <button id="seq-close" class="seq-close" title="Beenden">✕ Beenden</button>
+    </div>
+  </section>
+
   <!-- Steuerung -->
   <nav class="controls glass">
+    <button data-toggle="side" class="active" title="Seitenleiste">☰ Menü</button>
+    <button data-toggle="flow" title="Alle Busse zeigen (D)">⚡ Busse</button>
     <button data-toggle="explode" title="Explosionsansicht (E)">⇡ Explosion</button>
     <button data-toggle="labels" class="active" title="Beschriftungen (L)">🏷 Beschriftung</button>
     <button data-toggle="rotate" title="Automatisch drehen (R)">⟳ Drehen</button>
-    <button data-toggle="check" class="active" title="Systemcheck (C)">✓ Systemcheck</button>
     <button id="btn-overview" title="Zur Gesamtansicht">⌂ Übersicht</button>
     <button id="btn-strip" title="Alle Teile auf die Ablage legen">⬆ Alles ausbauen</button>
-    <button id="btn-reset" title="Alles einbauen">⬇ Alles einbauen</button>
+    <button id="btn-reset" title="Standard-Bestückung">⬇ Alles einbauen</button>
   </nav>
 
   <nav id="bottom-dock" class="glass"></nav>
-  <div class="hint">Ziehen = Teil herausnehmen / einsetzen · Doppelklick = schnell ein-/ausbauen · rechte Maustaste = verschieben · Mausrad = Zoom</div>
+  <div class="hint">Ziehen = Teil herausnehmen / einsetzen · Doppelklick = schnell ein-/ausbauen · rechte Maustaste = verschieben · P = Einschalten · Leertaste = Pause</div>
   <div id="toast" class="toast"></div>
 
   <script type="module" src="js/main.js"></script>

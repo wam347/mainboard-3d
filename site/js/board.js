@@ -328,7 +328,7 @@ export function buildBoard(scene) {
       const led = box(0.3, 0.14, 0.18, mat); led.position.set(p.x, 0.07, p.z); g.add(led);
       debugLeds[n] = mat;
     });
-    const q = L(518, 870); const qm = new THREE.MeshStandardMaterial({ color: 0x103a10, roughness: 0.3 }); const ql = box(0.25, 0.12, 0.15, qm); ql.position.set(q.x, 0.06, q.z); g.add(ql);
+    const q = L(518, 870); const qm = new THREE.MeshStandardMaterial({ color: 0x103a10, emissive: 0x000000, roughness: 0.3 }); debugLeds.QFLED = qm; const ql = box(0.25, 0.12, 0.15, qm); ql.position.set(q.x, 0.06, q.z); g.add(ql);
     root.add(reg(g, 'debugled'));
   }
   lab('debugled', 'Debug-LEDs', 'rom', L(727, 895).x, 0.8, L(727, 895).z);

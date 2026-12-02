@@ -5,9 +5,12 @@ import { RoomEnvironment } from 'three/addons/RoomEnvironment.js';
 import { buildBoard } from './board.js';
 import { buildCPU, buildCooler, buildRAM, buildGPU, buildNVMe, buildM2Heatsink, buildBattery, buildATXPlug, buildEPSPlug } from './parts.js';
 import { setAniso } from './textures.js';
+import { createFlow, BUSES, BUS_TYPES } from './flow.js';
+import { bootSteps, ROUTES, SCENARIOS, DEFAULT_LAYOUT } from './sim.js';
 
 const DATA = await (await fetch('data/components.json')).json();
 const $ = (s) => document.querySelector(s);
+const esc = (t) => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // ================================================================ Szene
 const container = $('#canvas-container');
@@ -31,10 +34,11 @@ const pmrem = new THREE.PMREMGenerator(renderer);
 scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.55;
 
+const HOME = { pos: new THREE.Vector3(2, 46, 33), target: new THREE.Vector3(6, 0, 7) };
 const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 500);
-camera.position.set(6, 42, 38);
+camera.position.copy(HOME.pos);
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.target.set(9, 0, 1.5);
+controls.target.copy(HOME.target);
 controls.enableDamping = true;
 controls.maxPolarAngle = Math.PI * 0.49;
 controls.minDistance = 6; controls.maxDistance = 120;
@@ -66,24 +70,25 @@ const fill = new THREE.DirectionalLight(0x9fc0ff, 0.5); fill.position.set(30, 20
 }
 
 const board = buildBoard(scene);
+const flow = createFlow(scene);
 
 // ================================================================ Teile
 const T = (x, y, z, rx = 0, ry = 0) => ({ pos: new THREE.Vector3(x, y, z), quat: new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, 0, 'YXZ')) });
 let cpuModelKey = 'i5-13400';
 const parts = [
-  { id: 'cooler', info: 'cooler', type: 'cooler', build: buildCooler, slot: 'cooler', tray: T(19.5, -1.2, -11), label: 'CPU-Kühler', lpos: [0, 5.4, 0], off: 11 },
-  { id: 'cpu', info: 'cpu', type: 'cpu', build: () => buildCPU(DATA.cpuModels[cpuModelKey]), slot: 'socket', tray: T(17, -1.2, -3.6), label: 'Prozessor (CPU)', lpos: [0, 1.2, 0], off: 5.5 },
-  { id: 'ram1', info: 'ram', type: 'ram', build: () => buildRAM(0), slot: 'dimmA2', tray: T(21.5, -1.2, 10.4, 0, Math.PI / 2), label: 'RAM', lpos: [0, 3.8, -4], off: 5 },
-  { id: 'ram2', info: 'ram', type: 'ram', build: () => buildRAM(1), slot: 'dimmB2', tray: T(21.5, -1.2, 11.7, 0, Math.PI / 2), label: 'RAM', lpos: [0, 3.8, -4], off: 5 },
-  { id: 'ram3', info: 'ram', type: 'ram', build: () => buildRAM(2), slot: null, tray: T(21.5, -1.2, 13.0, 0, Math.PI / 2), label: 'RAM', lpos: [0, 3.8, -4], off: 5 },
-  { id: 'ram4', info: 'ram', type: 'ram', build: () => buildRAM(3), slot: null, tray: T(21.5, -1.2, 14.3, 0, Math.PI / 2), label: 'RAM', lpos: [0, 3.8, -4], off: 5 },
-  { id: 'gpu', info: 'gpu', type: 'gpu', build: buildGPU, slot: null, tray: T(39.5, -0.89, 0.2, -Math.PI / 2, Math.PI / 2), label: 'Grafikkarte', lpos: [2.7, 13.2, 1.5], off: 4 },
-  { id: 'm2hs', info: 'm2hs', type: 'm2hs', build: buildM2Heatsink, slot: 'm2hs', tray: T(24.6, -1.64, 6.2), label: 'M.2-Kühler', lpos: [-4, 1.6, 0], off: 6 },
-  { id: 'nvme1', info: 'nvme', type: 'nvme', build: () => buildNVMe(1), slot: 'm2a', tray: T(24, -1.15, 0.2), label: 'NVMe-SSD', lpos: [-4, 0.8, 0], off: 3 },
-  { id: 'nvme2', info: 'nvme', type: 'nvme', build: () => buildNVMe(2), slot: null, tray: T(24, -1.15, 3.0), label: 'NVMe-SSD', lpos: [-4, 0.8, 0], off: 3 },
-  { id: 'bat', info: 'cmos', type: 'bat', build: buildBattery, slot: 'bat', tray: T(22.3, -1.2, -3.6), label: 'CMOS-Batterie', lpos: [0, 0.9, 0], off: 3 },
-  { id: 'atx24', info: 'atx24', type: 'atx24', build: buildATXPlug, slot: 'atx24', tray: null, label: '24-Pin-Stecker', lpos: [0.5, 3.6, 0], off: 3 },
-  { id: 'eps8', info: 'eps8', type: 'eps8', build: buildEPSPlug, slot: 'eps8', tray: null, label: '8-Pin-Stecker', lpos: [0, 3.4, 0], off: 3 },
+  { id: 'cooler', info: 'cooler', type: 'cooler', build: buildCooler, tray: T(19.5, -1.2, -11), label: 'CPU-Kühler', lpos: [0, 5.4, 0], off: 11 },
+  { id: 'cpu', info: 'cpu', type: 'cpu', build: () => buildCPU(DATA.cpuModels[cpuModelKey]), tray: T(17, -1.2, -3.6), label: 'Prozessor (CPU)', lpos: [0, 1.2, 0], off: 5.5 },
+  { id: 'ram1', info: 'ram', type: 'ram', build: () => buildRAM(0), tray: T(21.5, -1.2, 10.4, 0, Math.PI / 2), label: 'RAM 1', lpos: [0, 3.8, -4], off: 5 },
+  { id: 'ram2', info: 'ram', type: 'ram', build: () => buildRAM(1), tray: T(21.5, -1.2, 11.7, 0, Math.PI / 2), label: 'RAM 2', lpos: [0, 3.8, -4], off: 5 },
+  { id: 'ram3', info: 'ram', type: 'ram', build: () => buildRAM(2), tray: T(21.5, -1.2, 13.0, 0, Math.PI / 2), label: 'RAM 3', lpos: [0, 3.8, -4], off: 5 },
+  { id: 'ram4', info: 'ram', type: 'ram', build: () => buildRAM(3), tray: T(21.5, -1.2, 14.3, 0, Math.PI / 2), label: 'RAM 4', lpos: [0, 3.8, -4], off: 5 },
+  { id: 'gpu', info: 'gpu', type: 'gpu', build: buildGPU, tray: T(39.5, -0.89, 0.2, -Math.PI / 2, Math.PI / 2), label: 'Grafikkarte', lpos: [2.7, 13.2, 1.5], off: 4 },
+  { id: 'm2hs', info: 'm2hs', type: 'm2hs', build: buildM2Heatsink, tray: T(24.6, -1.64, 6.2), label: 'M.2-Kühler', lpos: [-4, 1.6, 0], off: 6 },
+  { id: 'nvme1', info: 'nvme', type: 'nvme', build: () => buildNVMe(1), tray: T(24, -1.15, 0.2), label: 'NVMe-SSD', lpos: [-4, 0.8, 0], off: 3 },
+  { id: 'nvme2', info: 'nvme', type: 'nvme', build: () => buildNVMe(2), tray: T(24, -1.15, 3.0), label: 'NVMe-SSD 2', lpos: [-4, 0.8, 0], off: 3 },
+  { id: 'bat', info: 'cmos', type: 'bat', build: buildBattery, tray: T(22.3, -1.2, -3.6), label: 'CMOS-Batterie', lpos: [0, 0.9, 0], off: 3 },
+  { id: 'atx24', info: 'atx24', type: 'atx24', build: buildATXPlug, tray: null, label: '24-Pin-Stecker', lpos: [0.5, 3.6, 0], off: 3 },
+  { id: 'eps8', info: 'eps8', type: 'eps8', build: buildEPSPlug, tray: null, label: '8-Pin-Stecker', lpos: [0, 3.4, 0], off: 3 },
 ];
 const S = board.slots;
 const partById = {};
@@ -93,27 +98,21 @@ for (const p of parts) {
   p.obj.traverse(o => { if (o.isMesh || o.isInstancedMesh) { o.castShadow = true; o.receiveShadow = true; o.userData.part = p.id; o.userData.id = p.info; pickParts.push(o); } });
   if (p.type === 'atx24') p.tray = { pos: S.atx24.pos.clone().add(new THREE.Vector3(3.2, 2.4, 0)), quat: new THREE.Quaternion() };
   if (p.type === 'eps8') p.tray = { pos: S.eps8.pos.clone().add(new THREE.Vector3(0, 2.4, -3.4)), quat: new THREE.Quaternion() };
-  p.base = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() };
-  if (p.slot) { S[p.slot].occupant = p.id; p.base.pos.copy(S[p.slot].pos); }
-  else { p.base.pos.copy(p.tray.pos); p.base.quat.copy(p.tray.quat); }
+  p.slot = null;
+  p.base = { pos: p.tray.pos.clone(), quat: p.tray.quat.clone() };
   scene.add(p.obj);
   partById[p.id] = p;
-  // Beschriftung am Teil
   const el = makePin(p.label, DATA.items[p.info].cat, p.info);
   const lo = new CSS2DObject(el); lo.position.set(...p.lpos); p.obj.add(lo); p.labelEl = el;
-  if (p.type === 'ram' && p.id !== 'ram1') el.classList.add('minor');
 }
-
-// Beschriftungen fester Bauteile
 for (const l of board.labels) {
-  const el = makePin(l.text, l.cat, l.id);
-  const o = new CSS2DObject(el); o.position.copy(l.pos); scene.add(o);
+  const o = new CSS2DObject(makePin(l.text, l.cat, l.id)); o.position.copy(l.pos); scene.add(o);
 }
 function makePin(text, cat, id) {
   const color = DATA.categories[cat]?.color || '#38bdf8';
   const el = document.createElement('div');
   el.className = 'pin-label'; el.style.setProperty('--pin-color', color);
-  el.innerHTML = `<div class="pin-badge"><span class="pin-dot"></span>${text}</div><div class="pin-stem"></div>`;
+  el.innerHTML = `<div class="pin-badge"><span class="pin-dot"></span>${esc(text)}</div><div class="pin-stem"></div>`;
   el.addEventListener('pointerdown', e => { e.stopPropagation(); select(id); });
   return el;
 }
@@ -128,7 +127,7 @@ function setSocketOpen(v) {
 
 // ================================================================ Tweens
 const tweens = [];
-function tween(dur, update, done) { tweens.push({ t: 0, dur, update, done }); }
+function tween(dur, update, done) { const tw = { t: 0, dur, update, done }; tweens.push(tw); return tw; }
 function movePart(p, toPos, toQuat, dur = 0.7, arc = 3, done) {
   const fp = p.base.pos.clone(), fq = p.base.quat.clone();
   tween(dur, (k) => {
@@ -138,6 +137,23 @@ function movePart(p, toPos, toQuat, dur = 0.7, arc = 3, done) {
   }, done);
 }
 function socketTo(v, done) { const f = sockAnim.open; tween(0.6, k => setSocketOpen(f + (v - f) * k), done); }
+
+// ================================================================ Szenario-Zustand (Fehler)
+const faults = { ramDefect: null, cmosEmpty: false, biosOld: false };
+let stats = { boots: 0, measured: false, cpuChecked: false, qflashSeen: false, lastWarnCmos: false, hints: 0, lastOk: false };
+let batOut = false;
+function onRemoved(p) {
+  if (p.type === 'bat' && faults.cmosEmpty) batOut = true;
+}
+function onInserted(p) {
+  if (p.type === 'bat' && batOut && faults.cmosEmpty) { faults.cmosEmpty = false; batOut = false; toast('Neue CR2032 eingesetzt – Messwert 3,0 V.', 'info'); }
+  if (p.type === 'ram') ramHint();
+  if (p.type === 'gpu' && p.slot !== 'pcie16') toast('Achtung: Dieser Steckplatz hat nur PCIe 3.0 x1 – die Grafikkarte wäre stark ausgebremst.', 'warn');
+  if ((p.type === 'atx24' || p.type === 'eps8') && scenario?.def.id === 'build') {
+    const missing = ['cpu', 'cooler', 'ram1', 'nvme1'].some(id => !partById[id].slot) || !partById.ram2.slot && !partById.ram3.slot;
+    if (missing) toast('Tipp: Die Stromstecker kommen erst ganz zum Schluss!', 'warn');
+  }
+}
 
 // ================================================================ Regeln
 let powered = false;
@@ -162,9 +178,8 @@ function compatibleSlots(p) { return Object.keys(S).filter(k => S[k].type === p.
 function removePart(p, toPos, toQuat) {
   const why = canRemove(p); if (why) { toast(why, 'warn'); return false; }
   if (p.moving) return false; p.moving = true;
-  const slot = p.slot; S[slot].occupant = null; p.slot = null;
-  const tp = toPos || p.tray.pos, tq = toQuat || p.tray.quat;
-  const go = () => movePart(p, tp, tq, 0.8, 3, () => { p.moving = false; if (p.type === 'cpu') socketTo(0); refresh(); });
+  S[p.slot].occupant = null; p.slot = null; onRemoved(p);
+  const go = () => movePart(p, toPos || p.tray.pos, toQuat || p.tray.quat, 0.8, 3, () => { p.moving = false; if (p.type === 'cpu') socketTo(0); refresh(); });
   if (p.type === 'cpu') socketTo(1, go); else go();
   refresh();
   return true;
@@ -175,15 +190,13 @@ function insertPart(p, slotKey) {
   S[slotKey].occupant = p.id; p.slot = slotKey;
   const go = () => movePart(p, S[slotKey].pos, new THREE.Quaternion(), 0.8, 3, () => { p.moving = false; if (p.type === 'cpu') socketTo(0); refresh(); });
   if (p.type === 'cpu') socketTo(1, go); else go();
-  if (p.type === 'gpu' && slotKey !== 'pcie16') toast('Achtung: Dieser Steckplatz hat nur PCIe 3.0 x1 – die Grafikkarte wäre stark ausgebremst.', 'warn');
-  if (p.type === 'ram') ramHint();
+  onInserted(p);
   refresh();
   return true;
 }
 function toggle(p) {
   if (p.slot) return removePart(p);
   const keys = compatibleSlots(p);
-  const pref = parts.find(q => q === p)?.defaultSlot;
   const free = keys.find(k => !S[k].occupant && !canInsert(p, k)) || keys.find(k => !S[k].occupant);
   if (!free) { toast('Kein freier Steckplatz.', 'warn'); return false; }
   return insertPart(p, free);
@@ -193,15 +206,37 @@ function ramHint() {
   if (used.length === 2 && !(used.includes('A2') && used.includes('B2')))
     toast('Tipp: Zwei Module gehören laut Handbuch in DDR5_A2 und DDR5_B2.', 'info');
 }
+/** Bestückung sofort setzen (für Szenarien und Reset) */
+function applyLayout(layout) {
+  for (const k of Object.keys(S)) S[k].occupant = null;
+  for (const p of parts) {
+    const sl = layout[p.id] ?? null;
+    p.slot = sl; p.moving = false;
+    if (sl) { S[sl].occupant = p.id; p.base.pos.copy(S[sl].pos); p.base.quat.identity(); }
+    else { p.base.pos.copy(p.tray.pos); p.base.quat.copy(p.tray.quat); }
+  }
+  setSocketOpen(0); batOut = false; refresh();
+}
+function setCPU(key) {
+  cpuModelKey = key; partById.cpu.obj.userData.setModel(DATA.cpuModels[key]); refresh();
+}
 
 // ================================================================ Auswahl & Inspector
 let selected = null;
 const selBox = new THREE.Box3Helper(new THREE.Box3(), 0x38bdf8);
 selBox.visible = false; scene.add(selBox);
+function boxOf(id, installed = false) {
+  const bx = new THREE.Box3();
+  if (id === 'board') return bx.setFromCenterAndSize(new THREE.Vector3(0, 1, 0), new THREE.Vector3(24.4, 2, 30.5));
+  [...board.pick, ...pickParts].filter(m => m.userData.id === id && (!installed || !m.userData.part || partById[m.userData.part].slot)).forEach(m => bx.expandByObject(m));
+  return bx;
+}
 function select(id, focus = true) {
   selected = id;
   const it = DATA.items[id];
   if (!it) return;
+  if (id === 'cpu') stats.cpuChecked = true;
+  if (id === 'qflash' || id === 'bios') stats.qflashSeen = true;
   const cat = DATA.categories[it.cat];
   $('#inspector').style.setProperty('--accent', cat.color);
   $('#inspector-tag').textContent = cat.name.toUpperCase();
@@ -212,6 +247,8 @@ function select(id, focus = true) {
   $('#inspector-tip').hidden = !it.tip;
   let specs = it.specs || [];
   const extra = $('#inspector-extra'); extra.innerHTML = '';
+  const acts = $('#inspector-actions'); acts.innerHTML = '';
+  const action = (label, fn, cls = '') => { const b = document.createElement('button'); b.className = 'act-btn ' + cls; b.textContent = label; b.onclick = fn; acts.appendChild(b); };
   if (id === 'cpu') {
     const m = DATA.cpuModels[cpuModelKey];
     specs = [
@@ -223,58 +260,66 @@ function select(id, focus = true) {
       ['Leistung (Basis / max.)', `${m.pbp} / ${m.mtp}`], ['Integrierte Grafik', m.igpu || 'keine (F-Modell)'],
       ['RAM offiziell', m.mem], ['Sockel', 'LGA1700'],
     ];
-    const sel = document.createElement('select');
-    sel.innerHTML = Object.keys(DATA.cpuModels).map(k => `<option value="${k}" ${k === cpuModelKey ? 'selected' : ''}>${DATA.cpuModels[k].family} ${DATA.cpuModels[k].name}</option>`).join('');
-    sel.onchange = () => { cpuModelKey = sel.value; partById.cpu.obj.userData.setModel(DATA.cpuModels[cpuModelKey]); select('cpu', false); refresh(); };
-    const lab = document.createElement('label'); lab.className = 'cpu-pick'; lab.textContent = 'CPU wechseln: '; lab.appendChild(sel); extra.appendChild(lab);
+    if (!scenario || scenario.def.id === 'build') {
+      const sel = document.createElement('select');
+      sel.innerHTML = Object.keys(DATA.cpuModels).map(k => `<option value="${k}" ${k === cpuModelKey ? 'selected' : ''}>${DATA.cpuModels[k].family} ${DATA.cpuModels[k].name}</option>`).join('');
+      sel.onchange = () => { setCPU(sel.value); select('cpu', false); };
+      const lab = document.createElement('label'); lab.className = 'cpu-pick'; lab.textContent = 'CPU wechseln: '; lab.appendChild(sel); extra.appendChild(lab);
+    }
   }
   if (id === 'ram' || id === 'ramslots') {
     const used = ['A1', 'A2', 'B1', 'B2'].map(n => `${n}: ${S['dimm' + n].occupant ? '●' : '○'}`).join('  ');
     const d = document.createElement('div'); d.className = 'mini-note'; d.textContent = 'Belegung – ' + used; extra.appendChild(d);
   }
-  $('#specs-grid').innerHTML = specs.map(([k, v]) => `<div class="spec"><span>${k}</span><b>${v}</b></div>`).join('');
-  // Aktionen für herausnehmbare Teile
-  const acts = $('#inspector-actions'); acts.innerHTML = '';
-  const ps = parts.filter(p => p.info === id);
-  ps.forEach(p => {
-    const b = document.createElement('button'); b.className = 'act-btn';
-    const nm = ps.length > 1 ? ` (${p.label} ${p.id.slice(-1)})` : '';
-    b.textContent = (p.slot ? '⬆ Entnehmen' : '⬇ Einsetzen') + nm;
-    b.onclick = () => { toggle(p); setTimeout(() => select(id, false), 50); };
-    acts.appendChild(b);
-  });
-  $('#inspector').classList.add('open');
-  // Markierung
-  const bx = new THREE.Box3();
-  const meshes = [...board.pick, ...pickParts].filter(m => m.userData.id === id);
-  meshes.forEach(m => bx.expandByObject(m));
-  if (!bx.isEmpty()) {
-    selBox.box.copy(bx).expandByScalar(0.15); selBox.material.color.set(cat.color); selBox.visible = true;
-    if (focus) focusOn(bx);
+  if (id === 'cmos') {
+    const out = document.createElement('div'); out.className = 'meter'; out.hidden = true; extra.appendChild(out);
+    action('🔋 Spannung messen (Multimeter)', () => {
+      stats.measured = true; refresh();
+      const v = faults.cmosEmpty ? 2.1 : 3.05;
+      out.hidden = false; out.className = 'meter ' + (v < 2.5 ? 'bad' : 'good');
+      out.innerHTML = `<span>Multimeter</span><b>${v.toFixed(2).replace('.', ',')} V</b><small>${v < 2.5 ? 'zu niedrig – Batterie ist leer (Soll: ca. 3 V)' : 'in Ordnung (Soll: ca. 3 V)'}</small>`;
+    });
   }
+  if (id === 'qflash') action('⚡ Q-Flash Plus drücken (BIOS vom USB-Stick)', qflash);
+  if (id === 'bios') {
+    const d = document.createElement('div'); d.className = 'mini-note'; d.textContent = 'Installierte BIOS-Version: ' + (faults.biosOld ? 'F2 (alt)' : 'F9 (aktuell)'); extra.appendChild(d);
+  }
+  $('#specs-grid').innerHTML = specs.map(([k, v]) => `<div class="spec"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('');
+  const ps = parts.filter(p => p.info === id);
+  ps.forEach(p => action((p.slot ? '⬆ Entnehmen' : '⬇ Einsetzen') + (ps.length > 1 ? ` (${p.label})` : ''), () => { toggle(p); setTimeout(() => select(id, false), 50); }));
+  $('#inspector').classList.add('open');
+  showBox(id, cat.color, focus);
   document.querySelectorAll('.dock-item').forEach(d => d.classList.toggle('active', d.dataset.id === id));
 }
+function showBox(id, color, focus, installed = false) {
+  const bx = boxOf(id, installed);
+  if (bx.isEmpty()) { selBox.visible = false; return; }
+  selBox.box.copy(bx).expandByScalar(0.15); selBox.material.color.set(color); selBox.visible = true; selBox.userData.id = id; selBox.userData.installed = installed;
+  if (focus) focusOn(bx);
+}
 function deselect() { selected = null; selBox.visible = false; $('#inspector').classList.remove('open'); document.querySelectorAll('.dock-item').forEach(d => d.classList.remove('active')); }
-function focusOn(bx) {
+function flyTo(pos, target, dur = 0.9) {
+  const fT = controls.target.clone(), fP = camera.position.clone();
+  tween(dur, k => { const e = 1 - Math.pow(1 - k, 3); controls.target.lerpVectors(fT, target, e); camera.position.lerpVectors(fP, pos, e); });
+}
+function focusOn(bx, minD = 20) {
   const c = bx.getCenter(new THREE.Vector3()); const size = bx.getSize(new THREE.Vector3()).length();
-  const dist = THREE.MathUtils.clamp(size * 2.2, 20, 50);
+  const dist = THREE.MathUtils.clamp(size * 2.2, minD, 55);
   const dir = camera.position.clone().sub(controls.target).normalize();
-  if (dir.y < 0.45) { dir.y = 0.45; dir.normalize(); }
-  const fromT = controls.target.clone(), fromP = camera.position.clone();
-  const toP = c.clone().add(dir.multiplyScalar(dist));
-  tween(0.9, k => { const e = 1 - Math.pow(1 - k, 3); controls.target.lerpVectors(fromT, c, e); camera.position.lerpVectors(fromP, toP, e); });
+  if (dir.y < 0.55) { dir.y = 0.55; dir.normalize(); }
+  flyTo(c.clone().add(dir.multiplyScalar(dist)), c);
 }
 $('#btn-close').onclick = deselect;
-$('#btn-overview').onclick = () => { deselect(); const fT = controls.target.clone(), fP = camera.position.clone(); tween(1, k => { const e = 1 - Math.pow(1 - k, 3); controls.target.lerpVectors(fT, new THREE.Vector3(9, 0, 1.5), e); camera.position.lerpVectors(fP, new THREE.Vector3(6, 42, 38), e); }); };
+$('#btn-overview').onclick = () => { deselect(); flyTo(HOME.pos, HOME.target, 1); };
 
 // Bauteil-Leiste unten
 {
-  const ids = ['board', 'cpu', 'cooler', 'socket', 'ram', 'ramslots', 'vrm', 'chipset', 'gpu', 'pcie16', 'nvme', 'm2a', 'sata', 'bios', 'cmos', 'crystal', 'debugled', 'io', 'atx24', 'eps8', 'superio', 'fpanel'];
+  const ids = ['board', 'cpu', 'cooler', 'socket', 'ram', 'ramslots', 'vrm', 'chipset', 'gpu', 'pcie16', 'nvme', 'm2a', 'sata', 'bios', 'cmos', 'crystal', 'debugled', 'qflash', 'io', 'atx24', 'eps8', 'superio', 'fpanel'];
   const dock = $('#bottom-dock');
   ids.forEach(id => {
     const it = DATA.items[id]; const cat = DATA.categories[it.cat];
     const b = document.createElement('button'); b.className = 'dock-item'; b.dataset.id = id; b.style.setProperty('--c', cat.color);
-    b.innerHTML = `<span class="dot"></span>${it.title.replace(/ \(.*\)$/, '').split(' – ')[0]}`;
+    b.innerHTML = `<span class="dot"></span>${esc(it.title.replace(/ \(.*\)$/, '').split(' – ')[0])}`;
     b.onclick = () => select(id);
     dock.appendChild(b);
   });
@@ -282,8 +327,8 @@ $('#btn-overview').onclick = () => { deselect(); const fT = controls.target.clon
 
 // ================================================================ Maus: Klicken, Ziehen, Doppelklick
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-const dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -5);
 const LIFT = 5;
+const dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -LIFT);
 let drag = null, downAt = null;
 const snapMarker = new THREE.Mesh(new THREE.BoxGeometry(1, 0.05, 1), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45, depthWrite: false }));
 snapMarker.visible = false; scene.add(snapMarker);
@@ -296,33 +341,30 @@ function hitAny() { const h = ray.intersectObjects([...pickParts, ...board.pick]
 
 renderer.domElement.addEventListener('pointerdown', e => {
   if (e.button !== 0) return;
-  setNDC(e); downAt = { x: e.clientX, y: e.clientY, t: performance.now() };
+  setNDC(e); downAt = { x: e.clientX, y: e.clientY };
   const hit = hitPartFull(); const p = hit?.p;
   if (p && !p.moving) {
     const why = p.slot ? canRemove(p) : null;
     if (why) { toast(why, 'warn'); return; }
     const local = hit.point.clone().sub(p.obj.position).applyQuaternion(p.base.quat.clone().invert());
-    drag = { p, started: false, local, from: p.slot };
+    drag = { p, started: false, local };
     controls.enabled = false;
   }
 });
 renderer.domElement.addEventListener('pointermove', e => {
   setNDC(e);
   if (!drag) { container.classList.toggle('pointer-hover', !!hitPart()); return; }
-  const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y);
-  if (!drag.started && moved < 6) return;
+  if (!drag.started && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6) return;
   const p = drag.p;
   if (!drag.started) {
     drag.started = true;
-    if (p.slot) { S[p.slot].occupant = null; p.slot = null; if (p.type === 'cpu') socketTo(1); refresh(); }
+    if (p.slot) { S[p.slot].occupant = null; p.slot = null; onRemoved(p); if (p.type === 'cpu') socketTo(1); refresh(); }
   }
   const pt = new THREE.Vector3();
   if (!ray.ray.intersectPlane(dragPlane, pt)) return;
   p.base.quat.slerp(new THREE.Quaternion(), 0.25);
-  const off = drag.local.clone().applyQuaternion(p.base.quat);
-  const target = pt.sub(off);
+  const target = pt.sub(drag.local.clone().applyQuaternion(p.base.quat));
   p.base.pos.lerp(new THREE.Vector3(target.x, LIFT - (p.type === 'gpu' ? 2 : 0), target.z), 0.6);
-  // Einrasten prüfen
   drag.snap = null; let best = 3.2;
   for (const k of compatibleSlots(p)) {
     if (S[k].occupant) continue;
@@ -331,8 +373,7 @@ renderer.domElement.addEventListener('pointermove', e => {
   }
   if (drag.snap) {
     const s = S[drag.snap], sz = SNAP_SIZE[p.type];
-    const ok = !canInsert(p, drag.snap);
-    snapMarker.material.color.set(ok ? 0x22c55e : 0xef4444);
+    snapMarker.material.color.set(!canInsert(p, drag.snap) ? 0x22c55e : 0xef4444);
     snapMarker.scale.set(sz[0], 1, sz[1]);
     snapMarker.position.set(s.pos.x + (p.type === 'nvme' ? -3.6 : p.type === 'm2hs' ? -4 : 0), 1.3, s.pos.z);
     snapMarker.visible = true;
@@ -346,7 +387,7 @@ window.addEventListener('pointerup', e => {
   }
   const { p, started, snap } = drag; drag = null; controls.enabled = true;
   if (!started) { select(p.info, false); return; }
-  if (snap && !canInsert(p, snap)) { insertPart(p, snap); }
+  if (snap && !canInsert(p, snap)) insertPart(p, snap);
   else {
     if (snap) toast(canInsert(p, snap), 'warn');
     p.moving = true;
@@ -357,13 +398,16 @@ window.addEventListener('pointerup', e => {
 });
 renderer.domElement.addEventListener('dblclick', e => { setNDC(e); const p = hitPart(); if (p) { toggle(p); setTimeout(() => select(p.info, false), 50); } });
 
-// ================================================================ Systemcheck & POST-Simulation
+// ================================================================ Zustand & Systemcheck
 function state() {
   const ram = ['A1', 'A2', 'B1', 'B2'].filter(n => S['dimm' + n].occupant);
-  const m = DATA.cpuModels[cpuModelKey];
-  const gpuSlot = partById.gpu.slot;
-  const boot = ['m2a', 'm2p'].filter(k => S[k].occupant);
-  return { ram, m, gpuSlot, boot, atx: !!S.atx24.occupant, eps: !!S.eps8.occupant, cpu: !!S.socket.occupant, cooler: !!S.cooler.occupant, bat: !!S.bat.occupant, hs: !!S.m2hs.occupant };
+  const ramDefect = !!faults.ramDefect && !!partById[faults.ramDefect].slot?.startsWith('dimm');
+  return {
+    ram, ramDefect, m: DATA.cpuModels[cpuModelKey], gpuSlot: partById.gpu.slot,
+    boot: ['m2a', 'm2p'].filter(k => S[k].occupant),
+    atx: !!S.atx24.occupant, eps: !!S.eps8.occupant, cpu: !!S.socket.occupant, cooler: !!S.cooler.occupant,
+    bat: !!S.bat.occupant, hs: !!S.m2hs.occupant, cmosEmpty: faults.cmosEmpty, biosOld: faults.biosOld,
+  };
 }
 function checks() {
   const s = state(); const out = [];
@@ -391,94 +435,291 @@ function checks() {
   return out;
 }
 function refresh() {
-  $('#check-list').innerHTML = checks().map(([n, st, t]) => `<li class="${st}"><span class="ico">${st === 'ok' ? '✓' : st === 'warn' ? '!' : '✕'}</span><div><b>${n}</b><small>${t}</small></div></li>`).join('');
-  document.querySelectorAll('.act-btn').forEach(() => {});
+  // Im Szenario zeigt der Systemcheck nur, was man sehen kann – versteckte Defekte nicht
+  $('#check-list').innerHTML = checks().map(([n, st, t]) => `<li class="${st}"><span class="ico">${st === 'ok' ? '✓' : st === 'warn' ? '!' : '✕'}</span><div><b>${esc(n)}</b><small>${esc(t)}</small></div></li>`).join('');
+  renderScenario();
 }
+
+// ================================================================ Debug-LEDs
 const LEDS = board.debugLeds;
 function led(name, on, color = 0xff2a2a) {
   const m = LEDS[name]; m.emissive.set(on ? color : 0x000000); m.emissiveIntensity = on ? 3 : 0;
   $(`#dbg-${name}`)?.classList.toggle('on', on);
 }
-const sleep = ms => new Promise(r => setTimeout(r, ms));
-let running = false;
-async function powerOn() {
-  if (running) return;
-  if (powered) { powerOff(); return; }
-  running = true; $('#btn-power').disabled = true;
-  const s = state(); const log = $('#post-log'); log.innerHTML = '';
-  const say = (t, cls = '') => { const li = document.createElement('li'); li.className = cls; li.textContent = t; log.appendChild(li); };
-  setStatus('Einschalttaster gedrückt …', 'busy');
-  await sleep(500);
-  if (!s.atx) { say('Nichts passiert: Das Board bekommt keinen Strom (24-Pin-Stecker fehlt).', 'err'); return endPost(false); }
-  say('Netzteil an (PS_ON) → Power Good', 'ok'); setStatus('POST läuft …', 'busy');
-  const steps = [
-    ['CPU', !s.eps ? 'CPU-LED bleibt an: Die CPU bekommt keinen Strom (8-Pin fehlt).' : !s.cpu ? 'CPU-LED bleibt an: Kein Prozessor gefunden.' : null, 'Prozessor initialisiert, Firmware aus dem BIOS-Chip geladen'],
-    ['DRAM', !s.ram.length ? 'DRAM-LED bleibt an: Kein Arbeitsspeicher gefunden (Piepton-Code).' : null, `Speichertraining OK: ${s.ram.length * 16} GB DDR5`],
-    ['VGA', !s.gpuSlot && !s.m.igpu ? 'VGA-LED bleibt an: Keine Grafik – die F-CPU hat keine integrierte Grafik.' : null, s.gpuSlot ? 'Grafikkarte erkannt' : 'Integrierte Grafik aktiv'],
-    ['BOOT', !s.boot.length ? 'BOOT-LED bleibt an: „Reboot and Select proper Boot device“' : null, 'Startlaufwerk gefunden (NVMe)'],
-  ];
-  for (const [name, err, okText] of steps) {
-    led(name, true, 0xff2a2a); await sleep(700);
-    if (name === 'CPU' && !err && !s.cooler) { say('CPU startet – aber ohne Kühler: Temperatur steigt sofort über 100 °C → Notabschaltung (THERMTRIP)!', 'err'); blink(name); return endPost(false); }
-    if (err) { say(err, 'err'); blink(name); return endPost(false); }
-    led(name, false); say(okText, 'ok');
-  }
-  if (!s.bat) say('Warnung: CMOS-Batterie fehlt – BIOS lädt Standardwerte, Uhrzeit ist falsch.', 'warn');
-  if (s.ram.length && new Set(s.ram.map(n => n[0])).size === 1) say('Hinweis: RAM läuft nur im Single-Channel-Modus.', 'warn');
-  say('POST erfolgreich → UEFI übergibt an den Bootloader. Das Betriebssystem wird in den RAM geladen.', 'ok');
-  powered = true; endPost(true);
-}
 let blinkTimer = null;
-function blink(name) { let on = true; clearInterval(blinkTimer); blinkTimer = setInterval(() => { on = !on; led(name, on); }, 350); }
-function endPost(ok) {
-  running = false; $('#btn-power').disabled = false;
-  if (ok) { setStatus('SYSTEM AN · BCLK 100 MHz', 'on'); $('#btn-power').textContent = '⏻ PC ausschalten'; }
-  else { setStatus('START FEHLGESCHLAGEN', 'err'); powered = true; $('#btn-power').textContent = '⏻ Ausschalten'; }
+function blink(name, color) { let on = true; clearInterval(blinkTimer); blinkTimer = setInterval(() => { on = !on; led(name, on, color); }, 350); }
+function ledsOff() { clearInterval(blinkTimer); ['CPU', 'DRAM', 'VGA', 'BOOT'].forEach(n => led(n, false)); }
+
+// ================================================================ Abspieler (Boot-Ablauf & Datenwege)
+const player = { frames: [], i: -1, playing: false, t: 0, speed: 1, kind: null, stopped: false, onEnd: null };
+const camFollow = () => $('#opt-follow').checked;
+const stepMode = () => $('#opt-step').checked;
+function playSeq(kind, frames, opts = {}) {
+  player.kind = kind; player.frames = frames; player.i = -1; player.t = 0; player.stopped = false;
+  player.playing = !(kind === 'boot' && stepMode());
+  player.onEnd = opts.onEnd; player.title = opts.title; player.note = opts.note;
+  $('#seq-banner').classList.add('open'); $('#seq-banner').dataset.kind = kind;
+  renderStepList();
+  gotoFrame(0);
+}
+function gotoFrame(i) {
+  const f = player.frames[i]; if (!f) return;
+  player.i = i; player.t = 0;
+  const route = player.kind === 'route';
+  // Busse
+  const errB = f.err ? (f.errBuses?.length ? f.errBuses : f.buses) : f.softErr ? f.errBuses : [];
+  if (route) {
+    const done = player.frames.slice(0, i).flatMap(x => x.buses);
+    flow.set([...new Set([...done, ...f.buses])], { dir: f.dir, labels: f.buses });
+    for (const id of done) if (!f.buses.includes(id)) { flow.buses[id].target = 0.25; }
+  } else flow.set(f.buses, { error: errB, dir: f.dir, labels: ['devices', 'run'].includes(f.id) ? [] : f.buses });
+  // LEDs
+  if (player.kind === 'boot') {
+    clearInterval(blinkTimer); ['CPU', 'DRAM', 'VGA', 'BOOT'].forEach(n => led(n, n === f.led));
+    if (f.err) { if (f.led) blink(f.led); player.stopped = true; player.playing = false; bootFailed(f); }
+    if (f.id === 'run') bootSucceeded();
+  }
+  if (camFollow() && f.focus) {
+    const bx = f.focus === 'board' ? null : boxOf(f.focus, true);
+    if (!bx || bx.isEmpty()) { selBox.visible = false; flyTo(HOME.pos, HOME.target, 1.2); }
+    else { showBox(f.focus, f.err ? '#ef4444' : '#38bdf8', false, true); focusOn(bx, 34); }
+  }
+  renderBanner(); renderStepList();
+}
+function renderBanner() {
+  const f = player.frames[player.i]; if (!f) return;
+  const n = player.frames.length;
+  $('#seq-kind').textContent = player.kind === 'boot' ? 'START-ABLAUF' : 'DATENWEG · ' + (player.title || '');
+  $('#seq-count').textContent = player.kind === 'boot' && f.id === 'run' ? 'fertig' : `Schritt ${player.i + 1} / ${n}`;
+  $('#seq-title').textContent = f.title;
+  $('#seq-desc').textContent = f.desc;
+  const box = $('#seq-msg');
+  const isLast = player.i === n - 1;
+  if (f.err) { box.className = 'seq-msg err'; box.textContent = f.err; }
+  else if (f.warn) { box.className = 'seq-msg warn'; box.textContent = f.warn; }
+  else if (player.kind === 'route' && isLast && player.note) { box.className = 'seq-msg info'; box.textContent = player.note; }
+  else { box.className = 'seq-msg'; box.textContent = ''; }
+  $('#seq-play').textContent = player.playing ? '⏸' : '▶';
+  $('#seq-bar').style.width = ((player.i + 1) / n * 100) + '%';
+  // Bus-Legende für aktuellen Schritt
+  $('#seq-buses').innerHTML = f.buses.map(id => { const b = BUSES.find(x => x.id === id); return b ? `<span style="--c:${BUS_TYPES[b.type].color}"><i></i>${esc(b.name)} <em>${esc(b.bw)}</em></span>` : ''; }).join('');
+}
+function renderStepList() {
+  const ol = $('#boot-steps');
+  if (player.kind !== 'boot') { ol.innerHTML = ''; return; }
+  ol.innerHTML = player.frames.map((f, i) => {
+    let st = i < player.i ? (f.warn ? 'warn' : 'ok') : i === player.i ? (f.err ? 'err' : f.warn ? 'warn act' : 'act') : '';
+    return `<li class="${st}" data-i="${i}"><span>${i + 1}</span>${esc(f.title)}</li>`;
+  }).join('');
+  ol.querySelectorAll('li').forEach(li => li.onclick = () => { const i = +li.dataset.i; if (i <= player.i && !player.stopped) gotoFrame(i); });
+}
+function nextFrame() {
+  if (player.stopped) return;
+  if (player.i < player.frames.length - 1) gotoFrame(player.i + 1);
+  else { player.playing = false; renderBanner(); player.onEnd && player.onEnd(); }
+}
+function prevFrame() { if (player.i > 0 && !player.stopped) gotoFrame(player.i - 1); }
+function stopSeq() {
+  selBox.visible = false;
+  $('#seq-banner').classList.remove('open'); player.kind = null; player.playing = false; flow.off();
+  if (allBuses) showAllBuses(true);
+}
+$('#seq-next').onclick = nextFrame;
+$('#seq-prev').onclick = prevFrame;
+$('#seq-play').onclick = () => { if (player.stopped) return; player.playing = !player.playing; renderBanner(); };
+$('#seq-speed').onchange = e => player.speed = +e.target.value;
+$('#seq-close').onclick = () => { if (player.kind === 'boot') powerOff(); else stopSeq(); };
+
+// ================================================================ Einschalten / Ausschalten
+function powerOn() {
+  if (powered) { powerOff(); return; }
+  if (allBuses) showAllBuses(false);
+  deselect();
+  powered = true; stats.boots++;
+  setStatus('START LÄUFT …', 'busy');
+  $('#btn-power').textContent = '⏻ PC ausschalten';
+  playSeq('boot', bootSteps(state()));
+  refresh();
+}
+function bootFailed(f) {
+  setStatus('START FEHLGESCHLAGEN', 'err');
+  stats.lastOk = false; refresh();
+}
+function bootSucceeded() {
+  const s = state();
+  setStatus('SYSTEM AN · BCLK 100 MHz', 'on');
+  stats.lastOk = true; stats.lastWarnCmos = !s.bat || s.cmosEmpty;
+  refresh();
+  checkScenario(true);
 }
 function powerOff() {
-  clearInterval(blinkTimer); ['CPU', 'DRAM', 'VGA', 'BOOT'].forEach(n => led(n, false));
-  powered = false; setStatus('SYSTEM AUS', ''); $('#btn-power').textContent = '⏻ PC einschalten (POST)'; $('#post-log').innerHTML = '';
+  ledsOff(); powered = false; stopSeq();
+  setStatus('SYSTEM AUS', ''); $('#btn-power').textContent = '⏻ PC einschalten';
+  refresh();
 }
 function setStatus(t, cls) { $('#system-status-text').textContent = t; $('#power-led').className = 'status-led ' + cls; }
 $('#btn-power').onclick = powerOn;
 
-// ================================================================ Bedienleiste
+// Q-Flash Plus
+function qflash() {
+  if (powered) return toast('Q-Flash Plus funktioniert nur bei ausgeschaltetem PC.', 'warn');
+  if (!S.atx24.occupant) return toast('Nichts passiert: Q-Flash Plus braucht 5 V Standby – der 24-Pin-Stecker muss angeschlossen sein.', 'warn');
+  if (!faults.biosOld) { toast('Das BIOS ist bereits aktuell (F9).', 'info'); }
+  flow.set(['5vsb', 'usb', 'spi'], { dir: { usb: -1, spi: -1 } });
+  let on = false; const iv = setInterval(() => { on = !on; led('QFLED', on, 0x22ff55); }, 250);
+  toast('Q-Flash Plus läuft: BIOS-Datei wird vom USB-Stick in den BIOS-Chip geschrieben …', 'info');
+  setTimeout(() => {
+    clearInterval(iv); led('QFLED', false); flow.off(); if (allBuses) showAllBuses(true);
+    faults.biosOld = false; toast('BIOS-Update fertig: Version F9. Jetzt neu starten.', 'info');
+    if (selected === 'bios' || selected === 'qflash') select(selected, false);
+    refresh();
+  }, 5500);
+}
+
+// ================================================================ Datenfluss-Reiter
+let allBuses = false;
+function showAllBuses(v) {
+  allBuses = v; $('#btn-allbus').classList.toggle('active', v); document.querySelector('[data-toggle="flow"]')?.classList.toggle('active', v);
+  if (v) flow.set(BUSES.map(b => b.id), { labels: [] }); else flow.off();
+  renderLegend();
+}
+let soloBus = null;
+function renderLegend() {
+  const groups = {};
+  BUSES.forEach(b => (groups[b.type] ||= []).push(b));
+  $('#bus-legend').innerHTML = Object.entries(groups).map(([t, list]) => `
+    <div class="lg-group"><h4 style="--c:${BUS_TYPES[t].color}"><i></i>${esc(BUS_TYPES[t].name)}</h4>
+    ${list.map(b => `<button class="lg-item ${soloBus === b.id ? 'active' : ''}" data-bus="${b.id}"><b>${esc(b.name)}</b><span>${esc(b.bw)}</span></button>`).join('')}</div>`).join('');
+  $('#bus-legend').querySelectorAll('.lg-item').forEach(el => el.onclick = () => {
+    if (player.kind === 'boot') return toast('Erst die Start-Simulation beenden.', 'warn');
+    stopSeq();
+    soloBus = soloBus === el.dataset.bus ? null : el.dataset.bus;
+    if (soloBus) { allBuses = false; $('#btn-allbus').classList.remove('active'); flow.set([soloBus]); }
+    else flow.off();
+    renderLegend();
+  });
+}
+$('#btn-allbus').onclick = () => { if (player.kind === 'boot') return toast('Erst die Start-Simulation beenden.', 'warn'); soloBus = null; stopSeq(); showAllBuses(!allBuses); };
+$('#route-list').innerHTML = ROUTES.map(r => `<button class="route-btn" data-r="${r.id}"><span>${r.icon}</span>${esc(r.title)}</button>`).join('');
+$('#route-list').querySelectorAll('.route-btn').forEach(b => b.onclick = () => {
+  if (player.kind === 'boot') return toast('Erst die Start-Simulation beenden.', 'warn');
+  const r = ROUTES.find(x => x.id === b.dataset.r);
+  soloBus = null; allBuses = false; $('#btn-allbus').classList.remove('active'); renderLegend();
+  playSeq('route', r.segs.map(sg => ({ ...sg, dur: 4.5 })), { title: r.title, note: r.note });
+});
+renderLegend();
+
+// ================================================================ Lernszenarien
+let scenario = null; // { def, shown hints }
+function startScenario(def, mystery = false) {
+  powerOff();
+  if (def.mystery) { const pick = def.mystery[Math.floor(Math.random() * def.mystery.length)]; return startScenario(SCENARIOS.find(s => s.id === pick), true); }
+  faults.ramDefect = def.faults.ramDefect === 'random' ? (Math.random() < 0.5 ? 'ram1' : 'ram2') : null;
+  faults.cmosEmpty = !!def.faults.cmosEmpty; faults.biosOld = !!def.faults.biosOld;
+  stats = { boots: 0, measured: false, cpuChecked: false, qflashSeen: false, lastWarnCmos: false, hints: 0, lastOk: false };
+  scenario = { def, mystery, hints: 0, solved: false, showSolution: false };
+  setCPU(def.cpu || 'i5-13400');
+  applyLayout(def.layout);
+  deselect(); flyTo(HOME.pos, HOME.target, 1);
+  setTab('scen');
+  refresh();
+}
+function endScenario() {
+  scenario = null; faults.ramDefect = null; faults.cmosEmpty = false; faults.biosOld = false;
+  powerOff(); refresh();
+}
+function checkScenario(afterBoot) {
+  if (!scenario || scenario.solved) return;
+  const s = state();
+  if (scenario.def.goal(s, stats.lastOk, stats)) {
+    scenario.solved = true; scenario.showSolution = true;
+    renderScenario(); setTab('scen');
+    toast('Auftrag erfüllt! 🎉', 'info');
+  } else if (afterBoot) {
+    toast('Der PC startet – aber der Auftrag ist noch nicht ganz erledigt. Schau in die Aufgabenliste.', 'info');
+  }
+}
+function renderScenario() {
+  const list = $('#scen-list'), act = $('#scen-active');
+  if (!scenario) {
+    act.hidden = true; list.hidden = false;
+    return;
+  }
+  list.hidden = true; act.hidden = false;
+  const d = scenario.def, s = state();
+  const title = scenario.mystery ? 'Überraschungsfehler' : d.title;
+  const tasks = scenario.mystery ? [['Fehler finden und beheben', (st, ok) => d.goal(st, ok, stats)], ['PC startet ohne Fehler', (st, ok) => ok]] : d.tasks;
+  const stars = '★'.repeat(d.level) + '☆'.repeat(3 - d.level);
+  act.innerHTML = `
+    <div class="scen-head"><span class="stars">${scenario.mystery ? '★★★' : stars}</span><h3>${esc(title)}</h3></div>
+    <p class="story">${esc(scenario.mystery ? SCENARIOS.find(x => x.id === 'mystery').story : d.story)}</p>
+    <h4>Aufgaben</h4>
+    <ul class="tasks">${tasks.map(([t, fn]) => `<li class="${fn(s, stats.lastOk, stats) ? 'done' : ''}"><span></span>${esc(t)}</li>`).join('')}</ul>
+    <div class="hints">${d.hints.slice(0, scenario.hints).map((h, i) => `<p><b>Hinweis ${i + 1}:</b> ${esc(h)}</p>`).join('')}</div>
+    ${scenario.solved ? `<div class="solved"><b>Auftrag erfüllt!</b><small>Starts: ${stats.boots} · Hinweise genutzt: ${scenario.hints}</small></div>` : ''}
+    ${scenario.showSolution ? `<div class="solution"><b>${scenario.mystery ? 'Es war: ' + esc(d.title) : 'Lösung'}</b><p>${esc(d.solution)}</p></div>` : ''}
+    <div class="scen-btns">
+      <button id="sc-hint" ${scenario.hints >= d.hints.length ? 'disabled' : ''}>💡 Hinweis (${d.hints.length - scenario.hints})</button>
+      <button id="sc-solution">${scenario.showSolution ? 'Lösung ausblenden' : 'Lösung zeigen'}</button>
+      <button id="sc-restart">↺ Neu starten</button>
+      <button id="sc-end">✕ Beenden</button>
+    </div>`;
+  $('#sc-hint').onclick = () => { scenario.hints++; renderScenario(); };
+  $('#sc-solution').onclick = () => { scenario.showSolution = !scenario.showSolution; renderScenario(); };
+  $('#sc-restart').onclick = () => startScenario(scenario.mystery ? SCENARIOS.find(x => x.id === 'mystery') : d);
+  $('#sc-end').onclick = endScenario;
+}
+$('#scen-list').innerHTML = SCENARIOS.map(d => `
+  <button class="scen-card" data-s="${d.id}">
+    <span class="stars">${'★'.repeat(d.level || 3)}${'☆'.repeat(3 - (d.level || 3))}</span>
+    <b>${esc(d.title)}</b><small>${esc(d.story.slice(0, 92))}…</small>
+  </button>`).join('');
+$('#scen-list').querySelectorAll('.scen-card').forEach(b => b.onclick = () => startScenario(SCENARIOS.find(x => x.id === b.dataset.s)));
+
+// ================================================================ Reiter, Bedienleiste, Tastatur
+function setTab(t) {
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+  document.querySelectorAll('.tab-page').forEach(p => p.hidden = p.dataset.page !== t);
+  $('#side').classList.add('open'); document.querySelector('[data-toggle="side"]').classList.add('active');
+}
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+
 let explode = 0, explodeTarget = 0;
 const toggles = {
   explode: () => { explodeTarget = explodeTarget ? 0 : 1; return !!explodeTarget; },
-  labels: () => labelRenderer.domElement.classList.toggle('hidden') === false,
+  labels: () => { const on = labelRenderer.domElement.classList.toggle('hidden') === false; flow.setLabels(on); return on; },
   rotate: () => (controls.autoRotate = !controls.autoRotate),
-  check: () => $('#check-panel').classList.toggle('open'),
+  side: () => $('#side').classList.toggle('open'),
+  flow: () => { if (player.kind === 'boot') { toast('Erst die Start-Simulation beenden.', 'warn'); return false; } stopSeq(); soloBus = null; showAllBuses(!allBuses); return allBuses; },
 };
 document.querySelectorAll('[data-toggle]').forEach(b => b.onclick = () => b.classList.toggle('active', toggles[b.dataset.toggle]()));
 $('#btn-reset').onclick = () => {
   if (powered) return toast('Erst den PC ausschalten!', 'warn');
-  const order = ['atx24', 'eps8', 'bat', 'cpu', 'cooler', 'ram1', 'ram2', 'gpu', 'nvme1', 'm2hs'];
-  const def = { atx24: 'atx24', eps8: 'eps8', bat: 'bat', cpu: 'socket', cooler: 'cooler', ram1: 'dimmA2', ram2: 'dimmB2', gpu: 'pcie16', nvme1: 'm2a', m2hs: 'm2hs' };
-  // erst alles Falsch-Platzierte raus
-  for (const p of parts) if (p.slot && def[p.id] !== p.slot) { S[p.slot].occupant = null; p.slot = null; p.base.pos.copy(p.tray.pos); p.base.quat.copy(p.tray.quat); }
-  for (const id of order) { const p = partById[id]; if (!p.slot) { S[def[id]].occupant = id; p.slot = def[id]; p.base.pos.copy(S[def[id]].pos); p.base.quat.identity(); } }
-  setSocketOpen(0); refresh(); toast('Alle Teile wieder eingebaut.', 'info');
+  applyLayout(scenario ? { ...DEFAULT_LAYOUT, gpu: partById.gpu.slot } : DEFAULT_LAYOUT); toast('Standard-Bestückung wiederhergestellt.', 'info');
 };
 $('#btn-strip').onclick = () => {
   if (powered) return toast('Erst den PC ausschalten!', 'warn');
-  for (const p of parts) if (p.slot) { S[p.slot].occupant = null; p.slot = null; p.base.pos.copy(p.tray.pos); p.base.quat.copy(p.tray.quat); }
-  refresh(); toast('Alle Teile liegen auf der Ablage.', 'info');
+  const out = {}; parts.forEach(p => { if (p.slot) onRemoved(p); out[p.id] = null; }); applyLayout(out); toast('Alle Teile liegen auf der Ablage.', 'info');
 };
 addEventListener('keydown', e => {
-  if (e.target.tagName === 'SELECT') return;
+  if (['SELECT', 'INPUT'].includes(e.target.tagName)) return;
   const k = e.key.toLowerCase();
-  const map = { e: 'explode', l: 'labels', r: 'rotate', c: 'check' };
+  const map = { e: 'explode', l: 'labels', r: 'rotate', d: 'flow' };
   if (map[k]) document.querySelector(`[data-toggle="${map[k]}"]`).click();
   if (k === 'escape') deselect();
   if (k === 'p') powerOn();
+  if (player.kind) {
+    if (k === ' ') { e.preventDefault(); $('#seq-play').click(); }
+    if (k === 'arrowright') nextFrame();
+    if (k === 'arrowleft') prevFrame();
+  }
 });
 
 // ================================================================ Hinweise
 let toastTimer;
 function toast(msg, kind = 'info') {
   const t = $('#toast'); t.textContent = msg; t.className = 'toast show ' + kind;
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3800);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 4200);
 }
 
 // ================================================================ Render-Schleife
@@ -499,12 +740,18 @@ function loop() {
     tmpV.copy(p.base.pos); if (p.slot) tmpV.y += p.off * explode;
     p.obj.position.copy(tmpV); p.obj.quaternion.copy(p.base.quat);
   }
-  if (powered && $('#system-status-text').textContent.startsWith('SYSTEM AN')) {
+  if (powered && player.frames[player.i]?.id && ['thermal', 'ram', 'devices', 'cmos', 'boot', 'os', 'run'].includes(player.frames[player.i].id) && !player.stopped) {
     if (partById.cooler.slot) partById.cooler.obj.userData.rotor.rotation.y += dt * 18;
     if (partById.gpu.slot) partById.gpu.obj.userData.fans.forEach(f => f.rotation.z += dt * 8);
   }
-  if (selBox.visible && selected) {
-    const bx = new THREE.Box3(); [...pickParts].filter(m => m.userData.id === selected).forEach(m => bx.expandByObject(m));
+  if (player.kind && player.playing && !player.stopped) {
+    player.t += dt * player.speed;
+    const f = player.frames[player.i];
+    if (f && player.t > f.dur) nextFrame();
+  }
+  flow.update(dt);
+  if (selBox.visible && selBox.userData.id) {
+    const bx = new THREE.Box3(); pickParts.filter(m => m.userData.id === selBox.userData.id && (!selBox.userData.installed || partById[m.userData.part].slot)).forEach(m => bx.expandByObject(m));
     if (!bx.isEmpty()) selBox.box.copy(bx).expandByScalar(0.15);
   }
   controls.update();
@@ -512,8 +759,9 @@ function loop() {
   labelRenderer.render(scene, camera);
   requestAnimationFrame(loop);
 }
-refresh();
+applyLayout(DEFAULT_LAYOUT);
 setStatus('SYSTEM AUS', '');
+setTab('sys');
 $('#loader').classList.add('done');
 loop();
-window.__app = { parts: partById, slots: S, select, toggle, powerOn, camera, controls };
+window.__app = { parts: partById, slots: S, select, toggle, powerOn, camera, controls, startScenario, SCENARIOS, player, flow, faults, state };
