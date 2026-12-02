@@ -8,6 +8,7 @@ import { setAniso } from './textures.js';
 import { createFlow, BUSES, BUS_TYPES } from './flow.js';
 import { bootSteps, ROUTES, SCENARIOS, DEFAULT_LAYOUT } from './sim.js';
 import { PAGES, PAGE_OF } from './details.js';
+import { initOnline, isOnline, currentUser, scenarioStart, scenarioEvent, scenarioSolved, attemptStarted, bestFor, resultHTML, fmtTime } from './online.js';
 
 const DATA = await (await fetch('data/components.json')).json();
 const $ = (s) => document.querySelector(s);
@@ -537,7 +538,7 @@ function powerOn() {
   if (powered) { powerOff(); return; }
   if (allBuses) showAllBuses(false);
   deselect();
-  powered = true; stats.boots++;
+  powered = true; stats.boots++; if (scenario && !scenario.solved) scenarioEvent('boot');
   setStatus('START LÄUFT …', 'busy');
   $('#btn-power').textContent = '⏻ PC ausschalten';
   playSeq('boot', bootSteps(state()));
@@ -619,7 +620,8 @@ function startScenario(def, mystery = false) {
   faults.ramDefect = def.faults.ramDefect === 'random' ? (Math.random() < 0.5 ? 'ram1' : 'ram2') : null;
   faults.cmosEmpty = !!def.faults.cmosEmpty; faults.biosOld = !!def.faults.biosOld;
   stats = { boots: 0, measured: false, cpuChecked: false, qflashSeen: false, lastWarnCmos: false, hints: 0, lastOk: false };
-  scenario = { def, mystery, hints: 0, solved: false, showSolution: false };
+  scenario = { def, mystery, hints: 0, solved: false, showSolution: false, result: null, tracked: false };
+  scenarioStart(mystery ? 'mystery' : def.id, mystery ? def.id : null).then(a => { if (scenario && scenario.def === def) { scenario.tracked = !!a; renderScenario(); } });
   setCPU(def.cpu || 'i5-13400');
   applyLayout(def.layout);
   deselect(); flyTo(HOME.pos, HOME.target, 1);
@@ -634,9 +636,11 @@ function checkScenario(afterBoot) {
   if (!scenario || scenario.solved) return;
   const s = state();
   if (scenario.def.goal(s, stats.lastOk, stats)) {
-    scenario.solved = true; scenario.showSolution = true;
+    scenario.solved = true; scenario.showSolution = true; scenario.solvedAt = Date.now();
     renderScenario(); setTab('scen');
     toast('Auftrag erfüllt! 🎉', 'info');
+    const sc = scenario;
+    scenarioSolved().then(r => { sc.result = r; if (scenario === sc) renderScenario(); });
   } else if (afterBoot) {
     toast('Der PC startet – aber der Auftrag ist noch nicht ganz erledigt. Schau in die Aufgabenliste.', 'info');
   }
@@ -651,14 +655,15 @@ function renderScenario() {
   const d = scenario.def, s = state();
   const title = scenario.mystery ? 'Überraschungsfehler' : d.title;
   const tasks = scenario.mystery ? [['Fehler finden und beheben', (st, ok) => d.goal(st, ok, stats)], ['PC startet ohne Fehler', (st, ok) => ok]] : d.tasks;
-  const stars = '★'.repeat(d.level) + '☆'.repeat(3 - d.level);
+  const stars = 'Stufe ' + '●'.repeat(d.level) + '○'.repeat(3 - d.level);
   act.innerHTML = `
-    <div class="scen-head"><span class="stars">${scenario.mystery ? '★★★' : stars}</span><h3>${esc(title)}</h3></div>
+    <div class="scen-head"><span class="lvl">${scenario.mystery ? 'Stufe ●●●' : stars}</span><h3>${esc(title)}</h3></div>
+    <div class="scen-track">${scenario.tracked ? `<span class="live">● wird gewertet</span> <span id="sc-timer">0 s</span>` : isOnline() ? '<span class="off">nicht angemeldet – wird nicht gewertet</span>' : '<span class="off">Gastmodus – ohne Wertung</span>'}</div>
     <p class="story">${esc(scenario.mystery ? SCENARIOS.find(x => x.id === 'mystery').story : d.story)}</p>
     <h4>Aufgaben</h4>
     <ul class="tasks">${tasks.map(([t, fn]) => `<li class="${fn(s, stats.lastOk, stats) ? 'done' : ''}"><span></span>${esc(t)}</li>`).join('')}</ul>
     <div class="hints">${d.hints.slice(0, scenario.hints).map((h, i) => `<p><b>Hinweis ${i + 1}:</b> ${esc(h)}</p>`).join('')}</div>
-    ${scenario.solved ? `<div class="solved"><b>Auftrag erfüllt!</b><small>Starts: ${stats.boots} · Hinweise genutzt: ${scenario.hints}</small></div>` : ''}
+    ${scenario.solved ? `<div class="solved"><b>Auftrag erfüllt!</b><small>Starts: ${stats.boots} · Hinweise genutzt: ${scenario.hints}</small>${scenario.tracked ? (scenario.result ? resultHTML(scenario.result) : '<div class="res-note">Ergebnis wird gespeichert …</div>') : resultHTML(null)}</div>` : ''}
     ${scenario.showSolution ? `<div class="solution"><b>${scenario.mystery ? 'Es war: ' + esc(d.title) : 'Lösung'}</b><p>${esc(d.solution)}</p></div>` : ''}
     <div class="scen-btns">
       <button id="sc-hint" ${scenario.hints >= d.hints.length ? 'disabled' : ''}>💡 Hinweis (${d.hints.length - scenario.hints})</button>
@@ -666,17 +671,28 @@ function renderScenario() {
       <button id="sc-restart">↺ Neu starten</button>
       <button id="sc-end">✕ Beenden</button>
     </div>`;
-  $('#sc-hint').onclick = () => { scenario.hints++; renderScenario(); };
-  $('#sc-solution').onclick = () => { scenario.showSolution = !scenario.showSolution; renderScenario(); };
+  $('#sc-hint').onclick = () => { scenario.hints++; scenarioEvent('hint'); renderScenario(); };
+  $('#sc-solution').onclick = () => {
+    if (!scenario.showSolution && !scenario.solved && scenario.tracked && !confirm('Wenn du dir die Lösung ansiehst, gibt es für diesen Versuch keine Sterne. Trotzdem anzeigen?')) return;
+    if (!scenario.showSolution && !scenario.solved) scenarioEvent('solution');
+    scenario.showSolution = !scenario.showSolution; renderScenario();
+  };
   $('#sc-restart').onclick = () => startScenario(scenario.mystery ? SCENARIOS.find(x => x.id === 'mystery') : d);
   $('#sc-end').onclick = endScenario;
 }
-$('#scen-list').innerHTML = SCENARIOS.map(d => `
-  <button class="scen-card" data-s="${d.id}">
-    <span class="stars">${'★'.repeat(d.level || 3)}${'☆'.repeat(3 - (d.level || 3))}</span>
+function renderScenList() {
+  $('#scen-list').innerHTML = SCENARIOS.map(d => {
+    const best = bestFor(d.id);
+    return `<button class="scen-card" data-s="${d.id}">
+    <span class="lvl">Stufe ${'●'.repeat(d.level || 3)}${'○'.repeat(3 - (d.level || 3))}</span>
+    ${best ? `<span class="my-best" title="Dein bestes Ergebnis">${'★'.repeat(best.stars)}${'☆'.repeat(3 - best.stars)}${best.best ? ' · ' + fmtTime(best.best) : ''}</span>` : ''}
     <b>${esc(d.title)}</b><small>${esc(d.story.slice(0, 92))}…</small>
-  </button>`).join('');
-$('#scen-list').querySelectorAll('.scen-card').forEach(b => b.onclick = () => startScenario(SCENARIOS.find(x => x.id === b.dataset.s)));
+  </button>`; }).join('');
+  $('#scen-list').querySelectorAll('.scen-card').forEach(b => b.onclick = () => startScenario(SCENARIOS.find(x => x.id === b.dataset.s)));
+}
+renderScenList();
+document.addEventListener('mb3d-user', () => { renderScenList(); if (scenario) renderScenario(); });
+setInterval(() => { const t = $('#sc-timer'); const st = attemptStarted(); if (t && st && scenario && !scenario.solved) t.textContent = fmtTime(Date.now() - st); }, 1000);
 
 
 // ================================================================ Lexikon / Detailseiten
@@ -832,6 +848,7 @@ $('#btn-strip').onclick = () => {
 addEventListener('keydown', e => {
   if (['SELECT', 'INPUT'].includes(e.target.tagName)) return;
   if (!$('#detail').hidden && e.key !== 'Escape') return;
+  if (['auth', 'quiz', 'scores'].some(id => !$('#' + id).hidden)) { if (e.key === 'Escape') ['auth', 'quiz', 'scores'].forEach(id => $('#' + id).hidden = true); return; }
   const k = e.key.toLowerCase();
   const map = { e: 'explode', l: 'labels', r: 'rotate', d: 'flow' };
   if (map[k]) document.querySelector(`[data-toggle="${map[k]}"]`).click();
@@ -894,4 +911,6 @@ setTab('sys');
 $('#loader').classList.add('done');
 loop();
 if (location.hash.startsWith('#lexikon-')) openDetail(location.hash.slice(9));
+initOnline({ toast });
+{ const hdr = document.querySelector('header.top'); const fit = () => { $('#side').style.top = (hdr.getBoundingClientRect().bottom + 8) + 'px'; }; new ResizeObserver(fit).observe(hdr); addEventListener('resize', fit); fit(); }
 window.__app = { openDetail, parts: partById, slots: S, select, toggle, powerOn, camera, controls, startScenario, SCENARIOS, player, flow, faults, state };

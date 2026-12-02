@@ -1,0 +1,243 @@
+// Online-Funktionen: Anmeldung, Szenario-Ergebnisse, Quiz, Bestenliste.
+// Funktioniert nur mit dem Node-Server (Docker). Ohne Server läuft alles im Gastmodus.
+import { SCENARIOS } from './sim.js';
+
+const $ = (s) => document.querySelector(s);
+const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const fmtTime = (ms) => { if (ms == null) return '–'; const s = Math.round(ms / 1000); return s < 60 ? `${s} s` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} min`; };
+const starStr = (n, max = 3) => '★'.repeat(n) + '☆'.repeat(Math.max(0, max - n));
+const scenTitle = (id) => SCENARIOS.find(s => s.id === id)?.title || id;
+
+let online = false, me = null, stats = null, toast = () => { };
+let offlineQuiz = null;
+
+async function api(path, body, method) {
+  const r = await fetch('api/' + path, { method: method || (body ? 'POST' : 'GET'), headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined, credentials: 'same-origin' });
+  let data = null; try { data = await r.json(); } catch { }
+  if (!r.ok) throw new Error(data?.error || 'Fehler ' + r.status);
+  return data;
+}
+
+export async function initOnline(opts) {
+  toast = opts.toast;
+  try { const h = await api('health'); online = !!h?.ok; } catch { online = false; }
+  document.body.classList.toggle('is-online', online);
+  if (online) await refreshMe();
+  renderAccount();
+  setupAuth(); setupQuiz(); setupScores();
+  return online;
+}
+export const isOnline = () => online;
+export const currentUser = () => me;
+export const myStats = () => stats;
+
+async function refreshMe() {
+  try { const r = await api('me'); me = r.user; stats = r.stats; } catch { me = null; stats = null; }
+  renderAccount();
+  document.dispatchEvent(new CustomEvent('mb3d-user'));
+}
+function renderAccount() {
+  const el = $('#account');
+  if (!online) { el.innerHTML = `<span class="acc-guest" title="Ohne Server (Docker) werden keine Ergebnisse gespeichert.">Gastmodus</span>`; return; }
+  if (!me) { el.innerHTML = `<button id="acc-login" class="acc-btn">👤 Anmelden / Registrieren</button>`; $('#acc-login').onclick = () => openAuth('login'); return; }
+  el.innerHTML = `<div class="acc-chip"><b>${esc(me.name)}</b><span>${esc(me.cls)} · ${esc(me.year)}</span></div>
+    <div class="acc-pts"><span title="Sterne aus Szenarien">★ ${stats?.stars ?? 0}</span><span title="Gesamtpunkte">${stats?.total ?? 0} P.</span></div>
+    <button id="acc-out" class="acc-btn small" title="Abmelden">Abmelden</button>`;
+  $('#acc-out').onclick = async () => { await api('logout', {}); await refreshMe(); toast('Abgemeldet.', 'info'); };
+}
+
+// ---------------------------------------------------------------- Anmeldung
+function openAuth(tab) { $('#auth').hidden = false; setAuthTab(tab); loadClasses(); }
+function setAuthTab(t) {
+  document.querySelectorAll('#auth .auth-tab').forEach(b => b.classList.toggle('active', b.dataset.t === t));
+  $('#auth-login').hidden = t !== 'login'; $('#auth-register').hidden = t !== 'register'; $('#auth-msg').textContent = '';
+}
+async function loadClasses() {
+  try {
+    const cls = await api('classes');
+    $('#login-class').innerHTML = cls.length ? cls.map(c => `<option value="${c.id}">${esc(c.name)} (${esc(c.year)})</option>`).join('') : '<option value="">– noch keine Klasse angelegt –</option>';
+  } catch { }
+}
+function setupAuth() {
+  document.querySelectorAll('#auth .auth-tab').forEach(b => b.onclick = () => setAuthTab(b.dataset.t));
+  $('#auth-close').onclick = () => $('#auth').hidden = true;
+  $('#auth-login').onsubmit = async (e) => {
+    e.preventDefault(); const f = e.target;
+    try {
+      await api('login', { classId: f.cls.value, first: f.first.value, last: f.last.value, password: f.pw.value });
+      $('#auth').hidden = true; await refreshMe(); toast(`Willkommen zurück, ${me.name}!`, 'info');
+    } catch (er) { $('#auth-msg').textContent = er.message; }
+  };
+  $('#auth-register').onsubmit = async (e) => {
+    e.preventDefault(); const f = e.target;
+    if (f.pw.value !== f.pw2.value) { $('#auth-msg').textContent = 'Die Passwörter sind nicht gleich.'; return; }
+    try {
+      const r = await api('register', { code: f.code.value, first: f.first.value, last: f.last.value, password: f.pw.value });
+      $('#auth').hidden = true; await refreshMe(); toast(`Konto angelegt: ${r.name} (${r.cls}). Viel Erfolg!`, 'info');
+    } catch (er) { $('#auth-msg').textContent = er.message; }
+  };
+}
+
+// ---------------------------------------------------------------- Szenario-Versuche
+let attempt = null;
+export async function scenarioStart(scenarioId, actual) {
+  attempt = null;
+  if (!online || !me) return null;
+  try { const r = await api('attempt/start', { scenario: scenarioId, actual }); attempt = { id: r.id, scenario: scenarioId, started: Date.now() }; } catch { }
+  return attempt;
+}
+export function scenarioEvent(type) { if (attempt && !attempt.done) api('attempt/event', { id: attempt.id, type }).catch(() => { }); }
+export async function scenarioSolved() {
+  if (!attempt || attempt.done) return null;
+  attempt.done = true;
+  try { const r = await api('attempt/solve', { id: attempt.id }); await refreshMe(); return r; } catch { return null; }
+}
+export const attemptStarted = () => attempt?.started || null;
+export function bestFor(scenarioId) { return stats?.scen?.[scenarioId] || null; }
+export function resultHTML(r) {
+  if (!r) return online ? (me ? '' : `<div class="res-note">Tipp: <b>Melde dich an</b>, dann kommt dein Ergebnis in die Bestenliste.</div>`) : '';
+  const badges = [];
+  if (r.firstOverall) badges.push('🏆 Als Erste/r im ganzen Schuljahr gelöst!');
+  else if (r.firstInClass) badges.push('🥇 Als Erste/r in deiner Klasse gelöst!');
+  if (r.rankClass) badges.push(`⏱ Platz ${r.rankClass} nach Zeit in deiner Klasse`);
+  if (r.newBestTime && !r.firstInClass) badges.push('Neue persönliche Bestzeit!');
+  return `<div class="result"><div class="res-stars">${starStr(r.stars)}</div>
+    <div class="res-line">Zeit: <b>${fmtTime(r.duration)}</b> · Starts: ${r.boots} · Hinweise: ${r.hints} · <b>+${r.points} Punkte</b></div>
+    ${r.solutionViewed ? '<div class="res-note">Die Lösung wurde angesehen – dafür gibt es keine Sterne.</div>' : ''}
+    ${!r.valid ? '<div class="res-note">Zu schnell, um gewertet zu werden.</div>' : ''}
+    ${badges.map(b => `<div class="badge">${b}</div>`).join('')}</div>`;
+}
+
+// ---------------------------------------------------------------- Quiz
+let quiz = null;
+function setupQuiz() {
+  $('#btn-quiz').onclick = openQuiz;
+  $('#quiz-close').onclick = () => { $('#quiz').hidden = true; };
+}
+async function loadOfflineQuiz() {
+  if (offlineQuiz) return offlineQuiz;
+  try { offlineQuiz = await (await fetch('data/quiz-offline.json')).json(); } catch { offlineQuiz = null; }
+  return offlineQuiz;
+}
+async function openQuiz() {
+  $('#quiz').hidden = false;
+  const box = $('#quiz-body');
+  let topics;
+  if (online) topics = await api('quiz/topics');
+  else { const off = await loadOfflineQuiz(); if (!off) { box.innerHTML = '<p class="q-info">Das Quiz braucht den Server (Docker-Version).</p>'; return; } topics = off.topics; }
+  const best = stats?.quiz || {};
+  box.innerHTML = `<p class="q-info">${online ? (me ? `Jede richtige Antwort bringt Punkte für die Bestenliste. Es zählt dein <b>bestes Ergebnis je Thema</b>.` : 'Du spielst als Gast – <b>melde dich an</b>, damit deine Punkte zählen.') : 'Übungsmodus ohne Wertung.'}</p>
+    <div class="q-topics">${topics.map(t => `<button class="q-topic ${t.id === 'mix' ? 'mix' : ''}" data-t="${t.id}"><b>${esc(t.name)}</b><span>${t.count} Fragen</span>${best[t.id] ? `<em>Bestes: ${best[t.id].best} / ${best[t.id].total}</em>` : ''}</button>`).join('')}</div>`;
+  box.querySelectorAll('.q-topic').forEach(b => b.onclick = () => startQuiz(b.dataset.t));
+}
+async function startQuiz(topic) {
+  let r;
+  if (online) r = await api('quiz/start', { topic });
+  else {
+    const off = await loadOfflineQuiz();
+    const pool = topic === 'mix' ? [...off.questions].sort(() => Math.random() - 0.5).slice(0, 15) : off.questions.filter(q => q.topic === topic).sort(() => Math.random() - 0.5);
+    r = { id: 0, topic, name: off.topics.find(t => t.id === topic).name, questions: pool, counted: false, offline: true };
+  }
+  quiz = { ...r, i: 0, correct: 0, answered: false, started: Date.now() };
+  showQuestion();
+}
+function showQuestion() {
+  const q = quiz.questions[quiz.i], n = quiz.questions.length;
+  quiz.answered = false;
+  $('#quiz-body').innerHTML = `<div class="q-head"><span>${esc(quiz.name)}</span><span>Frage ${quiz.i + 1} / ${n} · richtig: ${quiz.correct}</span></div>
+    <div class="q-prog"><i style="width:${quiz.i / n * 100}%"></i></div>
+    <h2 class="q-q">${esc(q.q)}</h2>
+    <div class="q-opts">${q.o.map((o, k) => `<button class="q-opt" data-k="${k}"><span>${'ABCD'[k]}</span>${esc(o)}</button>`).join('')}</div>
+    <div id="q-fb"></div>`;
+  document.querySelectorAll('.q-opt').forEach(b => b.onclick = () => answer(+b.dataset.k));
+}
+async function answer(k) {
+  if (quiz.answered) return; quiz.answered = true;
+  const q = quiz.questions[quiz.i];
+  let r;
+  if (quiz.offline) r = { correct: k === q.c, c: q.c, why: q.why };
+  else r = await api('quiz/answer', { id: quiz.id, qid: q.id, choice: k });
+  if (r.correct) quiz.correct++;
+  document.querySelectorAll('.q-opt').forEach(b => { const kk = +b.dataset.k; b.disabled = true; if (kk === r.c) b.classList.add('right'); else if (kk === k) b.classList.add('wrong'); });
+  const last = quiz.i === quiz.questions.length - 1;
+  $('#q-fb').innerHTML = `<div class="q-fb ${r.correct ? 'ok' : 'no'}"><b>${r.correct ? 'Richtig!' : 'Leider falsch.'}</b> ${esc(r.why)}</div>
+    <button class="q-next">${last ? 'Auswertung →' : 'Nächste Frage →'}</button>`;
+  $('.q-next').onclick = () => { if (last) finishQuiz(); else { quiz.i++; showQuestion(); } };
+  $('.q-next').focus();
+}
+async function finishQuiz() {
+  let r;
+  if (quiz.offline) r = { correct: quiz.correct, total: quiz.questions.length, duration: Date.now() - quiz.started, points: 0, counted: false };
+  else { r = await api('quiz/finish', { id: quiz.id }); await refreshMe(); }
+  const pct = Math.round(r.correct / r.total * 100);
+  $('#quiz-body').innerHTML = `<div class="q-end"><div class="q-score">${r.correct} / ${r.total}</div><div class="q-pct">${pct} % richtig · ${fmtTime(r.duration)}</div>
+    ${r.counted ? `<p>${r.newBest ? '🎉 Neues Bestergebnis in diesem Thema!' : 'Dein bisheriges Bestergebnis in diesem Thema bleibt bestehen.'} Gewertet werden ${r.points} Punkte, wenn es dein bestes ist.</p>` : '<p>Dieses Ergebnis wird nicht gewertet (Gast).</p>'}
+    <div class="q-end-btns"><button id="q-again">Nochmal</button><button id="q-topics">Anderes Thema</button></div></div>`;
+  $('#q-again').onclick = () => startQuiz(quiz.topic);
+  $('#q-topics').onclick = openQuiz;
+}
+
+// ---------------------------------------------------------------- Bestenliste
+const sb = { tab: 'total', scope: 'class', classId: '', year: '' };
+function setupScores() {
+  $('#btn-scores').onclick = openScores;
+  $('#scores-close').onclick = () => $('#scores').hidden = true;
+  document.querySelectorAll('#scores .sc-tab').forEach(b => b.onclick = () => { sb.tab = b.dataset.t; renderScores(); });
+}
+let lastBoard = null;
+async function openScores() {
+  $('#scores').hidden = false;
+  if (!online) { $('#scores-body').innerHTML = '<p class="q-info">Die Bestenliste braucht den Server (Docker-Version).</p>'; return; }
+  const [cls, years] = await Promise.all([api('classes'), api('years')]);
+  if (!sb.year) sb.year = me?.year || years[0] || '';
+  if (!sb.classId) sb.classId = me?.classId || cls[0]?.id || '';
+  if (!me && sb.scope === 'class' && !cls.length) sb.scope = 'all';
+  $('#sc-filter').innerHTML = `
+    <label>Schuljahr <select id="sc-year">${years.map(y => `<option ${y === sb.year ? 'selected' : ''}>${esc(y)}</option>`).join('')}</select></label>
+    <label>Bereich <select id="sc-scope"><option value="class" ${sb.scope === 'class' ? 'selected' : ''}>Klasse</option><option value="all" ${sb.scope === 'all' ? 'selected' : ''}>Alle Klassen</option></select></label>
+    <label id="sc-cls-l" ${sb.scope === 'all' ? 'hidden' : ''}>Klasse <select id="sc-cls">${cls.filter(c => c.year === sb.year).map(c => `<option value="${c.id}" ${+c.id === +sb.classId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+    <button id="sc-reload" class="acc-btn small">↻ Aktualisieren</button>`;
+  $('#sc-year').onchange = (e) => { sb.year = e.target.value; openScores(); };
+  $('#sc-scope').onchange = (e) => { sb.scope = e.target.value; openScores(); };
+  $('#sc-cls') && ($('#sc-cls').onchange = (e) => { sb.classId = e.target.value; loadBoard(); });
+  $('#sc-reload').onclick = loadBoard;
+  if (sb.scope === 'class') sb.classId = $('#sc-cls')?.value || '';
+  await loadBoard();
+}
+async function loadBoard() {
+  const qs = new URLSearchParams({ scope: sb.scope, year: sb.year, classId: sb.classId });
+  lastBoard = await api('leaderboard?' + qs);
+  renderScores();
+}
+export function boardTable(b, tab, opts = {}) {
+  const list = [...b.standings];
+  const key = { total: 'total', scen: 'stars', quiz: 'quizCorrect' }[tab];
+  list.sort((x, y) => y[key] - x[key] || y.total - x.total || x.name.localeCompare(y.name));
+  const rows = list.filter(s => s[key] > 0).slice(0, opts.limit || 999);
+  if (!rows.length) return '<p class="q-info">Noch keine Ergebnisse.</p>';
+  const medal = (i) => ['🥇', '🥈', '🥉'][i] || (i + 1) + '.';
+  const showCls = sb.scope === 'all' || opts.showCls;
+  const head = tab === 'total' ? ['Platz', 'Name', showCls ? 'Klasse' : null, 'Szenario-P.', 'Quiz-P.', 'Gesamt'] : tab === 'scen' ? ['Platz', 'Name', showCls ? 'Klasse' : null, 'Sterne', 'gelöst', 'Punkte'] : ['Platz', 'Name', showCls ? 'Klasse' : null, 'richtig', 'Themen', 'Punkte'];
+  let prev = null, rank = 0;
+  return `<table class="sc-table"><thead><tr>${head.filter(Boolean).map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((s, i) => {
+    if (s[key] !== prev) { rank = i; prev = s[key]; }
+    const cells = tab === 'total' ? [s.scenPoints, s.quizPoints, `<b>${s.total}</b>`] : tab === 'scen' ? [`<span class="stars">★</span> <b>${s.stars}</b>`, s.solved, s.scenPoints] : [`<b>${s.quizCorrect}</b>`, s.quizTopics, s.quizPoints];
+    return `<tr class="${s.id === b.me ? 'me' : ''}"><td class="rk">${medal(rank)}</td><td>${esc(s.name)}</td>${showCls ? `<td>${esc(s.cls)}</td>` : ''}${cells.map(c => `<td>${c}</td>`).join('')}</tr>`;
+  }).join('')}</tbody></table>`;
+}
+export function recordsHTML(b) {
+  return `<div class="rec-grid">${SCENARIOS.map(s => {
+    const r = b.records[s.id]; if (!r) return '';
+    return `<div class="rec"><h4>${esc(s.title)}</h4>
+      <div class="rec-first">${r.first ? `🏁 Erstlöser: <b>${esc(r.first.name)}</b> <small>${esc(r.first.cls)} · ${new Date(r.first.at).toLocaleDateString('de-DE')}</small>` : '<small>noch nicht gelöst</small>'}</div>
+      ${r.fastest.length ? `<ol>${r.fastest.slice(0, 5).map(f => `<li><span>${esc(f.name)} <small>${esc(f.cls)}</small></span><b>${fmtTime(f.duration)}</b></li>`).join('')}</ol>` : ''}
+      <small class="rec-n">${r.solvers} haben es gelöst</small></div>`;
+  }).join('')}</div>`;
+}
+function renderScores() {
+  document.querySelectorAll('#scores .sc-tab').forEach(b => b.classList.toggle('active', b.dataset.t === sb.tab));
+  if (!lastBoard) return;
+  const b = lastBoard;
+  const info = { total: `Gesamt = Szenario-Punkte (1 Stern = ${b.starPoints} P.) + Quiz-Punkte (1 richtige Antwort = ${b.quizPoints} P.). Es zählt jeweils das beste Ergebnis.`, scen: '3 Sterne = ohne Hinweis, 2 = mit 1–2 Hinweisen, 1 = mit allen Hinweisen, 0 = Lösung angesehen.', quiz: 'Gezählt wird die beste Anzahl richtiger Antworten je Thema.', rec: 'Wer hat ein Szenario als Erstes gelöst – und wer am schnellsten?' }[sb.tab];
+  $('#scores-body').innerHTML = `<p class="q-info">${info}</p>` + (sb.tab === 'rec' ? recordsHTML(b) : boardTable(b, sb.tab));
+}

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lehrer-Ansicht – Mainboard 3D</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%223%22 fill=%22%23facc15%22/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/style.css" />
+  <style>
+    html, body { overflow: auto; height: auto; min-height: 100%; }
+    .t-wrap { max-width: 1180px; margin: 0 auto; padding: 24px 18px 60px; }
+    .t-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+    .t-top h1 { font-size: 26px; margin-right: auto; }
+    .t-card { background: #0e1420; border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 16px; }
+    .t-card h2 { font-size: 18px; margin-bottom: 12px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .t-card h2 .sp { margin-left: auto; }
+    .t-form { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+    .t-form label { display: grid; gap: 4px; font-size: 13px; color: var(--text2); }
+    .t-form input, .t-form select, .t-sel { padding: 9px 10px; border-radius: 8px; border: 1px solid #334155; background: #0b1220; color: #fff; font-size: 15px; font-family: inherit; }
+    .t-btn { padding: 9px 13px; border-radius: 9px; border: 1px solid var(--border); background: rgba(255,255,255,.05); color: #fff; font-size: 14px; cursor: pointer; font-family: inherit; text-decoration: none; display: inline-block; }
+    .t-btn.pri { background: #22c55e; color: #052e16; border: 0; font-weight: 700; }
+    .t-btn.warn { border-color: #ef444488; color: #fecaca; }
+    .t-btn.sm { padding: 5px 9px; font-size: 13px; }
+    table.t { width: 100%; border-collapse: collapse; font-size: 14.5px; }
+    table.t th { text-align: left; font-size: 12.5px; color: var(--text2); padding: 8px; border-bottom: 1px solid #334155; font-weight: 600; }
+    table.t td { padding: 8px; border-bottom: 1px solid #1f2937; vertical-align: middle; }
+    .code { font-family: Consolas, monospace; font-size: 20px; letter-spacing: 3px; color: #fde68a; }
+    .muted { color: var(--text2); font-size: 13px; }
+    .warnbox { padding: 12px 14px; border-radius: 10px; background: rgba(250,204,21,.12); border: 1px solid #facc1577; margin-bottom: 16px; }
+    .off td { opacity: .5; }
+    #beamer { position: fixed; inset: 0; z-index: 50; background: #0b0f18; padding: 28px 40px; overflow: auto; }
+    #beamer h1 { font-size: 40px; display: flex; gap: 16px; align-items: baseline; }
+    #beamer h1 small { font-size: 20px; color: var(--text2); font-weight: 400; }
+    #beamer .sc-table { font-size: 26px; } #beamer .sc-table td { padding: 12px 14px; } #beamer .sc-table td.rk { font-size: 30px; width: 80px; }
+    #beamer .rec-grid { grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); } #beamer .rec { font-size: 17px; } #beamer .rec h4 { font-size: 19px; }
+    #beamer .b-ctrl { position: fixed; right: 20px; top: 20px; display: flex; gap: 8px; }
+    #b-tabs { display: flex; gap: 8px; margin: 10px 0 20px; } #b-tabs span { padding: 6px 14px; border-radius: 999px; border: 1px solid var(--border); color: var(--text2); font-size: 16px; } #b-tabs span.on { background: #facc15; color: #0b1220; border-color: #facc15; font-weight: 700; }
+    .modal-box pre { white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <div class="t-wrap">
+    <div class="t-top"><h1>👩‍🏫 Lehrer-Ansicht · Mainboard 3D</h1><a class="t-btn" href="index.html">← zum 3D-Modell</a><button id="t-logout" class="t-btn" hidden>Abmelden</button></div>
+
+    <section id="t-login" class="t-card" hidden>
+      <h2>Anmelden</h2>
+      <form class="t-form" id="f-login"><label>Lehrer-Passwort<input type="password" name="pw" required autofocus></label><button class="t-btn pri">Anmelden</button></form>
+      <p id="login-msg" class="auth-msg"></p>
+    </section>
+
+    <div id="t-main" hidden>
+      <div id="pw-warn" class="warnbox" hidden>
+        <b>Bitte das Standard-Passwort ändern.</b> Das Lehrer-Passwort ist noch „lehrer“.
+        <form class="t-form" id="f-pw" style="margin-top:8px"><label>Neues Passwort (mind. 6 Zeichen)<input type="password" name="pw" minlength="6" required></label><button class="t-btn pri">Speichern</button></form>
+      </div>
+
+      <section class="t-card">
+        <h2>Klassen <span class="muted">– Schüler registrieren sich mit dem Klassencode</span></h2>
+        <form class="t-form" id="f-class" style="margin-bottom:14px">
+          <label>Klassenname<input name="name" required placeholder="z. B. TAI 10a" maxlength="40"></label>
+          <label>Schuljahr<input name="year" required pattern="\d{4}/\d{4}" placeholder="2025/2026"></label>
+          <button class="t-btn pri">+ Klasse anlegen</button>
+        </form>
+        <div id="classes"></div>
+      </section>
+
+      <section class="t-card">
+        <h2>Schülerinnen und Schüler
+          <select id="st-class" class="t-sel"></select>
+          <span class="sp"></span>
+          <a id="csv" class="t-btn" href="#">⬇ CSV-Export</a>
+          <button id="open-beamer" class="t-btn">📽 Beamer-Rangliste</button>
+          <button id="pw-change" class="t-btn">Lehrer-Passwort ändern</button>
+        </h2>
+        <div id="students"></div>
+      </section>
+    </div>
+  </div>
+
+  <section id="detail-modal" class="modal" hidden><div class="modal-box wide glass"><div class="modal-head"><h2 id="dm-title"></h2><button class="close-btn" id="dm-close">✕</button></div><div id="dm-body"></div></div></section>
+
+  <section id="beamer" hidden>
+    <div class="b-ctrl"><select id="b-scope" class="t-sel"></select><button id="b-pause" class="t-btn">⏸</button><button id="b-close" class="t-btn">✕ Schließen</button></div>
+    <h1>🏆 Bestenliste <small id="b-sub"></small></h1>
+    <div id="b-tabs"><span data-t="total">Gesamt</span><span data-t="scen">Szenarien</span><span data-t="quiz">Quiz</span><span data-t="rec">Erstlöser &amp; Bestzeiten</span></div>
+    <div id="b-body"></div>
+  </section>
+
+  <div id="toast" class="toast"></div>
+  <script type="module" src="js/teacher.js"></script>
+</body>
+</html>
