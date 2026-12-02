@@ -422,6 +422,10 @@ export const PAGES = [
     sections: [
       { h: 'Die vier Debug-LEDs', html: table(['LED', 'leuchtet dauerhaft bei …'], [['CPU', 'keine CPU, CPU defekt, kein 8-Pin-Strom, BIOS kennt die CPU nicht'], ['DRAM', 'kein RAM, RAM falsch gesteckt oder defekt'], ['VGA', 'keine Grafikkarte und keine integrierte Grafik, Grafikkarte ohne Strom'], ['BOOT', 'kein Startlaufwerk, falsche Bootreihenfolge']]) +
         '<p>Beim normalen Start leuchten die LEDs nacheinander kurz auf. Bleibt eine an, steckt dort der Fehler.</p>' },
+      { h: 'Pieptöne', html: `<p>Findet die Firmware beim Selbsttest einen Fehler, meldet sie ihn oft zusätzlich mit Pieptönen. So kann man Fehler auch ohne Bild erkennen.</p>
+        ${table(['Muster', 'Bedeutung (typisch)'], [['1 × kurz', 'Selbsttest in Ordnung'], ['2 × kurz', 'Fehler in den CMOS-Einstellungen'], ['1 × lang, 2 × kurz', 'Fehler bei der Grafik'], ['lang, lang, lang … (wiederholt)', 'Fehler beim Arbeitsspeicher'], ['kein Ton', 'Firmware läuft gar nicht: CPU oder CPU-Strom fehlt – oder kein Lautsprecher angeschlossen']])}
+        ${box('warn', '<b>Wichtig:</b> Jeder BIOS-Hersteller hat eigene Codes – immer im Handbuch nachsehen. Die Tabelle zeigt die Muster, die diese Simulation verwendet.')}
+        <p>Das B760 DS3H GEN5 hat keinen eigenen Lautsprecher. Für die Pieptöne braucht man einen kleinen <b>Gehäuselautsprecher</b> am Front-Panel-Anschluss (<code>F_PANEL</code>, Kontakte SPEAK).</p>` },
       { h: 'Systematisch vorgehen', html: troubleshoot() + `<ol><li><b>Beobachten:</b> Was passiert genau? Lüfter, LEDs, Piepen, Bild?</li><li><b>Einfaches zuerst:</b> Kabel, Stecker, Schalter.</li><li><b>Minimalkonfiguration:</b> nur CPU, Kühler, ein RAM-Modul, Netzteil. Startet das, Teile einzeln wieder einbauen.</li><li><b>Ausschlussverfahren:</b> Verdächtiges Teil gegen ein funktionierendes tauschen.</li><li><b>Dokumentieren:</b> Was wurde geprüft, was war die Ursache?</li></ol>` },
       { h: 'Wichtige Regeln', html: box('warn', '<b>Sicherheit:</b> Nie im eingeschalteten Zustand Bauteile ein- oder ausbauen. Vor dem Arbeiten Netzstecker ziehen, ESD-Schutz verwenden (Armband, ESD-Matte).') },
     ],

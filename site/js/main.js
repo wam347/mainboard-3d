@@ -453,6 +453,32 @@ let blinkTimer = null;
 function blink(name, color) { let on = true; clearInterval(blinkTimer); blinkTimer = setInterval(() => { on = !on; led(name, on, color); }, 350); }
 function ledsOff() { clearInterval(blinkTimer); ['CPU', 'DRAM', 'VGA', 'BOOT'].forEach(n => led(n, false)); }
 
+// ================================================================ Pieptöne (PC-Lautsprecher)
+let actx = null;
+let soundOn = true;
+try { soundOn = localStorage.getItem('mb3d-sound') !== 'off'; } catch (e) { }
+const beepWords = (p) => [...p].map(c => c === 'L' ? 'lang' : 'kurz').join(' · ');
+function playBeep(pattern, repeat = 1) {
+  if (!soundOn || !pattern) return;
+  try {
+    actx ||= new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    let t = actx.currentTime + 0.08;
+    for (let r = 0; r < repeat; r++) {
+      for (const c of pattern) {
+        const d = c === 'L' ? 0.55 : 0.16;
+        const o = actx.createOscillator(), g = actx.createGain();
+        o.type = 'square'; o.frequency.value = 1000;
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.06, t + 0.01);
+        g.gain.setValueAtTime(0.06, t + d - 0.02); g.gain.linearRampToValueAtTime(0, t + d);
+        o.connect(g).connect(actx.destination); o.start(t); o.stop(t + d + 0.02);
+        t += d + 0.2;
+      }
+      t += 0.7;
+    }
+  } catch (e) { }
+}
+
 // ================================================================ Abspieler (Boot-Ablauf & Datenwege)
 const player = { frames: [], i: -1, playing: false, t: 0, speed: 1, kind: null, stopped: false, onEnd: null };
 const camFollow = () => $('#opt-follow').checked;
@@ -479,6 +505,7 @@ function gotoFrame(i) {
   // LEDs
   if (player.kind === 'boot') {
     clearInterval(blinkTimer); ['CPU', 'DRAM', 'VGA', 'BOOT'].forEach(n => led(n, n === f.led));
+    if (f.beep) playBeep(f.beep, f.err ? 2 : 1);
     if (f.err) { if (f.led) blink(f.led); player.stopped = true; player.playing = false; bootFailed(f); }
     if (f.id === 'run') bootSucceeded();
   }
@@ -502,6 +529,9 @@ function renderBanner() {
   else if (f.warn) { box.className = 'seq-msg warn'; box.textContent = f.warn; }
   else if (player.kind === 'route' && isLast && player.note) { box.className = 'seq-msg info'; box.textContent = player.note; }
   else { box.className = 'seq-msg'; box.textContent = ''; }
+  const bp = $('#seq-beep');
+  if (player.kind === 'boot' && f.beep) { bp.hidden = false; bp.innerHTML = `<span>🔊 Piepton:</span> <b>${beepWords(f.beep)}</b>${f.err ? ' <small>(wiederholt sich)</small>' : ''}${soundOn ? '' : ' <small>(Ton ist aus)</small>'}`; bp.onclick = () => playBeep(f.beep); }
+  else bp.hidden = true;
   $('#seq-play').textContent = player.playing ? '⏸' : '▶';
   $('#seq-bar').style.width = ((player.i + 1) / n * 100) + '%';
   // Bus-Legende für aktuellen Schritt
@@ -562,6 +592,8 @@ function powerOff() {
 }
 function setStatus(t, cls) { $('#system-status-text').textContent = t; $('#power-led').className = 'status-led ' + cls; }
 $('#btn-power').onclick = powerOn;
+$('#opt-sound').checked = soundOn;
+$('#opt-sound').onchange = (e) => { soundOn = e.target.checked; try { localStorage.setItem('mb3d-sound', soundOn ? 'on' : 'off'); } catch (er) { } if (soundOn) playBeep('K'); };
 
 // Q-Flash Plus
 function qflash() {
