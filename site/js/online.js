@@ -9,6 +9,7 @@ const starStr = (n, max = 3) => '★'.repeat(n) + '☆'.repeat(Math.max(0, max -
 const scenTitle = (id) => SCENARIOS.find(s => s.id === id)?.title || id;
 
 let online = false, me = null, stats = null, toast = () => { };
+let hooks = {};
 let offlineQuiz = null;
 
 async function api(path, body, method) {
@@ -19,12 +20,13 @@ async function api(path, body, method) {
 }
 
 export async function initOnline(opts) {
-  toast = opts.toast;
+  toast = opts.toast; hooks = opts;
   try { const h = await api('health'); online = !!h?.ok; } catch { online = false; }
   document.body.classList.toggle('is-online', online);
   if (online) await refreshMe();
   renderAccount();
   setupAuth(); setupQuiz(); setupScores();
+  if (online) { pollComp(); setInterval(pollComp, 2500); }
   return online;
 }
 export const isOnline = () => online;
@@ -80,10 +82,13 @@ function setupAuth() {
 
 // ---------------------------------------------------------------- Szenario-Versuche
 let attempt = null;
-export async function scenarioStart(scenarioId, actual) {
+export async function scenarioStart(scenarioId, actual, compId) {
   attempt = null;
   if (!online || !me) return null;
-  try { const r = await api('attempt/start', { scenario: scenarioId, actual }); attempt = { id: r.id, scenario: scenarioId, started: Date.now() }; } catch { }
+  try {
+    const r = await api('attempt/start', compId ? { compId } : { scenario: scenarioId, actual });
+    attempt = { id: r.id, scenario: scenarioId, started: r.started ? r.started - offset : Date.now(), compId };
+  } catch (e) { toast(e.message, 'warn'); }
   return attempt;
 }
 export function scenarioEvent(type) { if (attempt && !attempt.done) api('attempt/event', { id: attempt.id, type }).catch(() => { }); }
@@ -97,6 +102,7 @@ export function bestFor(scenarioId) { return stats?.scen?.[scenarioId] || null; 
 export function resultHTML(r) {
   if (!r) return online ? (me ? '' : `<div class="res-note">Tipp: <b>Melde dich an</b>, dann kommt dein Ergebnis in die Bestenliste.</div>`) : '';
   const badges = [];
+  if (r.comp) badges.push(r.comp.late ? '🏁 Leider nach Ablauf der Zeit gelöst – zählt nicht im Wettkampf.' : `🏁 Platz ${r.comp.rank} im Wettkampf!`);
   if (r.firstOverall) badges.push('🏆 Als Erste/r im ganzen Schuljahr gelöst!');
   else if (r.firstInClass) badges.push('🥇 Als Erste/r in deiner Klasse gelöst!');
   if (r.rankClass) badges.push(`⏱ Platz ${r.rankClass} nach Zeit in deiner Klasse`);
@@ -240,4 +246,61 @@ function renderScores() {
   const b = lastBoard;
   const info = { total: `Gesamt = Szenario-Punkte (1 Stern = ${b.starPoints} P.) + Quiz-Punkte (1 richtige Antwort = ${b.quizPoints} P.). Es zählt jeweils das beste Ergebnis.`, scen: '3 Sterne = ohne Hinweis, 2 = mit 1–2 Hinweisen, 1 = mit allen Hinweisen, 0 = Lösung angesehen.', quiz: 'Gezählt wird die beste Anzahl richtiger Antworten je Thema.', rec: 'Wer hat ein Szenario als Erstes gelöst – und wer am schnellsten?' }[sb.tab];
   $('#scores-body').innerHTML = `<p class="q-info">${info}</p>` + (sb.tab === 'rec' ? recordsHTML(b) : boardTable(b, sb.tab));
+}
+
+
+// ---------------------------------------------------------------- Wettkampf
+let comp = null, offset = 0, startedComp = null, dismissed = new Set(), joining = false;
+export const activeComp = () => (comp && comp.status === 'running' && startedComp === comp.id) ? comp : null;
+const sNow = () => Date.now() + offset;
+const clk = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+let last = null;
+async function pollComp() {
+  if (!me) { comp = null; renderComp(); return; }
+  try { last = await api('comp/current'); } catch { return; }
+  offset = last.now - Date.now();
+  const prev = comp;
+  comp = last.comp;
+  if (comp && ['lobby', 'running'].includes(comp.status) && !last.joined && !joining) {
+    joining = true; api('comp/join', { id: comp.id }).catch(() => { }).finally(() => { joining = false; });
+  }
+  if (prev && comp && prev.id === comp.id && prev.status !== comp.status && ['finished', 'cancelled'].includes(comp.status)) {
+    hooks.onCompEnd?.(comp);
+    if (comp.status === 'finished') toast('🏁 Der Wettkampf ist beendet!', 'info');
+  }
+  renderComp();
+}
+function maybeStart() {
+  if (!comp || comp.status !== 'running' || startedComp === comp.id) return;
+  if (sNow() < comp.started) return;
+  startedComp = comp.id;
+  hooks.onCompStart?.(comp);
+}
+setInterval(() => { maybeStart(); tick(); }, 250);
+function tick() {
+  const c = comp; const el = document.getElementById('cmp-clock'); if (!c || !el) return;
+  if (c.status === 'running') {
+    const e = sNow() - c.started;
+    if (e < 0) el.textContent = 'Start in ' + Math.ceil(-e / 1000);
+    else if (c.timeLimit) { const r = c.timeLimit * 60e3 - e; el.textContent = r > 0 ? '⏳ ' + clk(r) : 'Zeit abgelaufen'; el.classList.toggle('warn', r < 60e3); }
+    else el.textContent = '⏱ ' + clk(e);
+  }
+}
+function renderComp() {
+  const box = $('#comp-banner');
+  if (!comp || dismissed.has(comp.id + comp.status)) { box.hidden = true; document.body.classList.remove('in-comp'); return; }
+  box.hidden = false;
+  document.body.classList.toggle('in-comp', comp.status === 'running');
+  const meR = last.me, top = last.top || [];
+  const medal = (r) => r ? (['🥇', '🥈', '🥉'][r - 1] || r + '.') : '';
+  let body = '';
+  if (comp.status === 'lobby') body = `<div class="cmp-big">Warte auf den Start …</div><div class="cmp-small">${last.count} im Warteraum · ${comp.timeLimit ? comp.timeLimit + ' Minuten' : 'ohne Zeitlimit'} · Hinweise ${comp.hints ? 'erlaubt' : 'nicht erlaubt'}</div>`;
+  else if (comp.status === 'running') body = `<div class="cmp-big" id="cmp-clock"></div><div class="cmp-small">${meR?.solved ? `✓ Geschafft in ${clk(meR.time)} – <b>Platz ${meR.rank}</b>` : 'Finde den Fehler und repariere den PC!'} · ${top.filter(r => r.solved).length} von ${last.count} fertig</div>
+    ${top.some(r => r.solved) ? `<div class="cmp-top">${top.filter(r => r.solved).slice(0, 3).map(r => `<span>${medal(r.rank)} ${esc(r.name)} <b>${clk(r.time)}</b></span>`).join('')}</div>` : ''}`;
+  else if (comp.status === 'finished') body = `<div class="cmp-big">Ergebnis</div><div class="cmp-top">${top.filter(r => r.solved).slice(0, 3).map(r => `<span>${medal(r.rank)} ${esc(r.name)} <b>${clk(r.time)}</b></span>`).join('') || '<span>Niemand hat es geschafft.</span>'}</div>
+    <div class="cmp-small">${meR?.solved ? `Du: <b>Platz ${meR.rank}</b> in ${clk(meR.time)}` : 'Du hast es diesmal nicht geschafft – beim nächsten Mal!'}</div>`;
+  else body = '<div class="cmp-small">Der Wettkampf wurde abgebrochen.</div>';
+  box.innerHTML = `<div class="cmp-head"><span>🏁 WETTKAMPF</span><b>${esc(comp.title)}</b>${['finished', 'cancelled'].includes(comp.status) ? '<button class="cmp-x" title="Schließen">✕</button>' : ''}</div>${body}`;
+  box.querySelector('.cmp-x')?.addEventListener('click', () => { dismissed.add(comp.id + comp.status); renderComp(); });
+  tick();
 }

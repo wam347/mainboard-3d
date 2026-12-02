@@ -390,3 +390,11 @@ b.bad { color: #f87171; }
 body.is-online .t-link { display: inline-block; }
 .seq-beep { margin-top: 8px; padding: 7px 11px; border-radius: 9px; background: rgba(250,204,21,.1); border: 1px dashed #facc1588; font-size: 14px; cursor: pointer; }
 .seq-beep b { color: #fde68a; letter-spacing: .03em; } .seq-beep small { color: var(--text2); }
+/* Wettkampf-Banner (Schüler) */
+#comp-banner { position: fixed; right: 16px; top: 16px; z-index: 13; width: 300px; padding: 12px 14px; border: 1px solid #facc1588; background: rgba(20,16,4,.92); }
+#comp-banner .cmp-head { display: flex; align-items: center; gap: 8px; } #comp-banner .cmp-head span { font-size: 11px; letter-spacing: .14em; color: #facc15; font-weight: 800; }
+#comp-banner .cmp-head b { font-size: 15px; flex: 1; } .cmp-x { border: 0; background: transparent; color: #cbd5e1; cursor: pointer; font-size: 16px; }
+.cmp-big { font: 800 30px Consolas, monospace; color: #facc15; margin: 6px 0 2px; } .cmp-big.warn { color: #f87171; }
+.cmp-small { font-size: 13.5px; color: #e2e8f0; } .cmp-top { display: grid; gap: 3px; margin: 6px 0; font-size: 14px; } .cmp-top b { float: right; font-family: Consolas, monospace; }
+body.in-comp #inspector { top: 190px; }
+.scen-comp { margin: 2px 0 6px; padding: 6px 9px; border-radius: 8px; background: rgba(250,204,21,.12); border: 1px solid #facc1566; font-size: 13.5px; }

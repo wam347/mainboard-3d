@@ -11,7 +11,8 @@ Alles läuft offline im Schulnetz. Ein einziger Container: Node.js liefert die S
 - **Lexikon** mit 13 Detailseiten, Rechnern und Kontrollfragen (Einfach/Experte, Druck A4)
 - **Quiz** mit 64 Fragen zu allen Themen (je Thema oder gemischt)
 - **Konten und Bestenlisten:** Sterne, Punkte, Erstlöser, Bestzeiten – pro Klasse und gesamt
-- **Lehrer-Ansicht** (`/lehrer.html`): Klassen und Codes, Schülerliste, Passwort zurücksetzen, CSV-Export, Beamer-Rangliste
+- **Lehrer-Ansicht** (`/lehrer.html`): eigene Konten je Lehrkraft, Klassen und Codes, Schülerliste, Passwort zurücksetzen, CSV-Export, Beamer-Rangliste
+- **Wettkampf-Modus:** alle Schüler einer oder mehrerer Klassen starten gleichzeitig dasselbe Szenario – mit Countdown, Live-Rangliste und Siegertreppchen
 
 ## Start mit Portainer
 **Variante A – aus einem Git-Repository**
@@ -31,11 +32,30 @@ Die Datenbank liegt im Volume `mainboard3d-data` und bleibt dabei erhalten.
 
 ## Erster Start (Lehrkraft)
 1. `http://<server-ip>:8080/lehrer.html` öffnen.
-2. Mit dem Passwort **`lehrer`** anmelden (oder dem Wert aus `ADMIN_PASSWORD`) und **sofort ändern**.
+2. Mit Benutzername **`admin`** und Passwort **`lehrer`** anmelden (oder dem Wert aus `ADMIN_PASSWORD`) und **sofort ändern**.
+   Wer schon eine ältere Version nutzt: Das bisherige gemeinsame Passwort gilt jetzt für das Konto `admin`.
 3. Klasse anlegen, z. B. „TAI 10a“, Schuljahr „2025/2026“. Es entsteht ein 6-stelliger **Klassencode**.
 4. Den Code an die Tafel schreiben. Schüler klicken im 3D-Modell auf **Anmelden / Registrieren**.
 
-Im Moment gibt es **ein gemeinsames Lehrer-Konto** für alle Lehrkräfte.
+## Lehrer-Konten
+- Das Konto `admin` ist **Administrator**. Unter „Lehrkräfte“ legt es weitere Konten an (Name, Benutzername, Start-Passwort).
+  Beim ersten Anmelden werden neue Lehrkräfte aufgefordert, ein eigenes Passwort zu setzen.
+- **Jede Lehrkraft sieht nur ihre eigenen Klassen**, deren Schüler und Ergebnisse. Administratoren sehen alles,
+  können Klassen einer anderen Lehrkraft zuweisen und Passwörter zurücksetzen.
+- Klassen aus älteren Versionen gehören automatisch dem Konto `admin`.
+- Die Bestenlisten im 3D-Modell bleiben für alle sichtbar (Klasse oder alle Klassen eines Schuljahres).
+
+## Wettkampf-Modus
+1. Lehrer-Ansicht → **Wettkampf**: Titel, Szenario (z. B. „Überraschungsfehler“ – dann haben alle denselben zufälligen Fehler),
+   Zeitlimit, Hinweise erlaubt ja/nein, Klasse(n) wählen → **Warteraum öffnen**.
+2. Angemeldete Schüler dieser Klassen sehen oben rechts den Warteraum und treten automatisch bei.
+3. **Start!** → nach 3 Sekunden Countdown startet das Szenario bei allen gleichzeitig. Die Zeit läuft für alle ab demselben Moment.
+4. **📽 Auf den Beamer**: großer Countdown, Live-Rangliste („sucht …“ / Zeit und Sterne), am Ende Siegertreppchen.
+5. Ende nach Ablauf des Zeitlimits automatisch oder per **Beenden**.
+
+Im Wettkampf gibt es keine Lösung zum Anzeigen, kein Neustarten und keinen Wechsel in andere Szenarien.
+Die Ergebnisse zählen zusätzlich ganz normal für Sterne und Bestenliste. Wer zu spät kommt, kann noch einsteigen –
+die Uhr läuft aber ab dem gemeinsamen Start.
 
 ## Schülerkonten
 - Registrierung mit Klassencode, Vorname, erstem Buchstaben des Nachnamens und Passwort.

@@ -36,23 +36,69 @@
     #beamer .b-ctrl { position: fixed; right: 20px; top: 20px; display: flex; gap: 8px; }
     #b-tabs { display: flex; gap: 8px; margin: 10px 0 20px; } #b-tabs span { padding: 6px 14px; border-radius: 999px; border: 1px solid var(--border); color: var(--text2); font-size: 16px; } #b-tabs span.on { background: #facc15; color: #0b1220; border-color: #facc15; font-weight: 700; }
     .modal-box pre { white-space: pre-wrap; }
+    .chk { display: grid; gap: 4px; } .chk span:last-child { display: flex; align-items: center; gap: 6px; color: #fff; font-size: 15px; height: 38px; }
+    .cls-pick { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; width: 100%; } .cls-pick label { display: flex; gap: 5px; align-items: center; padding: 6px 10px; border: 1px solid #334155; border-radius: 8px; color: #fff; font-size: 14px; cursor: pointer; }
+    .pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 700; }
+    .pill.lobby { background: #38bdf833; color: #7dd3fc; } .pill.running { background: #22c55e33; color: #86efac; } .pill.finished { background: #64748b44; color: #cbd5e1; } .pill.cancelled { background: #ef444433; color: #fca5a5; }
+    .live-box { margin-top: 14px; padding: 14px; border-radius: 12px; background: #0b1a12; border: 1px solid #22c55e55; }
+    .live-box h3 { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; } .live-box h3 .sp { margin-left: auto; }
+    #cbeam { position: fixed; inset: 0; z-index: 60; background: radial-gradient(circle at 50% 0%, #13233a, #070a10 70%); padding: 28px 44px; overflow: auto; }
+    #cbeam .b-ctrl { position: fixed; right: 20px; top: 20px; display: flex; gap: 8px; }
+    .cb-head { display: flex; align-items: baseline; gap: 30px; flex-wrap: wrap; } .cb-head h1 { font-size: 44px; }
+    .cb-clock { font: 700 64px Consolas, monospace; color: #facc15; } .cb-clock.warn { color: #f87171; }
+    .cb-sub { font-size: 22px; color: #cbd5e1; margin: 6px 0 22px; }
+    .cb-wait { font-size: 30px; color: #7dd3fc; } .cb-names { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; } .cb-names span { padding: 10px 18px; border-radius: 12px; background: #1e293b; font-size: 24px; }
+    .cb-count { font-size: 180px; font-weight: 900; text-align: center; color: #facc15; margin-top: 40px; }
+    table.cb { width: 100%; border-collapse: collapse; font-size: 28px; } table.cb td { padding: 12px 14px; border-bottom: 1px solid #1f2937; } table.cb td.rk { width: 90px; font-size: 34px; }
+    table.cb tr.done td { color: #fff; } table.cb .muted { font-size: 22px; } table.cb tr.play td { color: #94a3b8; } table.cb .st { color: #facc15; } table.cb .tm { font-family: Consolas, monospace; font-weight: 700; }
+    .podium { display: flex; justify-content: center; align-items: flex-end; gap: 20px; margin: 10px 0 30px; }
+    .podium div { width: 240px; text-align: center; border-radius: 14px 14px 0 0; padding: 18px 10px; background: #1e293b; }
+    .podium b { display: block; font-size: 30px; } .podium span { font-size: 20px; color: #cbd5e1; } .podium i { display: block; font-style: normal; font-size: 54px; }
+    .podium .p1 { height: 260px; background: linear-gradient(#facc1544, #1e293b); } .podium .p2 { height: 210px; background: linear-gradient(#cbd5e144, #1e293b); } .podium .p3 { height: 170px; background: linear-gradient(#c2410c44, #1e293b); }
   </style>
 </head>
 <body>
   <div class="t-wrap">
-    <div class="t-top"><h1>👩‍🏫 Lehrer-Ansicht · Mainboard 3D</h1><a class="t-btn" href="index.html">← zum 3D-Modell</a><button id="t-logout" class="t-btn" hidden>Abmelden</button></div>
+    <div class="t-top"><h1>👩‍🏫 Lehrer-Ansicht · Mainboard 3D</h1><span id="t-who" class="muted"></span><button id="pw-change" class="t-btn" hidden>Mein Passwort</button><a class="t-btn" href="index.html">← zum 3D-Modell</a><button id="t-logout" class="t-btn" hidden>Abmelden</button></div>
 
     <section id="t-login" class="t-card" hidden>
       <h2>Anmelden</h2>
-      <form class="t-form" id="f-login"><label>Lehrer-Passwort<input type="password" name="pw" required autofocus></label><button class="t-btn pri">Anmelden</button></form>
+      <form class="t-form" id="f-login"><label>Benutzername<input name="user" required autofocus autocomplete="username" value=""></label><label>Passwort<input type="password" name="pw" required autocomplete="current-password"></label><button class="t-btn pri">Anmelden</button></form>
+      <p class="muted" style="margin-top:8px">Beim ersten Start gibt es das Konto <b>admin</b> mit dem bisherigen Lehrer-Passwort (Standard: „lehrer“).</p>
       <p id="login-msg" class="auth-msg"></p>
     </section>
 
     <div id="t-main" hidden>
       <div id="pw-warn" class="warnbox" hidden>
-        <b>Bitte das Standard-Passwort ändern.</b> Das Lehrer-Passwort ist noch „lehrer“.
+        <b>Bitte ein eigenes Passwort festlegen.</b> Dein Konto hat noch das Start-Passwort.
         <form class="t-form" id="f-pw" style="margin-top:8px"><label>Neues Passwort (mind. 6 Zeichen)<input type="password" name="pw" minlength="6" required></label><button class="t-btn pri">Speichern</button></form>
       </div>
+
+      <section class="t-card" id="comp-card">
+        <h2>🏁 Wettkampf <span class="muted">– alle starten gleichzeitig dasselbe Szenario</span></h2>
+        <form class="t-form" id="f-comp">
+          <label>Titel<input name="title" maxlength="60" placeholder="z. B. Fehlerjagd Runde 1"></label>
+          <label>Szenario<select name="scenario" id="comp-scen"></select></label>
+          <label>Zeitlimit<select name="limit"><option value="0">ohne</option><option value="5">5 min</option><option value="10" selected>10 min</option><option value="15">15 min</option><option value="20">20 min</option><option value="30">30 min</option></select></label>
+          <label class="chk"><span>Hinweise</span><span><input type="checkbox" name="hints"> erlaubt</span></label>
+          <div class="cls-pick"><span class="muted">Klassen:</span><span id="comp-classes"></span></div>
+          <button class="t-btn pri">Warteraum öffnen</button>
+        </form>
+        <div id="comp-live"></div>
+        <div id="comp-list"></div>
+      </section>
+
+      <section class="t-card" id="teachers-card" hidden>
+        <h2>Lehrkräfte <span class="muted">– nur für Administratoren</span></h2>
+        <form class="t-form" id="f-teacher" style="margin-bottom:14px">
+          <label>Name<input name="name" required placeholder="z. B. Frau Müller" maxlength="50"></label>
+          <label>Benutzername<input name="username" required placeholder="mueller" pattern="[a-zA-Z0-9._\-]{2,30}"></label>
+          <label>Start-Passwort<input name="pw" required minlength="6"></label>
+          <label class="chk"><span>Rechte</span><span><input type="checkbox" name="adm"> Administrator</span></label>
+          <button class="t-btn pri">+ Lehrkraft anlegen</button>
+        </form>
+        <div id="teachers"></div>
+      </section>
 
       <section class="t-card">
         <h2>Klassen <span class="muted">– Schüler registrieren sich mit dem Klassencode</span></h2>
@@ -70,7 +116,6 @@
           <span class="sp"></span>
           <a id="csv" class="t-btn" href="#">⬇ CSV-Export</a>
           <button id="open-beamer" class="t-btn">📽 Beamer-Rangliste</button>
-          <button id="pw-change" class="t-btn">Lehrer-Passwort ändern</button>
         </h2>
         <div id="students"></div>
       </section>
@@ -84,6 +129,13 @@
     <h1>🏆 Bestenliste <small id="b-sub"></small></h1>
     <div id="b-tabs"><span data-t="total">Gesamt</span><span data-t="scen">Szenarien</span><span data-t="quiz">Quiz</span><span data-t="rec">Erstlöser &amp; Bestzeiten</span></div>
     <div id="b-body"></div>
+  </section>
+
+  <section id="cbeam" hidden>
+    <div class="b-ctrl"><button id="cb-start" class="t-btn pri">▶ Start!</button><button id="cb-end" class="t-btn">■ Beenden</button><button id="cb-close" class="t-btn">✕ Schließen</button></div>
+    <div class="cb-head"><h1 id="cb-title"></h1><div id="cb-clock" class="cb-clock"></div></div>
+    <div id="cb-sub" class="cb-sub"></div>
+    <div id="cb-body"></div>
   </section>
 
   <div id="toast" class="toast"></div>

@@ -1,4 +1,4 @@
-// Lehrer-Ansicht: Klassen, Schüler, Export, Beamer-Rangliste
+// Lehrer-Ansicht: Konten, Klassen, Schüler, Wettkampf, Export, Beamer
 import { SCENARIOS } from './sim.js';
 import { boardTable, recordsHTML, fmtTime } from './online.js';
 
@@ -6,6 +6,7 @@ const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const scenTitle = (id) => SCENARIOS.find(s => s.id === id)?.title || id;
 const dt = (t) => t ? new Date(t).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : '–';
+const STATUS = { lobby: 'Warteraum', running: 'läuft', finished: 'beendet', cancelled: 'abgebrochen' };
 let toastT;
 function toast(m, k = 'info') { const t = $('#toast'); t.textContent = m; t.className = 'toast show ' + k; clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3500); }
 async function api(path, body, method) {
@@ -16,21 +17,50 @@ async function api(path, body, method) {
 }
 function schoolYear() { const d = new Date(), y = d.getFullYear(); return d.getMonth() >= 7 ? `${y}/${y + 1}` : `${y - 1}/${y}`; }
 
-let classes = [];
+let me = null, classes = [], teachers = [];
 async function boot() {
-  let me;
-  try { me = await api('admin/me'); } catch { document.body.innerHTML = '<div class="t-wrap"><h1>Die Lehrer-Ansicht braucht den Server (Docker-Version).</h1></div>'; return; }
-  $('#t-login').hidden = me.admin; $('#t-main').hidden = !me.admin; $('#t-logout').hidden = !me.admin;
-  if (!me.admin) return;
-  $('#pw-warn').hidden = !me.defaultPw;
+  let r;
+  try { r = await api('admin/me'); } catch { document.body.innerHTML = '<div class="t-wrap"><h1>Die Lehrer-Ansicht braucht den Server (Docker-Version).</h1></div>'; return; }
+  me = r.teacher;
+  $('#t-login').hidden = !!me; $('#t-main').hidden = !me; $('#t-logout').hidden = !me; $('#pw-change').hidden = !me;
+  if (!me) return;
+  $('#t-who').textContent = `Angemeldet: ${me.name} (${me.username})${me.isAdmin ? ' · Administrator' : ''}`;
+  $('#pw-warn').hidden = !me.mustChange;
+  $('#teachers-card').hidden = !me.isAdmin;
   $('#f-class').year.value = schoolYear();
+  $('#comp-scen').innerHTML = SCENARIOS.map(s => `<option value="${s.id}" ${s.id === 'mystery' ? 'selected' : ''}>${esc(s.title)}</option>`).join('');
+  if (me.isAdmin) await loadTeachers();
   await loadClasses();
   await loadStudents();
+  await loadComps();
 }
-$('#f-login').onsubmit = async (e) => { e.preventDefault(); try { await api('admin/login', { password: e.target.pw.value }); boot(); } catch (er) { $('#login-msg').textContent = er.message; } };
+$('#f-login').onsubmit = async (e) => { e.preventDefault(); try { await api('admin/login', { username: e.target.user.value, password: e.target.pw.value }); boot(); } catch (er) { $('#login-msg').textContent = er.message; } };
 $('#t-logout').onclick = async () => { await api('admin/logout', {}); location.reload(); };
 $('#f-pw').onsubmit = async (e) => { e.preventDefault(); try { await api('admin/password', { password: e.target.pw.value }); $('#pw-warn').hidden = true; toast('Passwort geändert.'); } catch (er) { toast(er.message, 'warn'); } };
-$('#pw-change').onclick = async () => { const p = prompt('Neues Lehrer-Passwort (mind. 6 Zeichen):'); if (!p) return; try { await api('admin/password', { password: p }); toast('Passwort geändert.'); } catch (er) { toast(er.message, 'warn'); } };
+$('#pw-change').onclick = async () => { const p = prompt('Neues Passwort (mind. 6 Zeichen):'); if (!p) return; try { await api('admin/password', { password: p }); $('#pw-warn').hidden = true; toast('Passwort geändert.'); } catch (er) { toast(er.message, 'warn'); } };
+
+// ---------------------------------------------------------------- Lehrkräfte (Admin)
+$('#f-teacher').onsubmit = async (e) => {
+  e.preventDefault(); const f = e.target;
+  try { await api('admin/teachers', { name: f.name.value, username: f.username.value, password: f.pw.value, isAdmin: f.adm.checked }); toast(`Konto „${f.username.value}“ angelegt. Bitte Benutzername und Start-Passwort weitergeben.`); f.reset(); await loadTeachers(); }
+  catch (er) { toast(er.message, 'warn'); }
+};
+async function loadTeachers() {
+  teachers = await api('admin/teachers');
+  $('#teachers').innerHTML = `<table class="t"><thead><tr><th>Name</th><th>Benutzername</th><th>Rolle</th><th>Klassen</th><th></th></tr></thead><tbody>
+    ${teachers.map(t => `<tr><td><b>${esc(t.name)}</b></td><td>${esc(t.username)}</td><td>${t.is_admin ? 'Administrator' : 'Lehrkraft'}</td><td>${t.classes}</td>
+      <td>${t.id === me.id ? '<span class="muted">(du)</span>' : `<button class="t-btn sm" data-act="pw" data-id="${t.id}">Passwort zurücksetzen</button> <button class="t-btn sm" data-act="adm" data-id="${t.id}">${t.is_admin ? 'Admin entziehen' : 'zum Admin machen'}</button> <button class="t-btn sm warn" data-act="del" data-id="${t.id}">Löschen</button>`}</td></tr>`).join('')}
+    </tbody></table><p class="muted" style="margin-top:8px">Jede Lehrkraft sieht nur ihre eigenen Klassen. Administratoren sehen alles und können Klassen einer anderen Lehrkraft zuweisen. Beim Löschen einer Lehrkraft gehen ihre Klassen an dich über.</p>`;
+  $('#teachers').querySelectorAll('button').forEach(b => b.onclick = async () => {
+    const t = teachers.find(x => x.id === +b.dataset.id);
+    try {
+      if (b.dataset.act === 'pw') { const p = prompt(`Neues Start-Passwort für ${t.name} (mind. 6 Zeichen). Beim nächsten Anmelden wird zum Ändern aufgefordert:`); if (!p) return; await api(`admin/teachers/${t.id}/password`, { password: p }); toast('Passwort gesetzt.'); }
+      if (b.dataset.act === 'adm') await api('admin/teachers/' + t.id, { isAdmin: !t.is_admin }, 'PATCH');
+      if (b.dataset.act === 'del') { if (!confirm(`Konto von ${t.name} löschen? Die ${t.classes} Klasse(n) gehen an dich über.`)) return; await api('admin/teachers/' + t.id, null, 'DELETE'); await loadClasses(); }
+      await loadTeachers();
+    } catch (er) { toast(er.message, 'warn'); }
+  });
+}
 
 // ---------------------------------------------------------------- Klassen
 $('#f-class').onsubmit = async (e) => {
@@ -39,8 +69,9 @@ $('#f-class').onsubmit = async (e) => {
 };
 async function loadClasses() {
   classes = await api('admin/classes');
-  $('#classes').innerHTML = classes.length ? `<table class="t"><thead><tr><th>Klasse</th><th>Schuljahr</th><th>Klassencode</th><th>Schüler</th><th>Registrierung</th><th></th></tr></thead><tbody>
-    ${classes.map(c => `<tr class="${c.active ? '' : 'off'}"><td><b>${esc(c.name)}</b></td><td>${esc(c.year)}</td><td class="code">${esc(c.code)}</td><td>${c.students}</td>
+  const ownerCell = (c) => me.isAdmin ? `<td><select class="t-sel" data-owner="${c.id}">${teachers.map(t => `<option value="${t.id}" ${t.id === c.teacher_id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></td>` : '';
+  $('#classes').innerHTML = classes.length ? `<table class="t"><thead><tr><th>Klasse</th><th>Schuljahr</th><th>Klassencode</th><th>Schüler</th>${me.isAdmin ? '<th>Lehrkraft</th>' : ''}<th>Registrierung</th><th></th></tr></thead><tbody>
+    ${classes.map(c => `<tr class="${c.active ? '' : 'off'}"><td><b>${esc(c.name)}</b></td><td>${esc(c.year)}</td><td class="code">${esc(c.code)}</td><td>${c.students}</td>${ownerCell(c)}
       <td><button class="t-btn sm" data-act="toggle" data-id="${c.id}">${c.active ? '✓ offen' : '✕ geschlossen'}</button></td>
       <td><button class="t-btn sm" data-act="code" data-id="${c.id}">Neuer Code</button> <button class="t-btn sm" data-act="rename" data-id="${c.id}">Umbenennen</button> <button class="t-btn sm warn" data-act="del" data-id="${c.id}">Löschen</button></td></tr>`).join('')}
     </tbody></table><p class="muted" style="margin-top:8px">„Geschlossen“: Die Klasse erscheint nicht mehr bei Anmeldung und Registrierung (z. B. nach Schuljahresende). Die Ergebnisse bleiben erhalten.</p>` : '<p class="muted">Noch keine Klasse angelegt.</p>';
@@ -54,10 +85,12 @@ async function loadClasses() {
       await loadClasses(); await loadStudents();
     } catch (er) { toast(er.message, 'warn'); }
   });
+  $('#classes').querySelectorAll('[data-owner]').forEach(s => s.onchange = async () => { try { await api('admin/classes/' + s.dataset.owner, { teacherId: +s.value }, 'PATCH'); toast('Lehrkraft zugewiesen.'); if (me.isAdmin) loadTeachers(); } catch (er) { toast(er.message, 'warn'); } });
   const cur = $('#st-class').value;
-  $('#st-class').innerHTML = `<option value="">Alle Klassen</option>` + classes.map(c => `<option value="${c.id}">${esc(c.name)} (${esc(c.year)})</option>`).join('');
+  $('#st-class').innerHTML = `<option value="">Alle ${me.isAdmin ? '' : 'meine '}Klassen</option>` + classes.map(c => `<option value="${c.id}">${esc(c.name)} (${esc(c.year)})</option>`).join('');
   $('#st-class').value = cur;
   $('#b-scope').innerHTML = [...new Set(classes.map(c => c.year))].map(y => `<option value="all|${y}">Alle Klassen ${y}</option>`).join('') + classes.map(c => `<option value="${c.id}|${c.year}">${esc(c.name)} (${esc(c.year)})</option>`).join('');
+  $('#comp-classes').innerHTML = classes.filter(c => c.active).map(c => `<label><input type="checkbox" value="${c.id}"> ${esc(c.name)}</label>`).join('') || '<span class="muted">keine offene Klasse</span>';
 }
 
 // ---------------------------------------------------------------- Schüler
@@ -83,12 +116,12 @@ async function showAttempts(s) {
   const d = await api(`admin/students/${s.id}/attempts`);
   $('#dm-title').textContent = `${s.name} · ${s.cls}`;
   $('#dm-body').innerHTML = `<h3 style="margin:6px 0">Szenarien</h3>${d.scenarios.length ? `<table class="t"><thead><tr><th>Szenario</th><th>gestartet</th><th>Status</th><th>Sterne</th><th>Zeit</th><th>Starts</th><th>Hinweise</th><th></th></tr></thead><tbody>
-    ${d.scenarios.map(a => `<tr><td>${esc(scenTitle(a.scenario))}${a.actual ? ` <span class="muted">(${esc(scenTitle(a.actual))})</span>` : ''}</td><td class="muted">${dt(a.started)}</td>
+    ${d.scenarios.map(a => `<tr><td>${a.comp_id ? '🏁 ' : ''}${esc(scenTitle(a.scenario))}${a.actual ? ` <span class="muted">(${esc(scenTitle(a.actual))})</span>` : ''}</td><td class="muted">${dt(a.started)}</td>
       <td>${a.solved ? (a.valid ? '✓ gelöst' : '⚠ zu schnell') : 'offen'}${a.solution ? ' · Lösung angesehen' : ''}</td><td>${a.solved ? '★'.repeat(a.stars) || '0' : ''}</td><td>${a.solved ? fmtTime(a.duration) : ''}</td><td>${a.boots}</td><td>${a.hints}</td>
       <td><button class="t-btn sm warn" data-a="${a.id}">✕</button></td></tr>`).join('')}</tbody></table>` : '<p class="muted">keine</p>'}
     <h3 style="margin:16px 0 6px">Quiz</h3>${d.quiz.length ? `<table class="t"><thead><tr><th>Thema</th><th>Datum</th><th>Ergebnis</th><th>Zeit</th><th></th></tr></thead><tbody>
     ${d.quiz.map(q => `<tr><td>${esc(q.topic)}</td><td class="muted">${dt(q.started)}</td><td>${q.finished ? `${q.correct} / ${q.total}` : 'abgebrochen'}</td><td>${q.finished ? fmtTime(q.duration) : ''}</td><td><button class="t-btn sm warn" data-q="${q.id}">✕</button></td></tr>`).join('')}</tbody></table>` : '<p class="muted">keine</p>'}
-    <p class="muted" style="margin-top:10px">Mit ✕ lassen sich einzelne Versuche löschen (z. B. bei Schummelverdacht).</p>`;
+    <p class="muted" style="margin-top:10px">🏁 = im Wettkampf gespielt. Mit ✕ lassen sich einzelne Versuche löschen (z. B. bei Schummelverdacht).</p>`;
   $('#detail-modal').hidden = false;
   $('#dm-body').querySelectorAll('[data-a],[data-q]').forEach(b => b.onclick = async () => {
     if (!confirm('Diesen Versuch löschen?')) return;
@@ -97,7 +130,107 @@ async function showAttempts(s) {
 }
 $('#dm-close').onclick = () => $('#detail-modal').hidden = true;
 
-// ---------------------------------------------------------------- Beamer
+// ---------------------------------------------------------------- Wettkampf
+let comps = [], liveId = null, live = null, offset = 0, liveTimer = null;
+$('#f-comp').onsubmit = async (e) => {
+  e.preventDefault(); const f = e.target;
+  const classIds = [...document.querySelectorAll('#comp-classes input:checked')].map(i => +i.value);
+  try {
+    const r = await api('admin/comps', { title: f.title.value, scenario: f.scenario.value, timeLimit: +f.limit.value, hints: f.hints.checked, classIds });
+    toast('Warteraum ist offen. Die Schüler sehen den Wettkampf jetzt im 3D-Modell.');
+    liveId = r.id; await loadComps(); openLive();
+  } catch (er) { toast(er.message, 'warn'); }
+};
+async function loadComps() {
+  comps = await api('admin/comps');
+  const act = comps.find(c => c.status === 'lobby' || c.status === 'running');
+  if (act && !liveId) liveId = act.id;
+  $('#comp-list').innerHTML = comps.length ? `<h3 style="margin:16px 0 6px;font-size:15px">Letzte Wettkämpfe</h3><table class="t"><thead><tr><th>Titel</th><th>Szenario</th><th>Klassen</th><th>Teilnehmer</th><th>Status</th><th>Datum</th><th></th></tr></thead><tbody>
+    ${comps.map(c => `<tr><td><b>${esc(c.title)}</b></td><td>${esc(scenTitle(c.scenario))}${c.actual ? ` <span class="muted">(${esc(scenTitle(c.actual))})</span>` : ''}</td><td>${esc(c.classes.join(', '))}</td><td>${c.count}</td>
+      <td><span class="pill ${c.status}">${STATUS[c.status]}</span></td><td class="muted">${dt(c.started || c.ended)}</td>
+      <td><button class="t-btn sm" data-open="${c.id}">Anzeigen</button> ${['finished', 'cancelled'].includes(c.status) ? `<button class="t-btn sm warn" data-del="${c.id}">✕</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '';
+  $('#comp-list').querySelectorAll('[data-open]').forEach(b => b.onclick = () => { liveId = +b.dataset.open; refreshLive(); });
+  $('#comp-list').querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { if (!confirm('Wettkampf aus der Liste löschen? Die Versuche der Schüler bleiben erhalten.')) return; await api('admin/comps/' + b.dataset.del, null, 'DELETE'); if (liveId === +b.dataset.del) { liveId = null; live = null; renderLive(); } loadComps(); });
+  if (liveId) refreshLive(); else renderLive();
+}
+async function refreshLive() {
+  if (!liveId) return;
+  try { live = await api('admin/comps/' + liveId); offset = live.now - Date.now(); } catch { live = null; }
+  renderLive(); if (!$('#cbeam').hidden) renderBeam();
+  clearTimeout(liveTimer);
+  if (live && ['lobby', 'running'].includes(live.comp.status)) liveTimer = setTimeout(refreshLive, 2000);
+  else if (live) loadCompsQuiet();
+}
+async function loadCompsQuiet() { comps = await api('admin/comps'); }
+const sNow = () => Date.now() + offset;
+function clock(c) {
+  if (c.status === 'lobby') return '';
+  if (c.status === 'running') {
+    const el = sNow() - c.started;
+    if (el < 0) return `Start in ${Math.ceil(-el / 1000)}`;
+    if (c.timeLimit) { const rest = c.timeLimit * 60e3 - el; return rest > 0 ? fmtClock(rest) : '0:00'; }
+    return fmtClock(el);
+  }
+  return 'Ende';
+}
+const fmtClock = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+function rowStatus(r, c) {
+  if (r.solved) return `<span class="st">${'★'.repeat(r.stars)}</span> <span class="tm">${fmtClock(r.time)}</span>`;
+  if (r.late) return '<span class="muted">zu spät gelöst</span>';
+  if (c.status === 'lobby') return '<span class="muted">wartet</span>';
+  if (c.status === 'finished' || c.status === 'cancelled') return '<span class="muted">nicht geschafft</span>';
+  return r.playing ? `<span class="muted">sucht … (Starts: ${r.boots})</span>` : '<span class="muted">noch nicht gestartet</span>';
+}
+function renderLive() {
+  const box = $('#comp-live');
+  if (!live) { box.innerHTML = ''; return; }
+  const c = live.comp, b = live.board;
+  box.innerHTML = `<div class="live-box"><h3>🏁 ${esc(c.title)} <span class="pill ${c.status}">${STATUS[c.status]}</span> <span class="muted">${esc(scenTitle(c.scenario))}${c.actual ? ' → ' + esc(scenTitle(c.actual)) : ''} · ${esc(c.classes.join(', '))} · ${c.timeLimit ? c.timeLimit + ' min' : 'ohne Zeitlimit'} · Hinweise ${c.hints ? 'erlaubt' : 'aus'}</span>
+    <span class="sp"></span><b id="live-clock" style="font-family:Consolas,monospace;font-size:20px">${clock(c)}</b></h3>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+      ${c.status === 'lobby' ? '<button class="t-btn pri" id="lv-start">▶ Start! (alle gleichzeitig)</button>' : ''}
+      ${['lobby', 'running'].includes(c.status) ? '<button class="t-btn" id="lv-end">■ Beenden</button><button class="t-btn warn" id="lv-cancel">Abbrechen</button>' : ''}
+      <button class="t-btn" id="lv-beam">📽 Auf den Beamer</button>
+    </div>
+    ${b.length ? `<table class="t"><thead><tr><th>Platz</th><th>Name</th><th>Klasse</th><th>Ergebnis</th><th>Hinweise</th></tr></thead><tbody>${b.map(r => `<tr><td>${r.rank ? (['🥇', '🥈', '🥉'][r.rank - 1] || r.rank + '.') : ''}</td><td><b>${esc(r.name)}</b></td><td>${esc(r.cls)}</td><td>${rowStatus(r, c)}</td><td>${r.hints}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Noch niemand im Warteraum. Die Schüler müssen im 3D-Modell angemeldet sein.</p>'}</div>`;
+  $('#lv-start') && ($('#lv-start').onclick = () => compAction('start'));
+  $('#lv-end') && ($('#lv-end').onclick = () => { if (confirm('Wettkampf jetzt beenden?')) compAction('end'); });
+  $('#lv-cancel') && ($('#lv-cancel').onclick = () => { if (confirm('Wettkampf abbrechen? Er wird nicht gewertet.')) compAction('cancel'); });
+  $('#lv-beam').onclick = openBeam;
+}
+async function compAction(a) { try { await api(`admin/comps/${liveId}/${a}`, {}); await refreshLive(); loadComps(); } catch (er) { toast(er.message, 'warn'); } }
+function openLive() { refreshLive(); }
+setInterval(() => { if (live) { const el = $('#live-clock'); if (el) el.textContent = clock(live.comp); if (!$('#cbeam').hidden) { $('#cb-clock').textContent = clock(live.comp); beamCountdown(); } } }, 250);
+
+// Wettkampf-Beamer
+function openBeam() { $('#cbeam').hidden = false; try { document.documentElement.requestFullscreen(); } catch { } renderBeam(); }
+$('#cb-close').onclick = () => { $('#cbeam').hidden = true; if (document.fullscreenElement) document.exitFullscreen(); };
+$('#cb-start').onclick = () => compAction('start');
+$('#cb-end').onclick = () => { if (confirm('Wettkampf jetzt beenden?')) compAction('end'); };
+function beamCountdown() {
+  const c = live?.comp; const el = $('#cb-count');
+  if (el && c?.status === 'running') { const d = c.started - sNow(); if (d > 0) el.textContent = Math.ceil(d / 1000); else renderBeam(); }
+}
+function renderBeam() {
+  if (!live) return;
+  const c = live.comp, b = live.board;
+  $('#cb-title').textContent = '🏁 ' + c.title;
+  $('#cb-clock').textContent = clock(c);
+  $('#cb-clock').classList.toggle('warn', c.status === 'running' && c.timeLimit && c.timeLimit * 60e3 - (sNow() - c.started) < 60e3);
+  $('#cb-start').hidden = c.status !== 'lobby'; $('#cb-end').hidden = c.status !== 'running';
+  const done = b.filter(r => r.solved).length;
+  $('#cb-sub').textContent = c.status === 'lobby' ? `Szenario: ${c.mystery ? 'Überraschung' : scenTitle(c.scenario)} · ${c.timeLimit ? c.timeLimit + ' Minuten' : 'ohne Zeitlimit'} · Hinweise ${c.hints ? 'erlaubt' : 'nicht erlaubt'}`
+    : `${c.mystery ? 'Überraschungsfehler' : scenTitle(c.scenario)} · ${done} von ${b.length} geschafft`;
+  const body = $('#cb-body');
+  if (c.status === 'lobby') { body.innerHTML = `<div class="cb-wait">Im Warteraum: ${b.length} – meldet euch im 3D-Modell an!</div><div class="cb-names">${b.map(r => `<span>${esc(r.name)}</span>`).join('')}</div>`; return; }
+  if (c.status === 'running' && c.started > sNow()) { body.innerHTML = `<div class="cb-count" id="cb-count">${Math.ceil((c.started - sNow()) / 1000)}</div>`; return; }
+  const ranked = b.filter(r => r.solved);
+  const podium = ['finished'].includes(c.status) && ranked.length ? `<div class="podium">${[ranked[1], ranked[0], ranked[2]].map((r, i) => r ? `<div class="p${[2, 1, 3][i]}"><i>${['🥈', '🥇', '🥉'][i]}</i><b>${esc(r.name)}</b><span>${fmtClock(r.time)} · ${'★'.repeat(r.stars)}</span></div>` : '').join('')}</div>` : '';
+  if (c.status === 'cancelled') { body.innerHTML = '<div class="cb-wait">Der Wettkampf wurde abgebrochen.</div>'; return; }
+  body.innerHTML = podium + `<table class="cb"><tbody>${b.slice(0, 14).map(r => `<tr class="${r.solved ? 'done' : 'play'}"><td class="rk">${r.rank ? (['🥇', '🥈', '🥉'][r.rank - 1] || r.rank + '.') : ''}</td><td>${esc(r.name)}</td><td>${esc(r.cls)}</td><td>${rowStatus(r, c)}</td></tr>`).join('')}</tbody></table>`;
+}
+
+// ---------------------------------------------------------------- Ranglisten-Beamer
 const TABS = ['total', 'scen', 'quiz', 'rec'];
 let bTab = 0, bPaused = false, bTimer = null, bRefresh = null, bData = null;
 $('#open-beamer').onclick = async () => {
