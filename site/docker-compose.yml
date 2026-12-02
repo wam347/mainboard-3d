@@ -1,0 +1,8 @@
+services:
+  mainboard3d:
+    build: .
+    image: mainboard3d:latest
+    container_name: mainboard3d
+    ports:
+      - "8080:80"   # links den Port ändern, falls 8080 belegt ist
+    restart: unless-stopped
