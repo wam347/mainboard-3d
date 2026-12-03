@@ -213,6 +213,11 @@ Dann `http://localhost:8080` öffnen. Die Datenbank landet in `server/data/`.
 
 **Cardboard (🥽):** Stereo-Ansicht für Cardboard-Brillen, Handy quer. Kopfbewegung steuert den Blick (beim ersten Mal fragt iOS nach „Bewegung und Ausrichtung“ – erlauben). Mittelpunkt auf ein Bauteil richten und ca. 1,5 s halten (oder Bildschirm/Cardboard-Taste antippen): Bauteile werden aus- bzw. eingebaut, andere Elemente zeigen ihren Namen. Beenden über den Knopf oben in der Mitte. Für echtes Vollbild auf dem iPhone die Seite über „Teilen → Zum Home-Bildschirm“ als App ablegen.
 
+**Meta Quest 3 – Mixed Reality (🥽 Quest MR):** Der Knopf erscheint nur in Browsern mit WebXR (Meta-Quest-Browser). Seite in der Brille öffnen, „Quest MR“ antippen, Zugriff erlauben. Das Mainboard steht dann im echten Raum auf Tischhöhe vor dir (Passthrough), 2-fach vergrößert.
+- **Hände:** Daumen und Zeigefinger zusammen (Pinch) an einem Bauteil = greifen, bewegen, loslassen. In der Nähe eines passenden Steckplatzes rastet es ein (grüne Markierung), sonst wandert es zurück auf die Ablage. Kurzer Pinch = Bauteil bzw. Element darunter anzeigen (Infotafel rechts, mit Übersetzung). Pinch auf der Matte = ganzes Modell verschieben.
+- **Knopfleiste** vor dem Board mit dem Zeigefinger antippen: Ein/Aus (Start-Ablauf läuft auf der Infotafel), − / + Größe, ↺ neu platzieren, alle aus / alle ein, Ende.
+- **Controller** gehen auch: Strahl auf Bauteil richten, Trigger halten und ziehen.
+
 ## Dateien
 ```
 server/server.js         Server: Seite ausliefern, Konten, Ergebnisse, Ranglisten (ohne npm-Pakete)

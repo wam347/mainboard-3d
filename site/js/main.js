@@ -13,6 +13,7 @@ import { initKonfig } from './konfig.js';
 import { initI18n } from './i18n.js';
 import { initMobile } from './mobile.js';
 import { createAR, createCardboard } from './xr.js';
+import { createQuestXR } from './questxr.js';
 import { createCase, CASE_PARK } from './case.js';
 import { createBios, CMOS_DEFAULTS, memInfo, FAN_RPM } from './bios.js';
 import { api, initOnline, isOnline, currentUser, scenarioStart, scenarioEvent, scenarioSolved, attemptStarted, bestFor, resultHTML, fmtTime, activeComp, openReport, examSkip, currentAttempt, pollNow } from './online.js';
@@ -77,7 +78,7 @@ const fill = new THREE.DirectionalLight(0x9fc0ff, 0.5); fill.position.set(30, 20
   const mat = new THREE.Mesh(new THREE.PlaneGeometry(56, 38), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92 }));
   mat.rotation.x = -Math.PI / 2; mat.position.set(17.5, -1.2, 0.5); mat.receiveShadow = true; scene.add(mat);
   const floor = new THREE.Mesh(new THREE.CircleGeometry(160, 64), new THREE.MeshStandardMaterial({ color: 0x0b0e14, roughness: 1 }));
-  floor.rotation.x = -Math.PI / 2; floor.position.y = -1.25; floor.receiveShadow = true; scene.add(floor);
+  floor.rotation.x = -Math.PI / 2; floor.position.y = -1.25; floor.receiveShadow = true; floor.name = 'floor'; scene.add(floor);
   const ab = document.createElement('div'); ab.className = 'tray-label'; ab.textContent = 'ABLAGE (ESD-Matte)';
   const abl = new CSS2DObject(ab); abl.position.set(31.5, -1.1, -16.5); scene.add(abl);
 }
@@ -1257,7 +1258,7 @@ addEventListener('keydown', e => {
 
 // ================================================================ Hinweise
 let toastTimer;
-function toast(msg, kind = 'info') {
+function toast(msg, kind = 'info') { if (window.__qxr?.active) window.__qxr.say(String(msg)); 
   const t = $('#toast'); t.textContent = msg; t.className = 'toast show ' + kind;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 4200);
 }
@@ -1269,7 +1270,7 @@ addEventListener('resize', () => {
 });
 const timer = new THREE.Timer();
 const tmpV = new THREE.Vector3();
-let cardboard = null;
+let cardboard = null, questXR = null;
 function loop() {
   timer.update(); const dt = Math.min(timer.getDelta(), 0.05);
   for (let i = tweens.length - 1; i >= 0; i--) {
@@ -1297,17 +1298,17 @@ function loop() {
     const bx = new THREE.Box3(); pickParts.filter(m => m.userData.id === selBox.userData.id && (!selBox.userData.installed || partById[m.userData.part].slot)).forEach(m => bx.expandByObject(m));
     if (!bx.isEmpty()) selBox.box.copy(bx).expandByScalar(0.15);
   }
-  if (cardboard?.update(dt)) { requestAnimationFrame(loop); return; }
+  if (cardboard?.update(dt)) return;
+  if (questXR?.active) { questXR.update(dt); renderer.render(scene, camera); return; }
   controls.update();
   renderer.render(scene, camera);
   labelRenderer.render(scene, camera);
-  requestAnimationFrame(loop);
 }
 applyLayout(DEFAULT_LAYOUT);
 setStatus('SYSTEM AUS', '');
 setTab('sys');
 $('#loader').classList.add('done');
-loop();
+renderer.setAnimationLoop(loop);
 if (location.hash.startsWith('#lexikon-')) openDetail(location.hash.slice(9));
 initOnline({
   toast,
@@ -1391,7 +1392,53 @@ cardboard = createCardboard({
   toast,
 });
 $('#btn-ar').onclick = () => ar.open();
+// ---------------- Meta Quest: Mixed Reality
+questXR = createQuestXR({
+  renderer, scene, camera, controls, labelEl: labelRenderer.domElement, parts, pickParts, boardPick: board.pick, DATA, toast, partById,
+  select: id => select(id, false), selected: () => selected, powered: () => powered, powerOn: () => powerOn(),
+  strip: () => $('#btn-strip').click(), reset: () => $('#btn-reset').click(),
+  xrMode: on => { const f = scene.getObjectByName('floor'); if (f) f.visible = !on; document.body.classList.toggle('xr-on', on); if (on) deselect(); },
+  dragBegin: p => {
+    if (powered) return 'Erst den PC ausschalten!';
+    const why = p.slot ? canRemove(p) : null; if (why) return why;
+    if (p.slot) { S[p.slot].occupant = null; p.slot = null; onRemoved(p); if (p.type === 'cpu') socketTo(1); refresh(); }
+    return null;
+  },
+  dragTo: (p, pos) => {
+    p.base.quat.slerp(new THREE.Quaternion(), 0.25);
+    p.base.pos.lerp(pos, 0.7);
+    let snap = null, best = 3.2;
+    if (p.base.pos.y < 9) for (const k of compatibleSlots(p)) {
+      if (S[k].occupant) continue;
+      const d = Math.hypot(S[k].pos.x - p.base.pos.x, S[k].pos.z - p.base.pos.z);
+      if (d < best) { best = d; snap = k; }
+    }
+    if (snap) {
+      const sl = S[snap], sz = SNAP_SIZE[p.type];
+      snapMarker.material.color.set(!canInsert(p, snap) ? 0x22c55e : 0xef4444);
+      snapMarker.scale.set(sz[0], 1, sz[1]);
+      snapMarker.position.set(sl.pos.x + (p.type === 'nvme' ? -3.6 : p.type === 'm2hs' ? -4 : 0), 1.3, sl.pos.z);
+      snapMarker.visible = true;
+    } else snapMarker.visible = false;
+    return snap;
+  },
+  dragEnd: (p, snap) => {
+    snapMarker.visible = false; let msg = null;
+    if (snap && !canInsert(p, snap)) insertPart(p, snap);
+    else {
+      if (snap) msg = canInsert(p, snap);
+      p.moving = true;
+      movePart(p, p.tray.pos, p.tray.quat, 0.6, 0.5, () => { p.moving = false; refresh(); });
+      if (p.type === 'cpu') socketTo(0);
+    }
+    refresh(); return msg;
+  },
+});
+window.__qxr = questXR;
+questXR.supported().then(ok => { $('#btn-xr').hidden = !ok; if (ok) document.body.classList.add('has-xr'); });
+$('#btn-xr').onclick = () => questXR.start();
+if (/OculusBrowser|Quest/i.test(navigator.userAgent)) { $('#btn-ar').hidden = true; $('#btn-vr').hidden = true; }
 $('#btn-vr').onclick = () => cardboard.enter();
 initMobile({ onDoubleTap: quickToggle });
 initI18n();
-window.__app = { ar, cardboard, konfig, caseObj, boardFly, screwM2, setCaseMode, get caseMode() { return caseMode; }, get cmos() { return cmos; }, bios, requestSetup, openDetail, parts: partById, slots: S, select, toggle, powerOn, camera, controls, startScenario, SCENARIOS, player, flow, faults, state };
+window.__app = { renderer, get xrHands() { return questXR.hands; }, questXR, ar, cardboard, konfig, caseObj, boardFly, screwM2, setCaseMode, get caseMode() { return caseMode; }, get cmos() { return cmos; }, bios, requestSetup, openDetail, parts: partById, slots: S, select, toggle, powerOn, camera, controls, startScenario, SCENARIOS, player, flow, faults, state };

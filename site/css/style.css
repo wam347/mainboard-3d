@@ -623,3 +623,5 @@ body.vr-on #seq-banner, body.vr-on #comp-banner, body.vr-on .vignette, body.vr-o
 #vr-ui .vr-mid { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #000; }
 #vr-exit { position: absolute; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); padding: 6px 12px; border-radius: 9px; border: 1px solid #fff4; background: rgba(0,0,0,.55); color: #fff; font-size: 13px; }
 #vr-turn { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.85); color: #fff; font-size: 22px; pointer-events: none; }
+
+body.xr-on header.top, body.xr-on .controls, body.xr-on #side, body.xr-on #inspector, body.xr-on #bottom-dock, body.xr-on .hint, body.xr-on #seq-banner, body.xr-on .vignette { display: none !important; }
