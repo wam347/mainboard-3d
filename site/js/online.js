@@ -33,8 +33,24 @@ export const isOnline = () => online;
 export const currentUser = () => me;
 export const myStats = () => stats;
 
+let badgeDefs = [], myBadges = null;
+export const badgeIcon = (id) => badgeDefs.find(b => b.id === id);
+export async function loadBadgeDefs() { try { badgeDefs = (await api('badges')).all; } catch { } }
+async function checkBadges() {
+  if (!online) return;
+  try {
+    const r = await api('badges'); badgeDefs = r.all;
+    const earned = me ? r.earned : [];
+    if (myBadges && me) for (const id of earned) if (!myBadges.includes(id)) { const b = badgeIcon(id); setTimeout(() => toast(`🎖 Neues Abzeichen: ${b.icon} ${b.name} – ${b.desc}`, 'info'), 1500); }
+    myBadges = me ? earned : null;
+  } catch { }
+}
+document.addEventListener('mb3d-check-badges', () => checkBadges().then(renderAccount));
 async function refreshMe() {
+  const was = me?.id;
   try { const r = await api('me'); me = r.user; stats = r.stats; } catch { me = null; stats = null; }
+  if (me?.id !== was) myBadges = null;
+  await checkBadges();
   renderAccount();
   document.dispatchEvent(new CustomEvent('mb3d-user'));
 }
@@ -44,8 +60,20 @@ function renderAccount() {
   if (!me) { el.innerHTML = `<button id="acc-login" class="acc-btn">👤 Anmelden / Registrieren</button>`; $('#acc-login').onclick = () => openAuth('login'); return; }
   el.innerHTML = `<div class="acc-chip"><b>${esc(me.name)}</b><span>${esc(me.cls)} · ${esc(me.year)}</span></div>
     <div class="acc-pts"><span title="Sterne aus Szenarien">★ ${stats?.stars ?? 0}</span><span title="Gesamtpunkte">${stats?.total ?? 0} P.</span></div>
+    <button id="acc-badges" class="acc-btn small" title="Meine Abzeichen">🎖 ${myBadges?.length ?? 0}/${badgeDefs.length}</button>
     <button id="acc-out" class="acc-btn small" title="Abmelden">Abmelden</button>`;
+  $('#acc-badges').onclick = openBadges;
   $('#acc-out').onclick = async () => { await api('logout', {}); await refreshMe(); toast('Abgemeldet.', 'info'); };
+}
+
+function openBadges() {
+  let m = $('#badges');
+  if (!m) { m = document.createElement('section'); m.id = 'badges'; m.className = 'modal'; document.body.appendChild(m); m.onclick = (e) => { if (e.target === m) m.hidden = true; }; }
+  const got = new Set(myBadges || []);
+  m.innerHTML = `<div class="modal-box wide glass"><div class="modal-head"><h2>🎖 Abzeichen <small class="sub">${got.size} von ${badgeDefs.length}</small></h2><button class="close-btn" id="bdg-close">✕</button></div>
+    ${me ? '' : '<p class="q-info">Abzeichen gibt es nur mit Konto (Docker-Version, angemeldet).</p>'}
+    <div class="bdg-grid">${badgeDefs.map(b => `<div class="bdg ${got.has(b.id) ? 'on' : ''}"><span>${b.icon}</span><b>${esc(b.name)}</b><small>${esc(b.desc)}</small></div>`).join('')}</div></div>`;
+  m.hidden = false; $('#bdg-close').onclick = () => m.hidden = true;
 }
 
 // ---------------------------------------------------------------- Anmeldung
@@ -232,7 +260,8 @@ export function boardTable(b, tab, opts = {}) {
   return `<table class="sc-table"><thead><tr>${head.filter(Boolean).map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map((s, i) => {
     if (s[key] !== prev) { rank = i; prev = s[key]; }
     const cells = tab === 'total' ? [s.scenPoints, s.quizPoints, `<b>${s.total}</b>`] : tab === 'scen' ? [`<span class="stars">★</span> <b>${s.stars}</b>`, s.solved, s.scenPoints] : [`<b>${s.quizCorrect}</b>`, s.quizTopics, s.quizPoints];
-    return `<tr class="${s.id === b.me ? 'me' : ''}"><td class="rk">${medal(rank)}</td><td>${esc(s.name)}</td>${showCls ? `<td>${esc(s.cls)}</td>` : ''}${cells.map(c => `<td>${c}</td>`).join('')}</tr>`;
+    const bd = (s.badges || []).map(id => badgeIcon(id)).filter(Boolean).map(x => `<i title="${esc(x.name)}">${x.icon}</i>`).join('');
+    return `<tr class="${s.id === b.me ? 'me' : ''}"><td class="rk">${medal(rank)}</td><td>${esc(s.name)}${bd ? ` <span class="bdg-mini">${bd}</span>` : ''}</td>${showCls ? `<td>${esc(s.cls)}</td>` : ''}${cells.map(c => `<td>${c}</td>`).join('')}</tr>`;
   }).join('')}</tbody></table>`;
 }
 export function recordsHTML(b) {

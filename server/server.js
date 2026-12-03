@@ -16,7 +16,7 @@ const DB_PATH = process.env.DB_PATH || path.join(__dirname, 'data', 'mainboard3d
 const STAR_POINTS = +(process.env.STAR_POINTS || 10);
 const QUIZ_POINTS = +(process.env.QUIZ_POINTS || 2);
 const MIN_SOLVE_SECONDS = 5;
-const SCENARIOS = ['build', 'ram', 'cmos', 'nogfx', 'bios', 'boot', 'heat', 'eps', 'channel', 'gpuslot', 'psu', 'fpanel', 'short', 'pins', 'fan', 'bootorder', 'clrcmos', 'win11', 'vm', 'xmp', 'noise', 'legacy', 'mystery'];
+const SCENARIOS = ['build', 'ram', 'cmos', 'nogfx', 'bios', 'boot', 'heat', 'eps', 'channel', 'gpuslot', 'psu', 'fpanel', 'short', 'pins', 'fan', 'bootorder', 'clrcmos', 'win11', 'vm', 'xmp', 'noise', 'legacy', 'case', 'mystery'];
 const MYSTERY_POOL = ['ram', 'cmos', 'nogfx', 'boot', 'heat', 'eps', 'channel', 'gpuslot', 'psu', 'fpanel', 'short', 'pins', 'fan', 'bootorder', 'clrcmos'];
 const MIX_SIZE = 15;
 
@@ -119,7 +119,7 @@ function limited(ip) {
 }
 
 // ---------------------------------------------------------------- HTTP
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8', '.pdf': 'application/pdf' };
 function send(res, code, obj, headers = {}) {
   const body = JSON.stringify(obj);
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers });
@@ -165,7 +165,7 @@ function standings(where = '1=1', params = []) {
   const map = new Map(users.map(u => [u.id, { id: u.id, name: display(u), cls: u.class_name, year: u.year, classId: u.class_id, stars: 0, solved: 0, quizCorrect: 0, quizTopics: 0, scen: {}, quiz: {} }]));
   for (const r of sc) { const m = map.get(r.user_id); m.stars += r.stars || 0; if (r.stars > 0) m.solved++; m.scen[r.scenario] = { stars: r.stars, best: r.best }; }
   for (const r of qz) { const m = map.get(r.user_id); m.quizCorrect += r.best || 0; m.quizTopics++; m.quiz[r.topic] = { best: r.best, total: r.total }; }
-  for (const m of map.values()) { m.scenPoints = m.stars * STAR_POINTS; m.quizPoints = m.quizCorrect * QUIZ_POINTS; m.total = m.scenPoints + m.quizPoints; }
+  for (const m of map.values()) { m.scenPoints = m.stars * STAR_POINTS; m.quizPoints = m.quizCorrect * QUIZ_POINTS; m.total = m.scenPoints + m.quizPoints; m.badges = badgesFor(m.id); }
   return [...map.values()];
 }
 function scenarioRecords(where = '1=1', params = []) {
@@ -590,6 +590,70 @@ route('PATCH', '/api/admin/reports/:id', (req, res, b, q, m) => {
   send(res, 200, { ok: true });
 }, 'admin');
 
+
+// ---------------------------------------------------------------- Abzeichen
+const REAL_SCEN = SCENARIOS.filter(s => s !== 'mystery');
+const BIOS_SCEN = ['bootorder', 'clrcmos', 'win11', 'vm', 'xmp', 'noise', 'legacy'];
+const POWER_SCEN = ['psu', 'eps', 'fpanel', 'short'];
+export const BADGES = [
+  { id: 'start', icon: '🔧', name: 'Erste Reparatur', desc: 'Das erste Szenario gelöst.' },
+  { id: 'builder', icon: '🧱', name: 'Baumeister', desc: 'Den Grundaufbau geschafft.' },
+  { id: 'case', icon: '🖥', name: 'Gehäuse-Profi', desc: 'Einen PC komplett ins Gehäuse eingebaut.' },
+  { id: 'hunter', icon: '🔍', name: 'Fehlerjäger', desc: '10 verschiedene Szenarien gelöst.' },
+  { id: 'master', icon: '🏆', name: 'Werkstattmeister', desc: 'Alle Szenarien gelöst.' },
+  { id: 'stars', icon: '⭐', name: 'Ohne Spickzettel', desc: '5 Szenarien mit 3 Sternen (ohne Hinweis) gelöst.' },
+  { id: 'fast', icon: '⚡', name: 'Blitzschnell', desc: 'Einen Fehler in unter 60 Sekunden gefunden und behoben.' },
+  { id: 'first', icon: '🥇', name: 'Erstlöser', desc: 'Als Erste/r der Klasse ein Szenario gelöst.' },
+  { id: 'detective', icon: '🎲', name: 'Detektiv', desc: '3 Überraschungsfehler gelöst.' },
+  { id: 'bios', icon: '⚙', name: 'BIOS-Kenner', desc: 'Alle BIOS-Szenarien gelöst (Bootreihenfolge, Clear CMOS, Windows 11, VT-x, XMP, Lüfter, CSM).' },
+  { id: 'power', icon: '🔌', name: 'Stromexperte', desc: 'Alle Strom-Szenarien gelöst (Netzteil, 8-Pin, Einschalter, Kurzschluss).' },
+  { id: 'quiz100', icon: '🧠', name: 'Quiz-Ass', desc: 'Ein Quiz (mind. 8 Fragen) ohne Fehler.' },
+  { id: 'topics', icon: '📚', name: 'Allwissend', desc: 'Zu jedem Quiz-Thema ein Quiz gemacht.' },
+  { id: 'reporter', icon: '📝', name: 'Dokumentar', desc: '5 Reparaturberichte geschrieben.' },
+  { id: 'advisor', icon: '🛒', name: 'IT-Berater', desc: 'Eine PC-Konfiguration abgegeben: fehlerfrei, im Budget, alle Kundenwünsche erfüllt.' },
+  { id: 'champion', icon: '🏁', name: 'Champion', desc: 'Einen Wettkampf gewonnen.' },
+  { id: 'exam', icon: '🎓', name: 'Prüfling', desc: 'Eine Prüfung vollständig bearbeitet.' },
+];
+function badgesFor(uid) {
+  const u = q1('SELECT class_id FROM users WHERE id = ?', uid); if (!u) return [];
+  const att = qa('SELECT id, scenario, actual, stars, duration, solved, comp_id FROM attempts WHERE user_id = ? AND solved IS NOT NULL AND valid = 1', uid);
+  const real = new Set(att.map(a => a.scenario === 'mystery' ? a.actual : a.scenario).filter(Boolean));
+  const has = (list) => list.every(x => real.has(x));
+  const threeStar = new Set(att.filter(a => a.stars === 3).map(a => a.scenario)).size;
+  const got = new Set();
+  if (att.length) got.add('start');
+  if (real.has('build')) got.add('builder');
+  if (real.has('case')) got.add('case');
+  if (real.size >= 10) got.add('hunter');
+  if (has(REAL_SCEN)) got.add('master');
+  if (threeStar >= 5) got.add('stars');
+  if (att.some(a => !['build', 'case'].includes(a.scenario) && a.duration != null && a.duration < 60000 && a.stars > 0)) got.add('fast');
+  if (att.filter(a => a.scenario === 'mystery').length >= 3) got.add('detective');
+  if (has(BIOS_SCEN)) got.add('bios');
+  if (has(POWER_SCEN)) got.add('power');
+  // Erstlöser in der Klasse
+  const firsts = qa(`SELECT a.scenario, MIN(a.solved) AS t FROM attempts a JOIN users x ON x.id = a.user_id WHERE x.class_id = ? AND a.solved IS NOT NULL AND a.valid = 1 GROUP BY a.scenario`, u.class_id);
+  if (firsts.some(f => att.some(a => a.scenario === f.scenario && a.solved === f.t))) got.add('first');
+  const qz = qa('SELECT topic, correct, total FROM quiz_attempts WHERE user_id = ? AND finished IS NOT NULL', uid);
+  if (qz.some(q => q.total >= 8 && q.correct === q.total)) got.add('quiz100');
+  if (Object.keys(TOPICS).filter(t => t !== 'mix').every(t => qz.some(q => q.topic === t))) got.add('topics');
+  if ((q1("SELECT COUNT(*) AS n FROM reports WHERE user_id = ? AND length(coalesce(symptom,'') || coalesce(cause,'') || coalesce(action,'')) > 30", uid)?.n || 0) >= 5) got.add('reporter');
+  if (q1('SELECT 1 FROM konfig_subs WHERE user_id = ? AND auto >= 10', uid)) got.add('advisor');
+  for (const a of att.filter(x => x.comp_id)) {
+    const c = q1("SELECT kind, status FROM competitions WHERE id = ?", a.comp_id);
+    if (c?.kind === 'comp' && c.status === 'finished') {
+      const best = q1('SELECT MIN(duration) AS d FROM attempts WHERE comp_id = ? AND solved IS NOT NULL', a.comp_id);
+      if (best && a.duration === best.d) got.add('champion');
+    }
+  }
+  if (q1("SELECT 1 FROM comp_entries e JOIN competitions c ON c.id = e.comp_id WHERE e.user_id = ? AND c.kind = 'exam' AND e.finished IS NOT NULL", uid)) got.add('exam');
+  return BADGES.filter(b => got.has(b.id)).map(b => b.id);
+}
+route('GET', '/api/badges', (req, res) => {
+  const u = currentUser(req);
+  send(res, 200, { all: BADGES, earned: u ? badgesFor(u.id) : [] });
+});
+
 // ---------------------------------------------------------------- PC-Konfigurator
 const CATALOG_DEFAULT_PATH = path.join(SITE, 'data', 'catalog.json');
 function catalog() {
@@ -735,6 +799,18 @@ const server = http.createServer(async (req, res) => {
         return await r.fn(req, res, body, Object.fromEntries(url.searchParams), m.groups || {});
       }
       return err(res, 404, 'unbekannte Adresse');
+    }
+    // Handbuch: /handbuch/<datei>.pdf – gesucht in site/handbuch, im Projektordner und im Datenordner
+    if (url.pathname === '/api-manual' || url.pathname.startsWith('/handbuch/')) {
+      const name = path.basename(decodeURIComponent(url.pathname));
+      const dirs = [path.join(SITE, 'handbuch'), path.join(SITE, '..', 'handbuch'), path.resolve(SITE, '..'), path.join(path.dirname(DB_PATH), 'handbuch'), path.dirname(DB_PATH)];
+      const pdfs = (d) => { try { return fs.readdirSync(d).filter(f => f.toLowerCase().endsWith('.pdf')); } catch { return []; } };
+      let hit = null;
+      for (const d of dirs) { const list = pdfs(d); const f = list.find(x => x === name) || (name === 'handbuch.pdf' ? list.find(x => /b760|handbuch|manual|man-/i.test(x)) : null); if (f) { hit = path.join(d, f); break; } }
+      if (!hit) { res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Handbuch nicht gefunden'); }
+      res.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Disposition': `inline; filename="${path.basename(hit)}"` });
+      if (req.method === 'HEAD') return res.end();
+      return fs.createReadStream(hit).pipe(res);
     }
     // statische Dateien
     let p = decodeURIComponent(url.pathname);

@@ -210,7 +210,7 @@ export function initKonfig({ api, getUser, toast, onBuild3D }) {
       try {
         const r = await api('konfig/submit', { order: orderId, chosen: st.chosen, variants: st.variants, crit: st.crit, scores: st.scores, reason: st.reason });
         toast(`Abgegeben! Vorbewertung: ${r.auto} von 10 Punkten.`, 'info');
-        mine = await api('konfig/mine'); render();
+        mine = await api('konfig/mine'); render(); document.dispatchEvent(new Event('mb3d-check-badges'));
       } catch (e) { msg.textContent = e.message; }
     });
   }

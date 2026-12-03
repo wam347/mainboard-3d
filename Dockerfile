@@ -2,6 +2,7 @@ FROM node:22-alpine
 WORKDIR /app
 COPY server/ ./server/
 COPY site/ ./site/
+COPY handbuch/ *.pdf ./handbuch/
 ENV PORT=8080 \
     DB_PATH=/data/mainboard3d.db \
     SITE_DIR=/app/site \

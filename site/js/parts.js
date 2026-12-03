@@ -145,7 +145,10 @@ export function buildNVMe(n = 1) {
   const lbl = texTopBox(2.0, 0.01, 1.9, M.plasticWhite, labelTexture(['NVMe SSD ' + (n === 1 ? '1 TB' : '512 GB'), 'M.2 2280', 'PCIe 4.0 x4'], { w: 256, h: 256, bar: '#3b82f6' }), { metalness: 0 });
   lbl.position.set(-7.0, 0.05, 0); g.add(lbl);
   const notch = box(0.4, 0.09, 0.4, M.brass); notch.position.set(-7.45, 0.03, 0); g.add(notch);
-  const screw = cyl(0.25, 0.12, M.steelDark, 16); screw.position.set(-7.45, 0.1, 0); g.add(screw);
+  const screw = new THREE.Group(); screw.position.set(-7.45, 0.1, 0); g.add(screw);
+  const sh = cyl(0.28, 0.12, M.steelDark, 16); screw.add(sh);
+  const x1 = box(0.36, 0.03, 0.06, M.plastic); x1.position.y = 0.07; screw.add(x1); const x2 = box(0.06, 0.03, 0.36, M.plastic); x2.position.y = 0.07; screw.add(x2);
+  g.userData.screw = screw;
   return g;
 }
 

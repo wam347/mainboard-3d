@@ -9,6 +9,9 @@ Alles läuft offline im Schulnetz. Ein einziger Container: Node.js liefert die S
 - **Datenfluss:** 24 Busse, 7 Datenwege (z. B. USB-Stick → RAM)
 - **23 Lernszenarien** mit neutralen Titeln (Grundaufbau, defekter RAM, CMOS leer, BIOS-Update, Netzteil, Front-Panel, Kurzschluss, Sockel-Pins, CPU-Lüfter, Bootreihenfolge, Clear CMOS, Windows 11, VT-x, XMP, Lüfterkurve, CSM/Legacy, Überraschungsfehler …)
 - **BIOS-Setup-Simulation:** UEFI-Menü mit Tastatur (← → ↑ ↓, Enter, +/−, F7, F10, Esc), erreichbar mit **Entf** beim Start
+- **Gehäuse-Modus:** ATX-Gehäuse mit Abstandsbolzen, I/O-Blende, Netzteil, Slotblenden, Schrauben (Board, Netzteil, Grafikkarte, M.2), Front-Panel-Kabel und Glas-Seitenteil
+- **Abzeichen:** 17 Abzeichen für Schüler (z. B. Fehlerjäger, BIOS-Kenner, Gehäuse-Profi, Quiz-Ass, IT-Berater)
+- **Handbuch-Knopf:** öffnet das Original-Handbuch (lokale PDF oder GIGABYTE-Webseite)
 - **PC-Konfigurator:** Kundenaufträge mit Budget, Teilekatalog mit Richtpreisen, Kompatibilitätsprüfung, Varianten A/B/C, gewichtete Entscheidungsmatrix, Abgabe mit Begründung, Bewertung durch die Lehrkraft, Aufbau im 3D-Modell
 - **Diagnose-Werkzeuge:** Multimeter, Netzteiltester, F_PANEL überbrücken, Board-Unterseite, Sockel-Lupe, BIOS-Setup, Clear CMOS, Pieptöne
 - **Reparaturbericht** (Symptom, Diagnose, Maßnahme, Test) nach jedem gelösten Szenario
@@ -100,6 +103,29 @@ die Uhr läuft aber ab dem gemeinsamen Start.
 - Lehrer-Ansicht: **Konfigurator-Abgaben** (alle Varianten, Prüfergebnisse, Matrix, Begründung → Punkte und Kommentar; die Schüler sehen beides)
   und **Teilekatalog & Richtpreise** (Preise, Budgets, Teile aus-/einblenden; neue Teile und Aufträge über „JSON bearbeiten“;
   Administratoren können auf die mitgelieferte Liste zurücksetzen). Die mitgelieferten Preise sind gerundete Richtwerte (Stand 12/2026).
+
+## Gehäuse-Modus
+- Knopf **🖥 Gehäuse** (oder Szenario **„Umzug ins neue Gehäuse“**). Das Gehäuse liegt auf der Seite, das Seitenteil ist ab – wie in der Werkstatt.
+- **Gelbe Ringe** = freie Gewinde für Abstandsbolzen (anklicken: Bolzen setzen/entfernen). Nur 6 Gewinde liegen unter Montagelöchern des Boards –
+  ein Bolzen an einer anderen Stelle verursacht einen Kurzschluss. Im Info-Fenster des Gehäuses: „Abstandsbolzen mit dem Board vergleichen“.
+- Info-Fenster **I/O-Blende** und **Netzteil** (anklicken): einsetzen, Netzteil mit 4 Schrauben befestigen.
+- Info-Fenster **Gehäuse**: Mainboard einsetzen/ausbauen (vorher I/O-Blende!), Front-Panel-Kabel, Seitenteil, Checkliste.
+- **Grüne Ringe** = hier fehlt eine Schraube (Mainboard 6×, Grafikkarte am Slotblech 2×, M.2-SSD). Anklicken schraubt rein bzw. wieder raus.
+- **Slotblenden** an der Rückwand anklicken, um sie zu entfernen – eine Grafikkarte braucht zwei.
+- **M.2-SSDs** stecken nach dem Einsetzen schräg und werden erst erkannt, wenn sie festgeschraubt sind (in M2A_CPU hält auch der M.2-Kühlkörper die SSD).
+  Das gilt auch außerhalb des Gehäuse-Modus.
+- Die Stromkabel (24-Pin, 8-Pin) kommen im Gehäuse-Modus vom eingebauten Netzteil.
+
+## Abzeichen
+Werden automatisch vergeben und sind sofort sichtbar (Knopf 🎖 neben dem Namen, kleine Symbole in der Bestenliste, Spalte in der Lehrer-Ansicht):
+🔧 Erste Reparatur · 🧱 Baumeister · 🖥 Gehäuse-Profi · 🔍 Fehlerjäger (10 Szenarien) · 🏆 Werkstattmeister (alle) · ⭐ Ohne Spickzettel (5 × 3 Sterne) ·
+⚡ Blitzschnell (< 60 s) · 🥇 Erstlöser in der Klasse · 🎲 Detektiv (3 Überraschungsfehler) · ⚙ BIOS-Kenner · 🔌 Stromexperte · 🧠 Quiz-Ass (100 %) ·
+📚 Allwissend (alle Quiz-Themen) · 📝 Dokumentar (5 Berichte) · 🛒 IT-Berater (Konfigurator 10/10) · 🏁 Champion (Wettkampf gewonnen) · 🎓 Prüfling.
+
+## Handbuch
+Der Knopf **📘 Handbuch** öffnet eine lokale PDF, wenn eine da ist, sonst das Online-Handbuch von GIGABYTE.
+Die PDF (z. B. `GIGABYTE_B760_52757_MAN-EN.pdf`) einfach in den Ordner `mainboard-3d/` oder `mainboard-3d/handbuch/` legen und das Image neu bauen.
+Alternativ in den Docker-Datenordner (`/data` bzw. `/data/handbuch`) kopieren – dann ist kein Neubau nötig.
 
 ## Schülerkonten
 - Registrierung mit Klassencode, Vorname, erstem Buchstaben des Nachnamens und Passwort.

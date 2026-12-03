@@ -1,0 +1,3 @@
+Hier das Handbuch des Mainboards als PDF ablegen, z. B. GIGABYTE_B760_52757_MAN-EN.pdf.
+Der Knopf "Handbuch" im 3D-Modell öffnet dann diese Datei (sonst das Online-Handbuch von GIGABYTE).
+Der Dateiname ist egal, solange er auf .pdf endet und "B760", "MAN" oder "manual" enthält.

@@ -1005,6 +1005,82 @@
     ]
    ],
    "tip": "Vor dem Einbau die Bolzen im Gehäuse mit den Löchern im Mainboard vergleichen. Überzählige Bolzen entfernen."
+  },
+  "case": {
+   "title": "PC-Gehäuse (ATX-Midi-Tower)",
+   "subtitle": "liegend, Seitenteil abgenommen",
+   "cat": "board",
+   "desc": "Das Gehäuse hält alle Teile, führt die Luft (vorne/oben rein, hinten raus) und schirmt elektromagnetisch ab. Das Mainboard wird auf Abstandsbolzen geschraubt, damit die Lötstellen auf der Unterseite das Blech nicht berühren. Zum Einbauen legt man das Gehäuse auf die Seite.",
+   "specs": [
+    [
+     "Formfaktor",
+     "ATX, Micro-ATX"
+    ],
+    [
+     "Montage",
+     "Abstandsbolzen + Schrauben (6–9 Stück je nach Board)"
+    ],
+    [
+     "Erdung",
+     "über die Schrauben und die I/O-Blende"
+    ]
+   ],
+   "tip": "Reihenfolge: Abstandsbolzen prüfen → I/O-Blende → Netzteil → Mainboard (vorher mit CPU, Kühler, RAM, SSD bestückt) → Grafikkarte → Kabel → Seitenteil."
+  },
+  "psu": {
+   "title": "ATX-Netzteil",
+   "subtitle": "650 W, 80 PLUS Gold",
+   "cat": "power",
+   "desc": "Das Netzteil wandelt 230 V Wechselspannung in 12 V, 5 V und 3,3 V Gleichspannung um. Es sitzt unten hinten im Gehäuse, der Lüfter saugt meist von unten an. Befestigt wird es mit 4 Schrauben an der Rückwand.",
+   "specs": [
+    [
+     "Spannungen",
+     "+12 V, +5 V, +3,3 V, −12 V, +5 V Standby"
+    ],
+    [
+     "Stecker",
+     "24-Pin (Mainboard), 8-Pin EPS (CPU), PCIe (Grafikkarte), SATA"
+    ],
+    [
+     "Wirkungsgrad",
+     "80 PLUS Gold: mind. 87–90 %"
+    ]
+   ],
+   "tip": "Netzteile nie öffnen – die Kondensatoren können auch nach dem Ausstecken noch gefährliche Spannung haben."
+  },
+  "ioshield": {
+   "title": "I/O-Blende",
+   "subtitle": "Blech für die Anschlüsse hinten",
+   "cat": "io",
+   "desc": "Die I/O-Blende passt genau zu den Anschlüssen des Mainboards. Sie wird VOR dem Mainboard von innen in die Rückwand gedrückt. Sie verbindet das Board mit dem Gehäuse (Erdung, Abschirmung) und hält Staub fern.",
+   "specs": [
+    [
+     "Einbau",
+     "vor dem Mainboard, von innen eindrücken"
+    ],
+    [
+     "Federlaschen",
+     "dürfen nicht in die Buchsen ragen"
+    ]
+   ],
+   "tip": "Wer die Blende vergisst, muss das Board wieder ausbauen – ein Klassiker."
+  },
+  "slotcover": {
+   "title": "Slotblende",
+   "subtitle": "Blech an der Rückwand",
+   "cat": "pcie",
+   "desc": "Für jede Erweiterungskarte gibt es eine Öffnung in der Rückwand. Nicht benutzte Öffnungen sind mit Slotblenden verschlossen. Für eine Grafikkarte mit zwei Slots werden die zwei Blenden auf Höhe von PCIEX16 entfernt. Die Karte wird danach am Slotblech festgeschraubt.",
+   "specs": [
+    [
+     "Breite",
+     "ca. 2 cm je Slot"
+    ],
+    [
+     "Grafikkarte",
+     "meist 2–3 Slots breit"
+    ]
+   ],
+   "tip": "Klick auf eine Blende: entfernen bzw. wieder einsetzen."
   }
  }
 }

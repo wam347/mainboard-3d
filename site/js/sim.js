@@ -55,7 +55,10 @@ export function bootSteps(s) {
     buses: dev, led: 'VGA', focus: s.gpuSlot ? 'gpu' : 'io', errBuses: ['display'],
     err: !s.gpuSlot && !igpu ? 'VGA-LED bleibt an: Es wurde keine Grafikausgabe gefunden.' : null,
     beep: !s.gpuSlot && !igpu ? 'LKK' : null,
-    warn: s.gpuSlot && s.gpuSlot !== 'pcie16' ? 'Die Grafikkarte steckt in einem x1-Steckplatz am Chipsatz – sie läuft nur mit ca. 1 GB/s statt 64 GB/s.' : null });
+    warn: [s.gpuSlot && s.gpuSlot !== 'pcie16' ? 'Die Grafikkarte steckt in einem x1-Steckplatz am Chipsatz – sie läuft nur mit ca. 1 GB/s statt 64 GB/s.' : '',
+      s.looseM2 ? `${s.looseM2 === 1 ? 'Eine M.2-SSD wird' : 'Zwei M.2-SSDs werden'} nicht erkannt: Sie sitzt schräg im Steckplatz (nicht festgeschraubt).` : '',
+      s.caseMode && s.case.inCase && s.case.boardScrews < s.case.boardScrewsMax ? 'Das Mainboard ist nicht vollständig festgeschraubt – es kann sich beim Einstecken durchbiegen.' : '',
+      s.caseMode && s.gpuSlot && s.case.inCase && !s.case.gpuScrewed ? 'Die Grafikkarte ist nicht am Slotblech festgeschraubt – sie kann aus dem Slot kippen.' : ''].filter(Boolean).join(' ') || null });
   const cmosBad = !s.bat || s.cmosEmpty;
   add({ id: 'cmos', title: 'Einstellungen aus dem CMOS laden',
     desc: 'Datum, Uhrzeit und die BIOS-Einstellungen (z. B. die Bootreihenfolge) liegen im CMOS-Speicher des Chipsatzes. Die Batterie hält sie, wenn der PC vom Strom getrennt ist.',
@@ -164,7 +167,7 @@ export const SCENARIOS = [
       ['CPU-Kühler montieren', s => s.cooler],
       ['2 RAM-Module in DDR5_A2 und DDR5_B2', s => s.ram.length === 2 && s.ram.includes('A2') && s.ram.includes('B2')],
       ['NVMe-SSD in M2A_CPU', s => s.boot.includes('m2a')],
-      ['M.2-Kühlkörper montieren', s => s.hs],
+      ['M.2-Kühlkörper montieren (hält die SSD fest)', s => s.hs],
       ['CMOS-Batterie einsetzen', s => s.bat],
       ['8-Pin CPU-Strom anschließen', s => s.eps],
       ['24-Pin Hauptstrom anschließen (zuletzt!)', s => s.atx],
@@ -390,6 +393,25 @@ export const SCENARIOS = [
     hints: ['Taucht der USB-Stick in der Bootreihenfolge überhaupt auf? Was ist an einem alten DOS-Programm anders als an Windows 11?', 'Alte Programme starten im Legacy-Modus (BIOS/MBR). Dafür braucht das UEFI das Kompatibilitätsmodul CSM.', 'CSM geht nur ohne Secure Boot. Danach den Stick über „Boot Override“ (Save & Exit) einmalig starten.'],
     solution: 'Das Prüfprogramm startet nur im Legacy-Modus. Boot → Secure Boot = Disabled, dann CSM Support = Enabled, speichern. Jetzt erscheint der Stick; über Save & Exit → Boot Override einmalig davon starten. Danach CSM wieder aus und Secure Boot wieder an – sonst ist Windows weniger geschützt.',
     goal: (s, ok) => ok && s.bootSlot === 'usb',
+  },
+  {
+    id: 'case', level: 2, title: 'Umzug ins neue Gehäuse',
+    story: 'Ein Kunde hat sein Mainboard schon mit CPU, Kühler, RAM und SSD bestückt. Jetzt soll alles in ein neues Gehäuse – mit Netzteil und Grafikkarte. Im Gehäuse stecken schon ein paar Abstandsbolzen vom Vorbesitzer.',
+    layout: { ...DEFAULT_LAYOUT, atx24: null, eps8: null, gpu: null }, cpu: 'i5-13400F', faults: {}, caseMode: true,
+    caseCfg: { standoff: [true, false, false, true, false, false, true, false, false] },
+    tasks: [
+      ['Abstandsbolzen nur unter die 6 Montagelöcher', s => s.case.standoffsOk && !s.case.wrongStandoff],
+      ['I/O-Blende einsetzen', s => s.case.io],
+      ['Netzteil einbauen und festschrauben', s => s.case.psuReady],
+      ['Mainboard einsetzen und mit 6 Schrauben befestigen', s => s.case.inCase && s.case.boardScrews === s.case.boardScrewsMax],
+      ['Grafikkarte in PCIEX16 und am Slotblech festschrauben', s => s.gpuSlot === 'pcie16' && s.case.gpuScrewed],
+      ['24-Pin, 8-Pin und Front-Panel anschließen', s => s.atx && s.eps && s.case.fp],
+      ['Seitenteil montieren', s => s.case.side],
+      ['PC startet ohne Fehler', (s, ok) => ok],
+    ],
+    hints: ['Vergleiche die Bolzen im Gehäuse mit den Löchern im Mainboard (Info-Fenster des Gehäuses). Gelbe Ringe = freie Gewinde, anklicken setzt/entfernt einen Bolzen.', 'Reihenfolge: Bolzen → I/O-Blende → Netzteil → Mainboard → Schrauben → Slotblenden raus → Grafikkarte → Kabel → Seitenteil.', 'Der i5-13400F hat keine Grafik – ohne Grafikkarte bleibt der Bildschirm schwarz. Die Karte belegt zwei Slots: zwei Slotblenden entfernen.'],
+    solution: 'Ein Bolzen des Vorbesitzers sitzt an einer Stelle ohne Montageloch → entfernen (sonst Kurzschluss). Die fehlenden Bolzen unter allen 6 Löchern setzen. I/O-Blende eindrücken, Netzteil einsetzen und mit 4 Schrauben befestigen, Mainboard einsetzen und mit 6 Schrauben festziehen. Zwei Slotblenden entfernen, Grafikkarte in PCIEX16 stecken und festschrauben. 24-Pin, 8-Pin und Front-Panel anschließen, Seitenteil montieren, testen.',
+    goal: (s, ok) => ok && s.case.standoffsOk && !s.case.wrongStandoff && s.case.io && s.case.psuReady && s.case.boardScrews === s.case.boardScrewsMax && s.gpuSlot === 'pcie16' && s.case.gpuScrewed && s.case.fp && s.case.side,
   },
   {
     id: 'mystery', level: 3, title: 'Überraschungsfehler',

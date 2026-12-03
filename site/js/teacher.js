@@ -1,6 +1,6 @@
 // Lehrer-Ansicht: Konten, Klassen, Schüler, Wettkampf, Export, Beamer
 import { SCENARIOS } from './sim.js';
-import { boardTable, recordsHTML, fmtTime } from './online.js';
+import { boardTable, recordsHTML, fmtTime, loadBadgeDefs, badgeIcon } from './online.js';
 import { evaluate, SLOTS, specLine } from './konfig-rules.js';
 
 const $ = (s) => document.querySelector(s);
@@ -33,6 +33,7 @@ async function boot() {
   renderTaskPicker();
   if (me.isAdmin) await loadTeachers();
   await loadClasses();
+  await loadBadgeDefs();
   await loadStudents();
   await initKonfigAdmin();
   await loadComps();
@@ -102,8 +103,8 @@ async function loadStudents() {
   const cid = $('#st-class').value;
   $('#csv').href = 'api/admin/export.csv' + (cid ? '?classId=' + cid : '');
   const list = (await api('admin/students' + (cid ? '?classId=' + cid : ''))).sort((a, b) => b.total - a.total);
-  $('#students').innerHTML = list.length ? `<table class="t"><thead><tr><th>Name</th><th>Klasse</th><th>Sterne</th><th>gelöst</th><th>Quiz richtig</th><th>Punkte</th><th>letzte Anmeldung</th><th></th></tr></thead><tbody>
-    ${list.map(s => `<tr><td><b>${esc(s.name)}</b></td><td>${esc(s.cls)}</td><td>★ ${s.stars}</td><td>${s.solved} / ${SCENARIOS.length}</td><td>${s.quizCorrect}</td><td><b>${s.total}</b></td><td class="muted">${dt(s.lastLogin)}</td>
+  $('#students').innerHTML = list.length ? `<table class="t"><thead><tr><th>Name</th><th>Klasse</th><th>Sterne</th><th>gelöst</th><th>Quiz richtig</th><th>Punkte</th><th>Abzeichen</th><th>letzte Anmeldung</th><th></th></tr></thead><tbody>
+    ${list.map(s => `<tr><td><b>${esc(s.name)}</b></td><td>${esc(s.cls)}</td><td>★ ${s.stars}</td><td>${s.solved} / ${SCENARIOS.length}</td><td>${s.quizCorrect}</td><td><b>${s.total}</b></td><td>${(s.badges || []).map(id => badgeIcon(id)).filter(Boolean).map(b => `<span title="${esc(b.name)}: ${esc(b.desc)}">${b.icon}</span>`).join('') || '<span class="muted">–</span>'}</td><td class="muted">${dt(s.lastLogin)}</td>
       <td><button class="t-btn sm" data-act="det" data-id="${s.id}">Ergebnisse</button> <button class="t-btn sm" data-act="pw" data-id="${s.id}">Passwort</button> <button class="t-btn sm warn" data-act="del" data-id="${s.id}">Löschen</button></td></tr>`).join('')}
     </tbody></table>` : '<p class="muted">Noch niemand registriert.</p>';
   $('#students').querySelectorAll('button').forEach(b => b.onclick = async () => {
