@@ -78,9 +78,31 @@ export const QUIZ = [
   { id: 'd3', topic: 'diag', q: 'Was ist eine Minimalkonfiguration?', o: ['PC ohne Gehäuse', 'nur die zum Start nötigen Teile', 'PC mit 4 GB RAM', 'Windows im abgesicherten Modus'], c: 1, why: 'Netzteil, Board, CPU + Kühler, 1 RAM-Modul (ggf. Grafik).' },
   { id: 'd4', topic: 'diag', q: 'PC geht nach Sekunden aus. Häufige Ursache?', o: ['falsches Hintergrundbild', 'Kühler fehlt / Überhitzung', 'zu viel RAM', 'USB-Stick steckt'], c: 1, why: 'THERMTRIP schützt die CPU.' },
   { id: 'd5', topic: 'diag', q: 'Was tust du VOR dem Arbeiten am offenen PC?', o: ['Lüfter abkleben', 'Netzstecker ziehen, ESD-Schutz nutzen', 'BIOS updaten', 'RAM übertakten'], c: 1, why: 'Sicherheit und Schutz vor elektrostatischer Entladung.' },
+  // ---------------- Einbau ins Gehäuse
+  { id: 'g1', topic: 'case', q: 'Wo dürfen Abstandsbolzen gesetzt werden?', o: ['in jedes Loch des Gehäuses', 'nur unter den Montagelöchern des Mainboards', 'nur in die vier Ecken', 'gar nicht, das Board liegt direkt auf'], c: 1, why: 'Ein Bolzen ohne passendes Montageloch berührt die Rückseite der Platine → Kurzschluss.' },
+  { id: 'g2', topic: 'case', q: 'Welche Lüfter-Anordnung ist üblich?', o: ['Front raus, Heck rein', 'Front rein, Heck und Deckel raus', 'alle rein', 'alle raus'], c: 1, why: 'Kühle Luft vorne hinein, warme Luft hinten/oben hinaus – warme Luft steigt nach oben.' },
+  { id: 'g3', topic: 'case', q: 'Eine neue Grafikkarte: Lüfter stehen, VGA-LED leuchtet. Was fehlt am wahrscheinlichsten?', o: ['CMOS-Batterie', 'PCIe-Stromkabel', 'SATA-Kabel', 'Front-Panel-Kabel'], c: 1, why: 'Der Steckplatz liefert nur 75 W, die Karte braucht ihren Zusatzstrom.' },
+  { id: 'g4', topic: 'case', q: 'Was baut man sinnvollerweise VOR dem Einbau ins Gehäuse auf das Mainboard?', o: ['Grafikkarte und Netzteil', 'CPU, Kühler, RAM und M.2-SSD', 'nur die I/O-Blende', 'Front-Panel-Kabel'], c: 1, why: 'Auf dem Tisch ist mehr Platz. Grafikkarte und Kabel kommen erst ins Gehäuse.' },
+  { id: 'g5', topic: 'case', q: 'Wozu dient Kabelmanagement hinter dem Mainboard-Träger?', o: ['Es spart Strom', 'besserer Luftstrom und Übersicht', 'es ersetzt die Erdung', 'die Kabel werden kürzer'], c: 1, why: 'Kabel stören den Luftstrom nicht, sammeln weniger Staub und geraten nicht in Lüfter.' },
+  // ---------------- Netzteil prüfen
+  { id: 'n1', topic: 'bench', q: 'Welche Pins brückt man beim Büroklammer-Trick?', o: ['PS_ON (grün) und Masse (schwarz)', '+12 V und Masse', '5VSB und PS_ON', 'PWR_OK und +5 V'], c: 0, why: 'PS_ON auf Masse ziehen schaltet das Netzteil ein – sonst macht das das Mainboard.' },
+  { id: 'n2', topic: 'bench', q: 'In welchem Bereich muss +12 V liegen (±5 %)?', o: ['11,0–13,0 V', '11,40–12,60 V', '11,88–12,12 V', '10,8–13,2 V'], c: 1, why: '12 V × 0,95 = 11,40 V; 12 V × 1,05 = 12,60 V.' },
+  { id: 'n3', topic: 'bench', q: 'Welche Leitung liegt an, sobald der Netzschalter auf „I“ steht – auch ohne Einschalten?', o: ['+12 V (gelb)', '+3,3 V (orange)', '+5 V Standby (lila)', '−12 V (blau)'], c: 2, why: 'Die Standby-Spannung versorgt Einschalttaster, Wake-on-LAN und USB-Laden.' },
+  { id: 'n4', topic: 'bench', q: 'Ein Netzteiltester zeigt bei +3,3 V „HH“. Was bedeutet das?', o: ['Spannung fehlt', 'Spannung zu hoch', 'alles in Ordnung', 'Stecker nicht eingesteckt'], c: 1, why: 'HH = zu hoch, LL = zu niedrig oder fehlt.' },
+  { id: 'n5', topic: 'bench', q: 'Ein PC braucht 270 W, das Netzteil hat 90 % Wirkungsgrad. Was nimmt es aus der Steckdose auf?', o: ['243 W', '270 W', '300 W', '360 W'], c: 2, why: '270 W ÷ 0,90 = 300 W.' },
+  { id: 'n6', topic: 'bench', q: 'Welchen Messbereich stellst du am Multimeter für das Netzteil ein?', o: ['V~ (Wechselspannung)', 'V⎓ (Gleichspannung)', 'Ω (Widerstand)', 'A (Strom)'], c: 1, why: 'Am Ausgang liefert das Netzteil Gleichspannung.' },
+  // ---------------- Betriebssysteme
+  { id: 'o1', topic: 'os', q: 'Welche Einstellungen braucht Windows 11 im BIOS dieses Boards?', o: ['CSM an, Secure Boot aus', 'Intel PTT (TPM 2.0) und Secure Boot', 'XMP und Resizable BAR', 'VT-x und SR-IOV'], c: 1, why: 'Windows 11 verlangt TPM 2.0 und UEFI mit Secure Boot.' },
+  { id: 'o2', topic: 'os', q: 'Mit welchem Befehl zeigst du unter Linux die IP-Adressen an?', o: ['ipconfig', 'ip a', 'lsblk', 'df -h'], c: 1, why: 'ip a (ip address) zeigt alle Schnittstellen mit Adressen. ipconfig ist Windows.' },
+  { id: 'o3', topic: 'os', q: 'Welcher Befehl zeigt Festplatten und Partitionen als Baum?', o: ['free -h', 'lsblk', 'ip r', 'nproc'], c: 1, why: 'lsblk = list block devices.' },
+  { id: 'o4', topic: 'os', q: 'Welcher VirtualBox-Netzwerkmodus macht einen Server im Firmennetz erreichbar?', o: ['NAT', 'Netzwerkbrücke', 'Host-only', 'nicht angeschlossen'], c: 1, why: 'Mit der Netzwerkbrücke bekommt die VM eine eigene Adresse im Firmennetz.' },
+  { id: 'o5', topic: 'os', q: 'Welcher Windows-PC-Name ist gültig?', o: ['Kasse 1 Mario', 'MARIO-KASSE01', '12345', 'Marios_Pizza_Kasse_Theke'], c: 1, why: 'Max. 15 Zeichen, keine Leerzeichen, nicht nur Ziffern.' },
+  { id: 'o6', topic: 'os', q: 'Welchen Treiber installierst du nach einer neuen Windows-Installation zuerst?', o: ['Audio', 'Netzwerk (LAN)', 'Chipsatz-RGB', 'Drucker'], c: 1, why: 'Ohne Netzwerk kein Windows Update und kein GIGABYTE Control Center.' },
+  { id: 'o7', topic: 'os', q: 'Wie prüfst du, ob der SSH-Dienst läuft?', o: ['ping ssh', 'systemctl status ssh', 'apt ssh', 'hostname ssh'], c: 1, why: 'Die Ausgabe zeigt „active (running)“.' },
+  { id: 'o8', topic: 'os', q: 'Was erlaubt LVM?', o: ['Dateien verschlüsseln', 'Volumes später ohne Neupartitionieren vergrößern', 'Netzwerkkarten bündeln', 'Treiber automatisch laden'], c: 1, why: 'Logical Volume Manager fasst Platten zu Gruppen; Volumes sind flexibel.' },
 ];
 
 export const TOPICS = {
   board: 'Das Mainboard', cpu: 'Prozessor (CPU)', ram: 'Arbeitsspeicher', chipset: 'Chipsatz', power: 'Strom & VRM', firmware: 'BIOS & UEFI',
-  cmos: 'CMOS & RTC', clock: 'Takt', pcie: 'PCIe & Grafik', storage: 'Massenspeicher', io: 'Anschlüsse', cooling: 'Kühlung', diag: 'Fehlersuche', mix: 'Gemischt (alle Themen)',
+  cmos: 'CMOS & RTC', clock: 'Takt', pcie: 'PCIe & Grafik', storage: 'Massenspeicher', io: 'Anschlüsse', cooling: 'Kühlung', diag: 'Fehlersuche', case: 'Einbau ins Gehäuse', bench: 'Netzteil prüfen', os: 'Betriebssysteme', mix: 'Gemischt (alle Themen)',
 };

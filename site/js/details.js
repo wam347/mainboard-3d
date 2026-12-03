@@ -153,6 +153,7 @@ function troubleshoot() {
 export const PAGES = [
   {
     id: 'board', title: 'Das Mainboard', cat: 'board', items: ['board', 'pcie1'],
+    manual: [[4, '1-1 Board-Layout'], [7, '2-2 Technische Daten']],
     lead: 'Das Mainboard ist die zentrale Platine im PC. Alle anderen Bauteile werden darauf gesteckt oder daran angeschlossen.',
     sections: [
       { h: 'Was macht ein Mainboard?', html: `<p>Das Mainboard (auch Hauptplatine oder Motherboard) hat vier Hauptaufgaben:</p>
@@ -182,6 +183,7 @@ export const PAGES = [
   },
   {
     id: 'cpu', title: 'Prozessor (CPU)', cat: 'cpu', items: ['cpu', 'socket'], cpu: true,
+    manual: [[10, '2-3 CPU und CPU-Kühler einbauen']],
     lead: 'Die CPU (Central Processing Unit) ist das Rechenwerk des Computers. Sie führt die Befehle aller Programme aus.',
     sections: [
       { h: 'Aufgabe der CPU', html: `<p>Jedes Programm besteht aus sehr vielen einfachen Befehlen: Zahlen addieren, vergleichen, Daten verschieben. Die CPU arbeitet diese Befehle im <b>Takt</b> ab – Milliarden Mal pro Sekunde.</p>` + cycleDiagram() },
@@ -216,6 +218,7 @@ export const PAGES = [
   },
   {
     id: 'ram', title: 'Arbeitsspeicher (RAM)', cat: 'ram', items: ['ram', 'ramslots'],
+    manual: [[13, '2-4 Arbeitsspeicher einbauen (empfohlene Bestückung)']],
     lead: 'Im Arbeitsspeicher liegen alle Programme und Daten, mit denen der Computer gerade arbeitet.',
     sections: [
       { h: 'Was ist RAM?', html: `<p>RAM heißt <b>Random Access Memory</b> – Speicher mit wahlfreiem Zugriff: Jede Speicherstelle kann direkt angesprochen werden. RAM ist sehr schnell, aber <b>flüchtig</b>: Ohne Strom sind alle Daten weg.</p>` + dramCell() +
@@ -247,6 +250,7 @@ export const PAGES = [
   },
   {
     id: 'chipset', title: 'Chipsatz (PCH)', cat: 'pch', items: ['chipset', 'usbhub'],
+    manual: [[7, '2-2 Technische Daten (Chipsatz, USB, SATA)']],
     lead: 'Der Chipsatz ist der Verteiler für alle Geräte, die nicht direkt an der CPU hängen.',
     sections: [
       { h: 'Aufgaben', html: `<p>Intel nennt den Chipsatz <b>PCH</b> (Platform Controller Hub). Er enthält Controller für USB, SATA, Netzwerk und Audio, stellt zusätzliche PCIe-Lanes bereit und erzeugt den Systemtakt. Außerdem sitzt darin die <b>Echtzeituhr (RTC)</b> mit dem CMOS-Speicher.</p>` + blockDiagram() },
@@ -264,6 +268,7 @@ export const PAGES = [
   },
   {
     id: 'power', title: 'Stromversorgung & VRM', cat: 'power', items: ['vrm', 'atx24', 'eps8'],
+    manual: [[20, '2-8 Stromanschlüsse ATX und 12V_2X4']],
     lead: 'Das Netzteil liefert 12 V, 5 V und 3,3 V. Das Mainboard macht daraus die Spannungen, die CPU und andere Bauteile brauchen.',
     sections: [
       { h: 'Der 24-Pin-Hauptstecker', html: atxPinout() + `<ul><li><b>+5 V Standby (lila):</b> liegt immer an, solange das Netzteil eingeschaltet ist – für Einschalttaster, Wake-on-LAN, Q-Flash Plus.</li>
@@ -282,6 +287,7 @@ export const PAGES = [
   },
   {
     id: 'firmware', title: 'BIOS, UEFI & Bootvorgang', cat: 'rom', items: ['bios', 'qflash', 'tpm'],
+    manual: [[31, '3 BIOS-Setup'], [17, '2-7 Q-Flash Plus']],
     lead: 'Die Firmware ist das erste Programm, das nach dem Einschalten läuft. Sie prüft die Hardware und startet das Betriebssystem.',
     sections: [
       { h: 'Was ist das BIOS?', html: `<p>BIOS heißt <b>Basic Input/Output System</b>. Heute ist es fast immer <b>UEFI</b> (Unified Extensible Firmware Interface), umgangssprachlich sagt man aber weiter „BIOS“. Die Firmware liegt im <b>BIOS-Chip</b> – einem Flash-Speicher (128 Mbit = 16 MB), der seinen Inhalt ohne Strom behält.</p>` },
@@ -305,6 +311,7 @@ export const PAGES = [
   },
   {
     id: 'cmos', title: 'CMOS, Echtzeituhr & Batterie', cat: 'rom', items: ['cmos', 'clrcmos'],
+    manual: [[30, '2-8 CLR_CMOS und Batterie (BAT)']],
     lead: 'Woher weiß der PC nach dem Einschalten Datum, Uhrzeit und die BIOS-Einstellungen? Aus dem CMOS-Speicher.',
     sections: [
       { h: 'Drei Speicher – nicht verwechseln!', html: table(['', 'BIOS-Chip (Flash)', 'CMOS-Speicher', 'Arbeitsspeicher'], [
@@ -325,6 +332,7 @@ export const PAGES = [
   },
   {
     id: 'clock', title: 'Takt & Quarze', cat: 'clk', items: ['crystal'],
+    manual: [[4, '1-1 Board-Layout']],
     lead: 'Alle Bauteile im PC arbeiten im Gleichschritt. Den Rhythmus gibt der Takt vor.',
     sections: [
       { h: 'Wie entsteht der Takt?', html: `<p>Ein <b>Quarz</b> ist ein Kristall, der bei Spannung sehr gleichmäßig schwingt (Piezo-Effekt). Der Chipsatz nutzt einen Quarz als Referenz und erzeugt daraus den <b>Basistakt BCLK = 100 MHz</b>.</p>` },
@@ -339,6 +347,7 @@ export const PAGES = [
   },
   {
     id: 'pcie', title: 'PCI Express & Grafikkarte', cat: 'pcie', items: ['pcie16', 'gpu'],
+    manual: [[14, '2-5 Erweiterungskarte einbauen'], [7, '2-2 Erweiterungssteckplätze']],
     lead: 'PCI Express (PCIe) ist die schnelle Verbindung für Grafikkarten, SSDs und Erweiterungskarten.',
     sections: [
       { h: 'Lanes – die Fahrspuren', html: `<p>PCIe überträgt Daten über <b>Lanes</b>. Eine Lane besteht aus je einem Leitungspaar zum Senden und zum Empfangen – sie arbeitet also in beide Richtungen gleichzeitig (Vollduplex). Mehr Lanes = mehr Fahrspuren = mehr Datendurchsatz.</p>` + pcieSlots() },
@@ -361,6 +370,7 @@ export const PAGES = [
   },
   {
     id: 'storage', title: 'Massenspeicher: NVMe, M.2 & SATA', cat: 'storage', items: ['nvme', 'm2a', 'm2p', 'm2hs', 'sata'],
+    manual: [[24, '2-8 M.2-Anschlüsse M2A_CPU / M2P_SB'], [23, '2-8 SATA-Anschlüsse']],
     lead: 'Massenspeicher behalten Daten auch ohne Strom: Betriebssystem, Programme und Dateien.',
     sections: [
       { h: 'HDD, SATA-SSD und NVMe-SSD', html: table(['', 'Festplatte (HDD)', 'SATA-SSD', 'NVMe-SSD'], [
@@ -382,6 +392,7 @@ export const PAGES = [
   },
   {
     id: 'io', title: 'Anschlüsse & Header', cat: 'io', items: ['io', 'fpanel', 'faudio', 'fusb', 'fu32', 'fu32c', 'com', 'fans', 'rgb', 'spdif', 'lan', 'codec', 'superio', 'rstsw', 'rst'],
+    manual: [[15, '2-6 Anschlüsse auf der Rückseite'], [19, '2-8 Interne Anschlüsse'], [25, '2-8 F_PANEL']],
     lead: 'Über die Anschlüsse kommuniziert der PC mit der Außenwelt: Bildschirm, Tastatur, Netzwerk, Lautsprecher.',
     sections: [
       { h: 'USB – das Namens-Chaos', html: table(['Heutiger Name', 'früherer Name', 'Geschwindigkeit', 'auf diesem Board'], [
@@ -403,6 +414,7 @@ export const PAGES = [
   },
   {
     id: 'cooling', title: 'Kühlung', cat: 'cpu', items: ['cooler'],
+    manual: [[12, '2-3 C. CPU-Kühler einbauen'], [21, '2-8 Lüfteranschlüsse']],
     lead: 'Fast die gesamte elektrische Leistung der CPU wird zu Wärme. Diese Wärme muss weg.',
     sections: [
       { h: 'Der Weg der Wärme', html: heatPath() + `<p>Die <b>Wärmeleitpaste</b> füllt winzige Unebenheiten zwischen CPU und Kühler. Luft leitet Wärme sehr schlecht – schon kleine Lufteinschlüsse machen die Kühlung deutlich schlechter.</p>` },
@@ -418,6 +430,7 @@ export const PAGES = [
   },
   {
     id: 'diag', title: 'Fehlersuche & Debug-LEDs', cat: 'rom', items: ['debugled'],
+    manual: [[18, '2-7 Status-LEDs'], [17, '2-7 Reset-Taster']],
     lead: 'Wenn der PC nicht startet, helfen die Debug-LEDs und ein systematisches Vorgehen.',
     sections: [
       { h: 'Die vier Debug-LEDs', html: table(['LED', 'leuchtet dauerhaft bei …'], [['CPU', 'keine CPU, CPU defekt, kein 8-Pin-Strom, BIOS kennt die CPU nicht'], ['DRAM', 'kein RAM, RAM falsch gesteckt oder defekt'], ['VGA', 'keine Grafikkarte und keine integrierte Grafik, Grafikkarte ohne Strom'], ['BOOT', 'kein Startlaufwerk, falsche Bootreihenfolge']]) +
@@ -443,9 +456,219 @@ export const PAGES = [
       ['Was ist eine Minimalkonfiguration?', 'Nur die Teile, die zum Start nötig sind: Netzteil, Mainboard, CPU mit Kühler, ein RAM-Modul (ggf. Grafik).'],
     ],
   },
+  {
+    id: 'case', title: 'Einbau ins Gehäuse', cat: 'board', items: ['case', 'psu', 'ioshield', 'slotcover', 'badbolt'],
+    lead: 'Erst im Gehäuse wird aus dem Mainboard ein PC. Dabei kommt es auf die richtige Reihenfolge, Abstandsbolzen, Kabelführung und den Luftstrom an.',
+    manual: [[6, '2-1 Sicherheitshinweise (Installation Precautions)'], [4, '1-1 Board-Layout mit Montagelöchern'], [15, '2-6 Rückseite / I/O-Blende'], [20, '2-8 Stromanschlüsse ATX und 12V_2X4'], [25, '2-8 F_PANEL (Front-Panel)'], [21, '2-8 Lüfteranschlüsse CPU_FAN / SYS_FAN']],
+    sections: [
+      { h: 'Was kann ich in der App machen?', html: `<p>Mit <b>„🖥 Gehäuse“</b> wechselst du in den Gehäuse-Modus. Das Mainboard liegt auf der Werkbank, daneben ein ATX-Midi-Tower, der auf der Seite liegt (wie in der Werkstatt). Alles wird angeklickt:</p>
+        <ul><li><b>Bauteile im Gehäuse</b> (Netzteil, I/O-Blende, Abstandsbolzen, Schrauben, Slotblenden, Front-Panel, Seitenteil) einsetzen und festschrauben.</li>
+        <li><b>Mainboard einsetzen:</b> erst wenn I/O-Blende und Abstandsbolzen sitzen und Grafikkarte/Stecker abgezogen sind.</li>
+        <li><b>Lüfter</b> an vier Plätzen einsetzen und umdrehen, <b>💨 Luftstrom anzeigen</b> und die Temperaturen ablesen.</li>
+        <li><b>Kabel</b> anklicken: Sie laufen dann hinter dem Mainboard-Träger (Kabelmanagement).</li>
+        <li>Das Info-Fenster des Gehäuses zeigt eine <b>Checkliste</b> – grün = erledigt, rot = Fehler.</li></ul>
+        <p class="d-actions"><button class="d-btn" data-open="case">🖥 Gehäuse-Modus öffnen</button></p>
+        <p>Passende Szenarien: „Umzug ins neue Gehäuse“, „Der Gaming-PC wird zu heiß“, „Neue Grafikkarte – Bildschirm bleibt schwarz“.</p>` },
+      { h: 'Die richtige Reihenfolge', html: `<ol>
+        <li><b>Vorbereiten:</b> Netzstecker ziehen, ESD-Armband, Seitenteil abnehmen, Handbuch bereitlegen.</li>
+        <li><b>Mainboard außerhalb vorbereiten:</b> CPU, CPU-Kühler, RAM (DDR5_A2 + DDR5_B2) und M.2-SSD einbauen – das geht auf dem Tisch viel leichter.</li>
+        <li><b>Netzteil</b> einsetzen (Lüfter nach unten, wenn das Gehäuse unten Luftlöcher hat) und mit 4 Schrauben befestigen.</li>
+        <li><b>I/O-Blende</b> von innen in die Rückwand drücken, bis sie einrastet.</li>
+        <li><b>Abstandsbolzen</b> nur dort eindrehen, wo das Mainboard ein Montageloch hat.</li>
+        <li><b>Mainboard</b> schräg einsetzen (Anschlüsse in die I/O-Blende), ablegen, mit allen Schrauben festschrauben.</li>
+        <li><b>Grafikkarte:</b> passende Slotblenden entfernen, Karte in PCIEX16 stecken, an der Rückwand festschrauben, <b>PCIe-Stromkabel</b> anschließen.</li>
+        <li><b>Kabel:</b> 24-Pin-ATX, 8-Pin 12V_2X4 (CPU), Front-Panel (F_PANEL), Lüfter, USB/Audio-Header – möglichst hinter dem Träger verlegen.</li>
+        <li><b>Kontrolle:</b> Sitzt alles? Keine losen Schrauben im Gehäuse? Dann Seitenteil montieren und einschalten.</li></ol>
+        ${merke('Erst alles einbauen, was auf dem Tisch leichter geht (CPU, Kühler, RAM, M.2). Grafikkarte und Stecker kommen erst ins Gehäuse, wenn das Board festgeschraubt ist.')}` },
+      { h: 'Abstandsbolzen – warum so wichtig?', html: `<p>Das Mainboard darf das Blech des Gehäuses nicht berühren: Auf der Rückseite liegen Lötstellen und Leiterbahnen. Die <b>Abstandsbolzen</b> (Standoffs) halten es etwa 6 mm über dem Mainboard-Träger.</p>
+        <ul><li>Das Gehäuse hat Löcher für alle Formfaktoren (E-ATX, ATX, Micro-ATX, Mini-ITX). Nicht jedes Loch passt zu diesem Board!</li>
+        <li>Ein Bolzen ohne passendes Montageloch berührt die Rückseite der Platine → <b>Kurzschluss</b>. Das Netzteil schaltet sofort ab oder der PC startet gar nicht.</li>
+        <li>Fehlt ein Bolzen, biegt sich die Platine beim Einstecken von RAM oder Stecker durch – Haarrisse in Leiterbahnen sind möglich.</li></ul>
+        ${box('warn', '<b>Tipp aus der Werkstatt:</b> Mainboard kurz auflegen und von oben durch die Montagelöcher schauen – unter jedem Loch muss genau ein Bolzen sitzen, sonst nirgends.')}` },
+      { h: 'Front-Panel (F_PANEL) anschließen', html: table(['Kontakt', 'Kabel vom Gehäuse', 'Hinweis'], [
+        ['PW+ / PW−', 'Power-Taster', 'Richtung egal (Taster)'], ['RES+ / RES−', 'Reset-Taster', 'Richtung egal'], ['PLED+ / PLED−', 'Betriebs-LED', '+ beachten, sonst leuchtet sie nicht'],
+        ['HD+ / HD−', 'Festplatten-LED', '+ beachten'], ['SPEAK', 'Lautsprecher (Piepser)', 'für Pieptöne beim Start'], ['CI', 'Gehäuseöffnungs-Schalter', 'optional']]) +
+        '<p>Die genaue Belegung steht im Handbuch auf S. 25. Bei falsch gestecktem Power-Taster passiert beim Drücken einfach nichts.</p>' },
+      { h: 'Luftstrom', html: `<p>Ein PC wird von <b>Luft</b> gekühlt: Kühle Luft strömt hinein, nimmt die Wärme der Bauteile auf und strömt warm hinaus. Warme Luft steigt nach oben.</p>
+        ${table(['Platz', 'üblich', 'Warum?'], [['Front', 'Zuluft (rein)', 'kühle Raumluft, Staubfilter vorne'], ['Heck', 'Abluft (raus)', 'direkt hinter dem CPU-Kühler'], ['Deckel', 'Abluft (raus)', 'warme Luft steigt nach oben'], ['Boden', 'Zuluft oder Netzteil', 'Netzteil saugt eigene Luft von unten']])}
+        <ul><li><b>Gut:</b> vorne rein, hinten/oben raus – ein gerichteter Luftstrom durch das ganze Gehäuse.</li>
+        <li><b>Mittel:</b> nur Zuluft (Überdruck) oder nur Abluft (Unterdruck, viel Staub) oder verkehrt herum.</li>
+        <li><b>Schlecht:</b> keine Lüfter oder Lüfter, die gegeneinander arbeiten (Luft-Kurzschluss).</li></ul>
+        <p>Die Blasrichtung erkennt man an den <b>Pfeilen am Lüfterrahmen</b>. Die offene Seite mit den Flügeln saugt an, die Seite mit den Streben bläst aus.</p>
+        ${merke('Läuft ein PC unter Last zu heiß, drosseln CPU und Grafikkarte ihren Takt (<b>Thermal Throttling</b>) – er wird langsam und laut.')}` },
+      { h: 'Kabelmanagement', html: `<p>Moderne Gehäuse haben hinter dem Mainboard-Träger Platz für Kabel und <b>Gummitüllen</b> als Durchführungen. Kabel, die quer durchs Gehäuse hängen,</p>
+        <ul><li>bremsen den Luftstrom,</li><li>sammeln Staub,</li><li>können in Lüfter geraten,</li><li>machen spätere Arbeiten unübersichtlich.</li></ul>
+        <p>Deshalb: Kabel durch die nächste Tülle nach hinten führen, mit Kabelbindern bündeln, nur das letzte Stück zum Stecker sichtbar lassen.</p>` },
+      { h: 'Zusatzstrom für die Grafikkarte', html: `<p>Der PCIe-Steckplatz liefert höchstens <b>75 W</b>. Fast alle Grafikkarten brauchen mehr und haben einen oder mehrere PCIe-Stromanschlüsse (6-Pin, 8-Pin oder 12V-2x6).</p>
+        <p>Fehlt dieses Kabel, drehen die Lüfter der Karte nicht, die <b>VGA-LED</b> leuchtet, und es gibt kein Bild. Manche Karten zeigen auch eine Meldung „Bitte Stromkabel anschließen“.</p>` },
+    ],
+    quiz: [
+      ['Warum baut man CPU, Kühler und RAM vor dem Einbau ins Gehäuse auf das Mainboard?', 'Auf dem Tisch ist mehr Platz, man sieht besser und kann sauberer arbeiten (z. B. Wärmeleitpaste, Kühlerhalterung).'],
+      ['Was passiert, wenn ein Abstandsbolzen an einer Stelle ohne Montageloch sitzt?', 'Er berührt Leiterbahnen auf der Rückseite → Kurzschluss, der PC startet nicht oder das Netzteil schaltet ab.'],
+      ['Wie sollten Front- und Hecklüfter ausgerichtet sein?', 'Front saugt kühle Luft hinein, Heck (und Deckel) bläst warme Luft hinaus.'],
+      ['Eine neue Grafikkarte zeigt kein Bild, ihre Lüfter drehen nicht. Was prüfst du zuerst?', 'Ob das PCIe-Stromkabel vom Netzteil angeschlossen ist (der Slot liefert nur 75 W).'],
+      ['Nenne zwei Vorteile von Kabelmanagement.', 'Besserer Luftstrom, weniger Staub, Übersicht bei Reparaturen, keine Kabel in den Lüftern.'],
+    ],
+  },
+  {
+    id: 'bench', title: 'Netzteil-Werkbank', cat: 'power', items: [],
+    lead: 'Ein Netzteil prüft man in der Werkstatt mit Multimeter und Netzteiltester – ohne Mainboard. In der Werkbank übst du das gefahrlos.',
+    manual: [[20, '2-8 Pinbelegung ATX (24-Pin) und 12V_2X4 (8-Pin)']],
+    sections: [
+      { h: 'Was kann ich in der App machen?', html: `<p>Öffne die Werkbank über den Knopf <b>„🔌 Netzteil“</b> oder im Info-Fenster des 24-Pin-Steckers. Sie hat vier Bereiche:</p>
+        ${table(['Reiter', 'Was du machst', 'Lernziel'], [
+          ['🔍 Multimeter', 'Netzteil einschalten, Messspitzen an einzelne Pins legen, Spannung ablesen', 'Pinbelegung, Spannungen, Toleranzen, richtiges Messen'],
+          ['📟 Netzteiltester', 'Stecker einstecken, alle Werte auf einmal ablesen', 'schnelle Prüfung, Power-Good-Zeit, Fehlercodes LL/HH'],
+          ['🛠 Fehlersuche', 'zufälliges Netzteil holen, messen, Diagnose stellen', 'defekte Netzteile erkennen'],
+          ['⚡ Effizienz', 'Netzteil, Last, 80-PLUS-Klasse und Strompreis eingeben', 'Wirkungsgrad, Abwärme, Stromkosten, richtige Dimensionierung']])}
+        <p class="d-actions"><button class="d-btn" data-open="bench">🔌 Werkbank öffnen</button> <button class="d-btn" data-open="bench:diag">🛠 Fehlersuche starten</button> <button class="d-btn" data-open="bench:eff">⚡ Effizienz-Rechner</button></p>` },
+      { h: 'Die Spannungen eines ATX-Netzteils', html: atxPinout() + table(['Leitung', 'Farbe', 'Soll', 'Toleranz', 'erlaubter Bereich', 'versorgt …'], [
+        ['+12 V', 'gelb', '12 V', '±5 %', '11,40–12,60 V', 'CPU (über VRM), Grafikkarte, Lüfter, Laufwerke'],
+        ['+5 V', 'rot', '5 V', '±5 %', '4,75–5,25 V', 'USB, SATA-Laufwerke, Logik'],
+        ['+3,3 V', 'orange', '3,3 V', '±5 %', '3,14–3,47 V', 'Chipsatz, M.2, RAM-Logik'],
+        ['−12 V', 'blau', '−12 V', '±10 %', '−10,8 bis −13,2 V', 'heute kaum noch genutzt (alte serielle Schnittstellen)'],
+        ['+5 V Standby (5VSB)', 'lila', '5 V', '±5 %', '4,75–5,25 V', 'liegt immer an: Einschalttaster, Wake-on-LAN, USB-Laden'],
+        ['PS_ON#', 'grün', '–', '–', 'ca. 3–5 V wenn aus, 0 V wenn an', 'Einschaltsignal vom Mainboard'],
+        ['PWR_OK', 'grau', 'ca. 5 V', '–', '100–500 ms nach dem Einschalten', '„alle Spannungen stabil“ an das Mainboard'],
+        ['GND / COM', 'schwarz', '0 V', '–', '–', 'Masse, Bezugspunkt für alle Messungen']]) +
+        '<p class="src">Werte nach ATX-Spezifikation (Intel ATX 3.x). Pinbelegung siehe Handbuch S. 20.</p>' },
+      { h: 'So misst du mit dem Multimeter', html: `<ol>
+        <li><b>Messbereich wählen:</b> Gleichspannung <code>V⎓</code> (20 V). Ein Netzteil liefert Gleichspannung – mit <code>V~</code> misst du nur 0.</li>
+        <li><b>Netzschalter</b> am Netzteil auf „I“. Jetzt liegt nur die Standby-Spannung (lila) an.</li>
+        <li><b>Netzteil starten:</b> Ohne Mainboard schaltet niemand PS_ON. Deshalb wird <b>PS_ON (grün, Pin 16)</b> mit einer <b>Masse (schwarz)</b> gebrückt – der <b>Büroklammer-Trick</b>. Jetzt läuft der Netzteillüfter an.</li>
+        <li><b>Schwarze Messspitze</b> (COM) auf einen schwarzen Masse-Pin, z. B. Pin 15 oder 17.</li>
+        <li><b>Rote Messspitze</b> nacheinander auf die farbigen Pins: gelb, rot, orange, lila, blau, grau.</li>
+        <li><b>Ablesen und vergleichen:</b> Liegt der Wert im erlaubten Bereich? Die App sagt es dir.</li></ol>
+        ${box('warn', '<b>Sicherheit:</b> Nur an den Steckern auf der Niederspannungsseite messen – das Netzteil niemals öffnen! Im Inneren liegen auch nach dem Ausschalten noch über 300 V an (Kondensatoren). Widerstand (Ω) nie an einem eingeschalteten Netzteil messen.')}
+        ${merke('Gemessen wird immer <b>gegen Masse</b>. Liegen beide Spitzen auf Plus-Leitungen, misst man nur die Differenz – z. B. 12 V − 5 V = 7 V.')}` },
+      { h: 'Der Netzteiltester', html: `<p>Ein Netzteiltester ist ein kleines Gerät mit Display und Buchsen für alle Stecker. Er schaltet das Netzteil selbst ein (PS_ON) und zeigt alle Spannungen und die <b>Power-Good-Zeit</b> gleichzeitig an.</p>
+        ${table(['Anzeige', 'Bedeutung'], [['OK', 'Spannung im erlaubten Bereich'], ['LL', 'zu niedrig oder fehlt ganz (Low)'], ['HH', 'zu hoch (High)'], ['---', 'Stecker nicht angeschlossen'], ['PG 100–500 ms', 'Power Good kommt rechtzeitig'], ['PG ---', 'Power Good fehlt – das Mainboard würde nicht starten']])}
+        <p>Bei einem Fehler piept der Tester. Er belastet das Netzteil aber kaum – ein Netzteil, das im Tester gut aussieht, kann unter Last trotzdem abschalten.</p>` },
+      { h: 'Fehlersuche: typische Defekte', html: table(['Beobachtung', 'Messung', 'Diagnose'], [
+        ['Nichts geht, auch nicht nach Büroklammer', '5VSB = 0 V, PS_ON = 0 V', '+5 V Standby fehlt (Standby-Schaltung defekt)'],
+        ['Netzteillüfter dreht, Mainboard startet nicht', 'alle Spannungen ok, PWR_OK = 0 V', 'Power Good fehlt'],
+        ['PC stürzt unter Last ab', '+12 V = 10,9 V (unter 11,4 V)', '+12 V zu niedrig'],
+        ['Bauteile werden heiß / gehen kaputt', '+3,3 V = 3,58 V (über 3,47 V)', '+3,3 V zu hoch – sofort austauschen!']]) +
+        `<p>So gehst du in der App vor: <b>🛠 Fehlersuche → „Neuen Prüfling holen“</b>, dann im Reiter Multimeter oder Netzteiltester messen, zurück zur Fehlersuche und Diagnose wählen.</p>
+        ${merke('Ein Netzteil mit falschen Spannungen wird nicht repariert, sondern ausgetauscht. Es kann sonst andere Bauteile beschädigen.')}` },
+      { h: 'Effizienz und 80 PLUS', html: `<p>Ein Netzteil wandelt 230 V Wechselspannung in Gleichspannung um. Dabei geht ein Teil als <b>Wärme</b> verloren. Der <b>Wirkungsgrad</b> η gibt an, wie viel ankommt:</p>
+        <p class="formula">η = abgegebene Leistung ÷ aufgenommene Leistung &nbsp;→&nbsp; Aufnahme = Abgabe ÷ η</p>
+        <p><b>Beispiel:</b> Der PC braucht 210 W, das Netzteil hat 90 % Wirkungsgrad → aus der Steckdose kommen 210 W ÷ 0,90 = <b>233 W</b>. 23 W werden im Netzteil zu Wärme.</p>
+        ${table(['Klasse', '20 % Last', '50 % Last', '100 % Last'], [['80 PLUS', '82 %', '85 %', '82 %'], ['Bronze', '85 %', '88 %', '85 %'], ['Silver', '87 %', '90 %', '87 %'], ['Gold', '90 %', '92 %', '89 %'], ['Platinum', '92 %', '94 %', '90 %'], ['Titanium', '94 %', '96 %', '94 %']])}
+        <p class="src">Mindestwerte 80 PLUS für 230 V (EU, intern). Titanium zusätzlich 90 % bei 10 % Last.</p>
+        <p><b>Jahreskosten</b> = Aufnahme (kW) × Stunden pro Tag × Tage × Strompreis. Beispiel: 0,233 kW × 6 h × 200 Tage × 0,35 €/kWh ≈ <b>98 €</b>.</p>
+        ${merke('Am besten arbeitet ein Netzteil bei etwa 40–60 % Auslastung. Ein viel zu großes Netzteil läuft fast immer im Teillastbereich – und dort ist der Wirkungsgrad schlechter. GIGABYTE empfiehlt für dieses Board mindestens 500 W (Handbuch S. 20).')}` },
+      { h: 'Unterrichtsidee', expert: true, html: `<ol><li><b>Einstieg (10 min):</b> Pinbelegung im Lexikon, Farben und Spannungen notieren.</li>
+        <li><b>Messen (15 min):</b> In der Werkbank alle Spannungen am 24-Pin-Stecker messen und in eine Tabelle eintragen (Soll – Ist – in Toleranz?).</li>
+        <li><b>Fehlersuche (15 min):</b> Jede Gruppe holt drei Prüflinge und stellt die Diagnose – die App prüft.</li>
+        <li><b>Effizienz (15 min):</b> Für den Kundenauftrag (z. B. Marios Pizza) Bronze und Gold vergleichen: Lohnt sich der Aufpreis?</li></ol>
+        <p>Im Lernpfad (Stufe 5) werden „+12 V messen“, „Büroklammer-Trick“, „Defektes Netzteil finden“ und „Effizienz berechnen“ automatisch abgehakt.</p>` },
+    ],
+    quiz: [
+      ['Welche Leitung muss man mit Masse brücken, um ein Netzteil ohne Mainboard einzuschalten?', 'PS_ON (grün, Pin 16) mit einer Masse (schwarz), z. B. Pin 15 oder 17.'],
+      ['Du misst an der gelben Leitung 11,2 V. Ist das in Ordnung?', 'Nein. +12 V darf ±5 % abweichen, also 11,40–12,60 V. 11,2 V ist zu niedrig.'],
+      ['Warum misst man mit V⎓ und nicht mit V~?', 'Am Ausgang liefert das Netzteil Gleichspannung. V~ misst Wechselspannung und zeigt 0.'],
+      ['Der Netzteillüfter dreht, alle Spannungen stimmen, aber das Mainboard startet nicht. Woran kann es liegen?', 'Power Good (grau) fehlt – das Mainboard wartet auf dieses Signal.'],
+      ['Ein PC braucht 300 W. Das Netzteil hat 88 % Wirkungsgrad. Wie viel Leistung nimmt es aus der Steckdose?', '300 W ÷ 0,88 ≈ 341 W.'],
+    ],
+  },
+  {
+    id: 'os', title: 'Betriebssysteme installieren', cat: 'rom', items: [],
+    lead: 'Ohne Betriebssystem kann ein PC nichts. In der App installierst du Windows 11 auf dem PC und Ubuntu Server in einer virtuellen Maschine – mit Auftrag, Prüfung und Protokoll.',
+    manual: [[33, '4-1 Betriebssystem installieren'], [34, '4-2 Treiber installieren (GIGABYTE Control Center)'], [31, '3 BIOS-Setup (Boot-Reihenfolge, Secure Boot)']],
+    sections: [
+      { h: 'Was kann ich in der App machen?', html: `<p>Über den Knopf <b>„💿 Installation“</b> wählst du einen Auftrag:</p>
+        ${table(['Auftrag', 'System', 'Ziel', 'Was geübt wird'], [
+          ['Kassen-PC für Marios Pizza', 'Windows 11 Pro', 'dieser PC (B760)', 'Systemanforderungen, Partitionierung, Daten schützen, Konto, Datenschutz, Treiber'],
+          ['Bestellserver für Marios Pizza', 'Ubuntu Server 24.04', 'VirtualBox-VM', 'VM anlegen, feste IP, LVM, OpenSSH, Prüfung mit Befehlen'],
+          ['Freie Installation', 'Windows oder Ubuntu', 'PC oder VM', 'ausprobieren ohne Vorgaben']])}
+        <p>Am Ende entsteht automatisch ein <b>Installationsprotokoll</b> mit allen Schritten und einer Prüfung gegen den Auftrag. Du kannst es drucken (PDF) oder an die Lehrkraft abgeben.</p>
+        <p class="d-actions"><button class="d-btn" data-open="os">💿 Installation starten</button></p>
+        ${box('warn', '<b>Vorher im BIOS (Entf beim Start):</b> Für Windows 11 müssen <b>Intel PTT (TPM 2.0)</b> und <b>Secure Boot</b> an und CSM aus sein. Für VirtualBox muss <b>Intel Virtualization Technology (VT-x)</b> an sein (Settings → Miscellaneous).')}` },
+      { h: 'Ablauf einer Installation', html: `<ol><li><b>Planen:</b> Welches System, welche Edition, welche Lizenz? Anforderungen prüfen, Daten sichern.</li>
+        <li><b>Installationsmedium:</b> USB-Stick mit dem Media Creation Tool (Windows) oder Rufus/balenaEtcher (Ubuntu-ISO) erstellen.</li>
+        <li><b>BIOS/UEFI:</b> vom USB-Stick starten (Boot-Menü F12 oder Boot-Reihenfolge), UEFI-Modus, Secure Boot.</li>
+        <li><b>Installieren:</b> Sprache, Lizenz, Partitionierung, Benutzer, Netzwerk.</li>
+        <li><b>Nacharbeiten:</b> Treiber, Updates, Programme, Sicherheit.</li>
+        <li><b>Prüfen und dokumentieren:</b> Funktioniert alles? Protokoll an den Kunden.</li></ol>` },
+      { h: 'Windows 11: Anforderungen und Editionen', html: table(['Anforderung', 'Minimum'], [['Prozessor', '1 GHz, 2 Kerne, 64 Bit, kompatible CPU (Intel ab 8. Gen.)'], ['RAM', '4 GB'], ['Speicher', '64 GB'], ['Firmware', 'UEFI mit Secure Boot'], ['TPM', 'Version 2.0 (bei Intel: PTT)'], ['Grafik', 'DirectX 12, WDDM 2.0'], ['Bildschirm', '9 Zoll, 720p']]) +
+        table(['Edition', 'für …', 'wichtiger Unterschied'], [['Home', 'Privat', 'kein Domänenbeitritt, kein BitLocker-Management'], ['Pro', 'Firmen, Kassen-PC', 'Domäne, Gruppenrichtlinien, BitLocker, Hyper-V'], ['Education', 'Schulen', 'wie Pro/Enterprise, Lizenz über die Schule']]) },
+      { h: 'Partitionierung', html: `<p>Windows legt auf einer leeren Festplatte im UEFI-Modus mit <b>GPT</b> (GUID-Partitionstabelle) automatisch an:</p>
+        ${table(['Partition', 'Größe', 'Dateisystem', 'Aufgabe'], [['EFI-Systempartition', '100 MB', 'FAT32', 'Bootloader (Windows Boot Manager)'], ['MSR (reserviert)', '16 MB', '–', 'für Windows reserviert'], ['Windows (C:)', 'Rest', 'NTFS', 'System, Programme, Daten'], ['Wiederherstellung', 'ca. 700 MB', 'NTFS', 'Windows RE (Reparatur)']])}
+        <p>Ubuntu Server legt mit „Use an entire disk“ an: <code>/boot/efi</code> (FAT32, 1 GB), <code>/boot</code> (ext4, 2 GB) und mit <b>LVM</b> eine Volume Group <code>ubuntu-vg</code> mit dem Volume für <code>/</code> (ext4).</p>
+        ${box('warn', '<b>Achtung:</b> Vor dem Löschen immer prüfen, welches Laufwerk welches ist (Größe, Name). In der App enthält die zweite SSD Marios Daten – wer sie löscht, verliert Punkte.')}
+        ${merke('<b>LVM</b> (Logical Volume Manager) fasst Platten zu einer Gruppe zusammen. Volumes lassen sich später vergrößern, ohne neu zu partitionieren.')}` },
+      { h: 'Namen, Benutzer und Netzwerk', html: table(['Einstellung', 'Regel', 'Beispiel'], [
+        ['Windows-PC-Name', 'max. 15 Zeichen, A–Z, 0–9, Bindestrich, nicht nur Ziffern', 'MARIO-KASSE01'],
+        ['Linux-Hostname', 'Kleinbuchstaben, Ziffern, Bindestrich (nicht am Anfang/Ende)', 'pizza-srv01'],
+        ['Linux-Benutzername', 'beginnt mit Kleinbuchstaben, a–z, 0–9, - und _', 'mario'],
+        ['Kennwort', 'mind. 8 Zeichen, besser 12+', '–'],
+        ['Feste IP-Adresse', 'im richtigen Subnetz, nicht doppelt vergeben', '192.168.10.20/24'],
+        ['Gateway', 'Router im selben Subnetz', '192.168.10.1'],
+        ['DNS-Server', 'löst Namen in IP-Adressen auf', '192.168.10.1']]) +
+        '<p>Ein Server bekommt eine <b>feste IP-Adresse</b>, damit Clients ihn immer unter derselben Adresse finden. Arbeitsplatz-PCs bekommen ihre Adresse meist per <b>DHCP</b>.</p>' },
+      { h: 'VirtualBox: Netzwerkmodi', html: table(['Modus', 'VM ist erreichbar …', 'typisch für'], [
+        ['NAT', 'nur nach außen (Internet), nicht aus dem Firmennetz', 'Surfen, Updates; Adresse 10.0.2.15'],
+        ['Netzwerkbrücke', 'wie ein eigener PC im Netz (eigene IP im Firmennetz)', 'Server, auf die andere zugreifen'],
+        ['Internes Netzwerk', 'nur von anderen VMs im selben internen Netz', 'Testnetze ohne Internet'],
+        ['Host-only', 'nur vom Wirt-PC aus', 'Tests am eigenen PC']]) +
+        merke('Der Bestellserver muss für die Kassen erreichbar sein → <b>Netzwerkbrücke</b>. Mit NAT erreicht er das Netz 192.168.10.0/24 nicht.') },
+      { h: 'Treiber unter Windows', html: `<p>Nach der Installation zeigt der <b>Geräte-Manager</b> (Rechtsklick auf Start) Geräte ohne Treiber mit einem gelben Warnsymbol.</p>
+        <ol><li>Zuerst den <b>Netzwerktreiber</b> (Realtek GbE LAN) installieren – ohne Netzwerk gibt es kein Windows Update. Ihn holt man an einem anderen PC von der GIGABYTE-Support-Seite und bringt ihn per USB-Stick.</li>
+        <li>Dann laut Handbuch (S. 34) das <b>GIGABYTE Control Center (GCC)</b> oder die Support-Seite für Chipsatz, Audio und Management Engine.</li>
+        <li>Zum Schluss <b>Windows Update</b>, bis keine Updates mehr angeboten werden.</li></ol>` },
+      { h: 'Wichtige Linux-Befehle', html: table(['Befehl', 'zeigt / macht', 'darauf achten'], [
+        ['<code>ip a</code>', 'Netzwerkkarten und IP-Adressen', 'stimmt die Adresse? Schnittstelle UP?'],
+        ['<code>ip r</code>', 'Routen, Standard-Gateway (default via …)', 'Gateway richtig?'],
+        ['<code>hostnamectl</code>', 'Hostname, Betriebssystem, Kernel, Virtualisierung', 'Name laut Auftrag?'],
+        ['<code>hostname</code>', 'nur den Hostnamen', ''],
+        ['<code>whoami</code>', 'angemeldeter Benutzer', ''],
+        ['<code>lsblk</code>', 'Festplatten und Partitionen als Baum', 'LVM vorhanden? Größen?'],
+        ['<code>df -h</code>', 'belegter und freier Speicher je Dateisystem', 'genug frei auf „/“?'],
+        ['<code>free -h</code>', 'Arbeitsspeicher und Swap', ''],
+        ['<code>nproc</code>', 'Anzahl der CPU-Kerne/Threads', 'passt zur VM-Einstellung?'],
+        ['<code>cat /etc/os-release</code>', 'genaue Ubuntu-Version', '24.04 LTS?'],
+        ['<code>cat /etc/netplan/50-cloud-init.yaml</code>', 'gespeicherte Netzwerkkonfiguration', 'Adresse, Gateway, DNS'],
+        ['<code>systemctl status ssh</code>', 'läuft der SSH-Dienst?', '„active (running)“'],
+        ['<code>ping -c 2 8.8.8.8</code>', 'Verbindung ins Internet (ohne DNS)', '0 % packet loss'],
+        ['<code>ping -c 2 ubuntu.com</code>', 'Namensauflösung (DNS) funktioniert?', ''],
+        ['<code>sudo apt update</code>', 'Paketlisten aktualisieren', 'Fehler = keine Verbindung/DNS'],
+        ['<code>sudo apt upgrade -y</code>', 'Updates installieren', 'erst nach apt update'],
+        ['<code>sudo vgs</code> / <code>sudo lvs</code>', 'LVM-Volume-Groups / logische Volumes', 'freier Platz in ubuntu-vg'],
+        ['<code>clear</code>, <code>help</code>', 'Bildschirm leeren, Befehlsliste (nur in der App)', '']]) +
+        `<p>In der App kannst du die Befehle eintippen oder rechts anklicken. Die Ausgaben passen zu deinen Einstellungen – bei falschem Gateway schlägt z. B. <code>ping</code> fehl.</p>
+        ${merke('Fehlersuche im Netzwerk immer von innen nach außen: <code>ip a</code> (eigene Adresse) → <code>ip r</code> (Gateway) → <code>ping 8.8.8.8</code> (Internet) → <code>ping ubuntu.com</code> (DNS).')}` },
+      { h: 'Das Installationsprotokoll', html: `<p>Eine Installation ist erst fertig, wenn sie <b>dokumentiert</b> ist. Das Protokoll enthält:</p>
+        <ul><li>Auftrag, System, Zielhardware bzw. VM-Einstellungen</li><li>alle wichtigen Einstellungen (Edition, Name, Konto, IP, Speicher …)</li><li>den Ablauf Schritt für Schritt</li><li>die Prüfung gegen den Auftrag</li><li>eigene Bemerkungen: Probleme und Lösungen</li></ul>
+        <p>Die App erstellt das Protokoll automatisch. Deine Aufgabe: prüfen, Bemerkungen ergänzen, abgeben. Kennwörter gehören <b>nicht</b> ins Protokoll – sie werden dem Kunden getrennt übergeben.</p>` },
+    ],
+    quiz: [
+      ['Welche zwei BIOS-Einstellungen braucht Windows 11 auf diesem Board?', 'Intel PTT (TPM 2.0) und Secure Boot (UEFI-Modus, CSM aus).'],
+      ['Warum installiert man zuerst den Netzwerktreiber?', 'Ohne Netzwerk funktionieren Windows Update und das GIGABYTE Control Center nicht.'],
+      ['Welcher VirtualBox-Netzwerkmodus macht eine VM im Firmennetz erreichbar?', 'Netzwerkbrücke (Bridged).'],
+      ['Mit welchem Befehl prüfst du unter Ubuntu, ob der SSH-Dienst läuft?', 'systemctl status ssh – die Ausgabe zeigt „active (running)“.'],
+      ['Ist „Pizza Server 1“ ein gültiger Linux-Hostname?', 'Nein: keine Großbuchstaben und keine Leerzeichen. Richtig wäre z. B. pizza-server1.'],
+      ['Wozu dient LVM?', 'Mehrere Platten/Partitionen werden zu einer Volume Group zusammengefasst; Volumes lassen sich später einfach vergrößern.'],
+    ],
+  },
 ];
 
 // Zuordnung Bauteil-ID → Seite
 export const PAGE_OF = {};
 PAGES.forEach(p => p.items.forEach(id => PAGE_OF[id] = p.id));
 PAGE_OF.crystal = 'clock';
+
+// Sprungmarken ins Handbuch (GIGABYTE B760 DS3H GEN5, User's Manual): Bauteil-ID → [Seite, Abschnitt]
+export const MANUAL = {
+  board: [4, '1-1 Board-Layout'], socket: [11, '2-3 CPU einbauen'], cpu: [11, '2-3 CPU einbauen'], cooler: [12, '2-3 CPU-Kühler einbauen'],
+  vrm: [7, '2-2 Technische Daten'], eps8: [20, '2-8 12V_2X4 (8-Pin)'], atx24: [20, '2-8 ATX (24-Pin)'], psu: [20, '2-8 Stromanschlüsse'],
+  ramslots: [13, '2-4 Arbeitsspeicher einbauen'], ram: [13, '2-4 Arbeitsspeicher einbauen'],
+  pcie16: [14, '2-5 Erweiterungskarte einbauen'], pcie1: [14, '2-5 Erweiterungskarte einbauen'], gpu: [14, '2-5 Erweiterungskarte einbauen'], slotcover: [14, '2-5 Erweiterungskarte einbauen'],
+  m2a: [24, '2-8 M.2-Anschlüsse'], m2p: [24, '2-8 M.2-Anschlüsse'], nvme: [24, '2-8 M.2-Anschlüsse'], m2hs: [24, '2-8 M.2-Anschlüsse'], sata: [23, '2-8 SATA-Anschlüsse'],
+  chipset: [7, '2-2 Technische Daten'], bios: [31, '3 BIOS-Setup'], qflash: [17, '2-7 Q-Flash Plus'], tpm: [28, '2-8 SPI_TPM'],
+  cmos: [30, '2-8 Batterie (BAT)'], clrcmos: [30, '2-8 CLR_CMOS'], crystal: [4, '1-1 Board-Layout'], superio: [4, '1-1 Board-Layout'],
+  codec: [16, '2-6 Audioanschlüsse'], lan: [16, '2-6 LAN-Anschluss'], usbhub: [28, '2-8 USB-Header'], io: [15, '2-6 Anschlüsse auf der Rückseite'], ioshield: [15, '2-6 Anschlüsse auf der Rückseite'],
+  fpanel: [25, '2-8 F_PANEL'], faudio: [26, '2-8 F_AUDIO'], fusb: [28, '2-8 FUSB_1/FUSB_2'], fu32: [27, '2-8 F_U32'], fu32c: [27, '2-8 F_U32C'], com: [29, '2-8 COM'],
+  fans: [21, '2-8 Lüfteranschlüsse'], rgb: [22, '2-8 ARGB / LED_C'], spdif: [26, '2-8 SPDIF_O'], rstsw: [17, '2-7 Reset-Taster'], rst: [29, '2-8 RST-Jumper'],
+  debugled: [18, '2-7 Status-LEDs'], case: [6, '2-1 Sicherheitshinweise'], badbolt: [4, '1-1 Board-Layout (Montagelöcher)'],
+};

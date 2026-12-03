@@ -753,3 +753,10 @@ body.xr-on header.top, body.xr-on .controls, body.xr-on #side, body.xr-on #inspe
 .op-log { padding-left: 22px; color: #cbd5e1; font-size: 13px; display: grid; gap: 2px; }
 .op-note { display: grid; gap: 4px; margin-top: 12px; } .op-note textarea { background: #111827; color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 8px; font: inherit; }
 .op-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+
+/* Lexikon: Sprungmarken ins Handbuch, Öffnen-Knöpfe */
+.d-manual { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 10px 0 4px; padding: 8px 12px; border: 1px solid #334155; border-left: 4px solid var(--accent, #38bdf8); border-radius: 8px; background: #0f172a; font-size: 14px; }
+.d-manual a { color: #7dd3fc; text-decoration: none; padding: 2px 8px; border-radius: 999px; background: #1e293b; }
+.d-manual a:hover { background: #334155; }
+.d-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media print { .d-manual { background: none; } .d-manual a { color: #000; } .d-actions { display: none; } }

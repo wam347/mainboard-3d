@@ -16,7 +16,7 @@ export const STAGES = [
 // Bauteile (Typ) → Stufe
 const PART = { cpu: 2, cooler: 2, ram: 3, gpu: 4, atx24: 5, eps8: 5, nvme: 6, m2hs: 6, bat: 9 };
 // Lexikon-Seiten und Quiz-Themen (gleiche IDs) → Stufe
-const TOPIC = { board: 1, chipset: 1, clock: 1, cpu: 2, cooling: 2, ram: 3, pcie: 4, io: 4, power: 5, storage: 6, firmware: 9, cmos: 9, diag: 9, mix: 10 };
+const TOPIC = { board: 1, chipset: 1, clock: 1, cpu: 2, cooling: 2, ram: 3, pcie: 4, io: 4, power: 5, storage: 6, firmware: 9, cmos: 9, diag: 9, case: 7, bench: 5, os: 10, mix: 10 };
 // Szenarien → Stufe
 const SCEN = {
   heat: 2, ram: 3, channel: 3, pins: 3, nogfx: 4, gpuslot: 4, fpanel: 4,

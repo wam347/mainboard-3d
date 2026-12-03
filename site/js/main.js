@@ -8,7 +8,7 @@ import { setAniso } from './textures.js';
 import { L, M } from './layout.js';
 import { createFlow, BUSES, BUS_TYPES } from './flow.js';
 import { bootSteps, ROUTES, SCENARIOS, DEFAULT_LAYOUT } from './sim.js';
-import { PAGES, PAGE_OF } from './details.js';
+import { PAGES, PAGE_OF, MANUAL } from './details.js';
 import { initKonfig } from './konfig.js';
 import { initI18n } from './i18n.js';
 import { initMobile } from './mobile.js';
@@ -571,6 +571,7 @@ function select(id, focus = true) {
   caseActions(id, action, extra);
   $('#specs-grid').innerHTML = specs.map(([k, v]) => `<div class="spec"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('');
   if (PAGE_OF[id]) action('📖 Mehr erfahren – ' + PAGES.find(p => p.id === PAGE_OF[id]).title, () => openDetail(PAGE_OF[id], id), 'more');
+  if (MANUAL[id]) action(`📘 Handbuch S. ${MANUAL[id][0]} – ${MANUAL[id][1]}`, () => window.open(manualLink(MANUAL[id][0]), '_blank', 'noopener'), 'more');
   const ps = parts.filter(p => p.info === id);
   ps.forEach(p => action((p.slot ? '⬆ Entnehmen' : '⬇ Einsetzen') + (ps.length > 1 ? ` (${p.label})` : ''), () => { toggle(p); setTimeout(() => select(id, false), 50); }));
   $('#inspector').classList.add('open');
@@ -1168,6 +1169,7 @@ function openDetail(pid, fromId) {
     <div class="d-cat">${esc(DATA.categories[pg.cat]?.name || '')}</div>
     <h1>${esc(pg.title)}</h1>
     <p class="d-lead">${pg.lead}</p>
+    ${pg.manual?.length ? `<div class="d-manual"><b>📖 Im Handbuch:</b> ${pg.manual.map(([n, t]) => `<a href="${manualLink(n)}" target="_blank" rel="noopener">S. ${n} – ${esc(t)}</a>`).join('')}</div>` : ''}
     <div class="d-toc">${pg.sections.map((s, i) => `<a href="#" data-s="${i}" class="${s.expert ? 'expert' : ''}">${esc(s.h)}</a>`).join('')}<a href="#" data-s="quiz">Kontrollfragen</a></div>
     ${pg.sections.map((s, i) => `<section id="d-s${i}" class="${s.expert ? 'expert' : ''}"><h2>${esc(s.h)}${s.expert ? ' <span class="xp">Experte</span>' : ''}</h2>${s.html}</section>`).join('')}
     <section id="d-squiz" class="quiz"><h2>Kontrollfragen</h2>${pg.quiz.map((q, i) => `<details><summary><b>${i + 1}.</b> ${esc(q[0])}</summary><p>${esc(q[1])}</p></details>`).join('')}</section>
@@ -1177,7 +1179,15 @@ function openDetail(pid, fromId) {
     </div>`;
   art.scrollTop = 0;
   art.querySelectorAll('.d-toc a').forEach(a => a.onclick = (e) => { e.preventDefault(); art.querySelector('#d-s' + a.dataset.s)?.scrollIntoView({ behavior: 'smooth' }); });
-  $('#d-show3d').onclick = () => { closeDetail(); const id = detailFrom && PAGE_OF[detailFrom] === pg.id ? detailFrom : pg.items[0]; select(id); };
+  $('#d-show3d').hidden = !pg.items.length;
+  $('#d-show3d').onclick = () => { closeDetail(); const id = detailFrom && PAGE_OF[detailFrom] === pg.id ? detailFrom : pg.items[0]; if (id === 'case' || id === 'psu' || id === 'ioshield' || id === 'slotcover' || id === 'badbolt') { if (!caseMode) $('#btn-case').click(); } else select(id); };
+  art.querySelectorAll('[data-open]').forEach(b => b.onclick = () => {
+    const [what, tab] = b.dataset.open.split(':');
+    closeDetail();
+    if (what === 'bench') { if (locked('feat', 'psu')) return toast(locked('feat', 'psu').msg, 'warn'); psuBench.open(tab || 'meter'); }
+    else if (what === 'os') $('#btn-os').click();
+    else if (what === 'case') { if (!caseMode) $('#btn-case').click(); }
+  });
   $('#d-next')?.addEventListener('click', () => openDetail(PAGES[PAGES.indexOf(pg) + 1].id));
   applyMode();
   initWidgets(art, pg);
@@ -1371,7 +1381,6 @@ setStatus('SYSTEM AUS', '');
 setTab('sys');
 $('#loader').classList.add('done');
 renderer.setAnimationLoop(loop);
-if (location.hash.startsWith('#lexikon-')) openDetail(location.hash.slice(9));
 initOnline({
   toast,
   onCompStart: (c) => {
@@ -1455,6 +1464,9 @@ const MANUAL_WEB = 'https://download.gigabyte.com/FileList/Manual/mb_manual_b760
 let manualUrl = MANUAL_WEB;
 fetch('handbuch/handbuch.pdf', { method: 'HEAD' }).then(r => { if (r.ok && (r.headers.get('content-type') || '').includes('pdf')) manualUrl = 'handbuch/handbuch.pdf'; }).catch(() => { });
 $('#btn-manual').onclick = () => window.open(manualUrl, '_blank', 'noopener');
+function manualLink(page) { return manualUrl + '#page=' + page; }
+if (location.hash.startsWith('#lexikon-')) openDetail(location.hash.slice(9));
+
 // ---------------- AR (Quick Look) und Cardboard
 const titleOf = id => DATA.items[id]?.title || '';
 const ar = createAR({ getRoots: () => [board.root, ...parts.filter(p => p.slot).map(p => p.obj), ...(caseMode ? [caseObj.group] : [])], toast });

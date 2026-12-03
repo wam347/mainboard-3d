@@ -249,6 +249,12 @@ Aufträge: **Kassen-PC für Marios Pizza** (Windows 11 auf diesem PC), **Bestell
 - **Installationsprotokoll:** wird automatisch aus allen Schritten erstellt, mit Prüfung gegen den Auftrag (Punkte), eigenen Bemerkungen, Druck/PDF und Abgabe an die Lehrkraft. In der Lehrer-Ansicht: Karte „💿 Installationsprotokolle“.
 - Nach einer Installation auf diesem PC bootet das Modell von der neuen SSD (Boot-Reihenfolge im BIOS).
 
+## Lexikon: neue Seiten und Sprungmarken ins Handbuch (v22)
+- Neue Lexikon-Seiten **„Einbau ins Gehäuse“** (Stufe 7), **„Netzteil-Werkbank“** (Stufe 5) und **„Betriebssysteme installieren“** (Stufe 10, mit Befehlsreferenz) – jeweils mit „Was kann ich in der App machen?“, Knöpfen zum direkten Öffnen und Kontrollfragen. Passende Quiz-Themen sind dazugekommen.
+- Jede Lexikon-Seite zeigt oben **„📖 Im Handbuch“** mit Links direkt auf die passende Seite im GEN5-Handbuch (`handbuch.pdf#page=N`). Im Info-Fenster eines Bauteils gibt es zusätzlich „📘 Handbuch S. N“.
+- Das GEN5-Handbuch (`GIGABYTE_B760_52757_MAN-EN.pdf`) liegt jetzt im Ordner `handbuch/` und wird mit ins Image gebaut. Die Seitenzahlen gelten nur für dieses Handbuch.
+- Korrigiert laut Handbuch: Netzwerk = Realtek **GbE (1 Gbit/s)**, Audio = Realtek High Definition Audio; Treiber laut S. 34 über GIGABYTE Control Center (GCC).
+
 ## Als App auf iPad/iPhone
 In Safari: Teilen → „Zum Home-Bildschirm“. Die Seite startet dann mit eigenem Symbol im Vollbild (ohne Adressleiste).
 

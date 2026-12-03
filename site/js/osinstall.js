@@ -20,10 +20,10 @@ export const OS_ORDERS = [
 
 const PRIVACY = ['Standort', 'Mein Gerät suchen', 'Optionale Diagnosedaten senden', 'Freihand- und Eingabeerkennung verbessern', 'Maßgeschneiderte Erfahrungen', 'Werbe-ID für Apps', 'Online-Spracherkennung'];
 const DEVICES = [
-  { id: 'lan', name: 'Ethernet-Controller', real: 'Realtek® 2.5GbE LAN', src: 'GIGABYTE-Support-Seite (per USB-Stick)' },
-  { id: 'chip', name: 'PCI-Gerät / SM-Bus-Controller', real: 'Intel® B760 Chipsatz-Treiber (INF)', src: 'GIGABYTE-Support-Seite' },
-  { id: 'audio', name: 'High Definition Audio-Gerät', real: 'Realtek® ALC897 Audio', src: 'GIGABYTE-Support-Seite' },
-  { id: 'me', name: 'PCI Simple Communications Controller', real: 'Intel® Management Engine', src: 'GIGABYTE-Support-Seite' },
+  { id: 'lan', name: 'Ethernet-Controller', real: 'Realtek® GbE LAN (1 Gbit/s)', src: 'GIGABYTE-Support-Seite (per USB-Stick)' },
+  { id: 'chip', name: 'PCI-Gerät / SM-Bus-Controller', real: 'Intel® B760 Chipsatz-Treiber (INF)', src: 'GIGABYTE Control Center (GCC) / Support-Seite' },
+  { id: 'audio', name: 'High Definition Audio-Gerät', real: 'Realtek® High Definition Audio', src: 'GIGABYTE Control Center (GCC) / Support-Seite' },
+  { id: 'me', name: 'PCI Simple Communications Controller', real: 'Intel® Management Engine', src: 'GIGABYTE Control Center (GCC) / Support-Seite' },
 ];
 const validNetbios = (n) => /^[A-Za-z0-9-]{1,15}$/.test(n) && !/^\d+$/.test(n) && !/^-|-$/.test(n);
 const validHost = (n) => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(n);
@@ -223,7 +223,7 @@ export function createOsInstall({ getEnv, onInstalled, toast, submit }) {
       <ul class="od-tree">${DEVICES.map(d => `<li class="${st.w.drivers[d.id] ? 'ok' : 'warn'}">${st.w.drivers[d.id] ? '✓' : '⚠'} ${esc(st.w.drivers[d.id] ? d.real : d.name)} ${st.w.drivers[d.id] ? '' : `<button data-drv="${d.id}">Treiber installieren</button>`}</li>`).join('')}
         <li class="ok">✓ Intel UHD 730 / Grafikkarte (Microsoft Basic Display → über Windows Update)</li><li class="ok">✓ NVMe-Controller (Standardtreiber)</li></ul>
       <div class="od-up"><b>Windows Update</b> ${st.w.updates ? '✓ Ihr Gerät ist auf dem neuesten Stand.' : `<button data-upd>Nach Updates suchen</button>`}</div>
-      <p class="os-p">Treiberquelle: Support-Seite von GIGABYTE (B760 DS3H GEN5) → per USB-Stick, solange das Netzwerk noch fehlt.</p><p class="os-err" hidden></p>
+      <p class="os-p">Treiberquelle: laut Handbuch (S. 34) über GIGABYTE Control Center (GCC) – das braucht aber Internet. Den LAN-Treiber deshalb zuerst von der GIGABYTE-Support-Seite per USB-Stick installieren.</p><p class="os-err" hidden></p>
       <div class="ow-foot"><button class="ow-btn pri" data-next>Fertig → Installationsprotokoll</button></div></div></div>${orderBox()}</div>`;
   };
   S['w-desk'].bind = () => {
@@ -244,7 +244,7 @@ export function createOsInstall({ getEnv, onInstalled, toast, submit }) {
   S['u-type'] = () => frameUbu('Choose type of installation', `${sel('ut', ['Ubuntu Server', 'Ubuntu Server (minimized)'], st.u.kind === 'min' ? 'Ubuntu Server (minimized)' : 'Ubuntu Server')}<p class="os-p">„minimized“ enthält weniger Pakete – für Server ohne Benutzer an der Konsole.</p><label class="chk"><input type="checkbox" checked disabled> Search for third-party drivers</label>`);
   S['u-type'].bind = () => { bindSel('ut', v => st.u.kind = v.includes('minim') ? 'min' : 'server'); return { next: () => { L(`Installationsart: ${st.u.kind === 'min' ? 'Ubuntu Server (minimized)' : 'Ubuntu Server'}`); return true; } }; };
   S['u-net'] = () => frameUbu('Network configuration', `<p>Configure at least one interface this server can use to talk to other machines.</p>
-    <table class="ou-t"><tr><th>NAME</th><th>TYPE</th><th>NOTES</th></tr><tr><td>[ ${nic()} ▸ ]</td><td>eth</td><td>${st.target === 'vm' ? 'Intel 82540EM (VirtualBox)' : 'Realtek RTL8125 2.5GbE'}</td></tr>
+    <table class="ou-t"><tr><th>NAME</th><th>TYPE</th><th>NOTES</th></tr><tr><td>[ ${nic()} ▸ ]</td><td>eth</td><td>${st.target === 'vm' ? 'Intel 82540EM (VirtualBox)' : 'Realtek GbE (1 Gbit/s)'}</td></tr>
     <tr><td colspan="3">${st.u.ip === 'dhcp' ? `DHCPv4  ${dhcpAddr()}` : `static  ${esc(st.u.addr)}/${st.u.prefix}`}</td></tr></table>
     ${sel('un', ['Automatic (DHCP)', 'Manual'], st.u.ip === 'dhcp' ? 'Automatic (DHCP)' : 'Manual')}
     ${st.u.ip === 'static' ? `<div class="ou-form"><label>Subnet<input id="u-sub" placeholder="192.168.10.0/24" value="${esc(st.u.sub || '')}"></label><label>Address<input id="u-addr" placeholder="192.168.10.20" value="${esc(st.u.addr)}"></label>
