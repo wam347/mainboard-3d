@@ -527,3 +527,5 @@ body.in-exam #scen-list { display: none !important; }
 @media print { .tl { color: #1d4ed8; } }
 x-tl { display: inline; } x-tlw { display: block; min-width: 0; }
 x-tl.tl:not(.in):not(.tiny) { display: block; }
+.reg-check { font-size: 13.5px; min-height: 1.2em; margin: 2px 0 6px; } .reg-check.bad { color: #fca5a5; } .reg-check.good { color: #86efac; }
+#auth button:disabled { opacity: .45; cursor: not-allowed; }

@@ -47,13 +47,16 @@ $('#pw-change').onclick = async () => { const p = prompt('Neues Passwort (mind. 
 // ---------------------------------------------------------------- Lehrkräfte (Admin)
 $('#f-teacher').onsubmit = async (e) => {
   e.preventDefault(); const f = e.target;
-  try { await api('admin/teachers', { name: f.name.value, username: f.username.value, password: f.pw.value, isAdmin: f.adm.checked }); toast(`Konto „${f.username.value}“ angelegt. Bitte Benutzername und Start-Passwort weitergeben.`); f.reset(); await loadTeachers(); }
+  const send = (force) => api('admin/teachers', { name: f.name.value, username: f.username.value, password: f.pw.value, isAdmin: f.adm.checked, force });
+  try {
+    try { await send(false); } catch (er) { if (/Eine Lehrkraft/.test(er.message) && confirm(er.message + '\n\nTrotzdem ein weiteres Konto anlegen (z. B. Namensgleichheit)?')) await send(true); else throw er; }
+    formMsg(f, 'ft-msg').textContent = ''; toast(`Konto „${f.username.value}“ angelegt. Bitte Benutzername und Start-Passwort weitergeben.`); f.reset(); await loadTeachers(); }
   catch (er) { toast(er.message, 'warn'); }
 };
 async function loadTeachers() {
   teachers = await api('admin/teachers');
-  $('#teachers').innerHTML = `<table class="t"><thead><tr><th>Name</th><th>Benutzername</th><th>Rolle</th><th>Klassen</th><th></th></tr></thead><tbody>
-    ${teachers.map(t => `<tr><td><b>${esc(t.name)}</b></td><td>${esc(t.username)}</td><td>${t.is_admin ? 'Administrator' : 'Lehrkraft'}</td><td>${t.classes}</td>
+  $('#teachers').innerHTML = `<table class="t"><thead><tr><th>Name</th><th>Benutzername</th><th>Rolle</th><th>Klassen (eigene / berechtigt)</th><th></th></tr></thead><tbody>
+    ${teachers.map(t => `<tr><td><b>${esc(t.name)}</b></td><td>${esc(t.username)}</td><td>${t.is_admin ? 'Administrator' : 'Lehrkraft'}</td><td>${t.classes} / ${t.shared}</td>
       <td>${t.id === me.id ? '<span class="muted">(du)</span>' : `<button class="t-btn sm" data-act="pw" data-id="${t.id}">Passwort zurücksetzen</button> <button class="t-btn sm" data-act="adm" data-id="${t.id}">${t.is_admin ? 'Admin entziehen' : 'zum Admin machen'}</button> <button class="t-btn sm warn" data-act="del" data-id="${t.id}">Löschen</button>`}</td></tr>`).join('')}
     </tbody></table><p class="muted" style="margin-top:8px">Jede Lehrkraft sieht nur ihre eigenen Klassen. Administratoren sehen alles und können Klassen einer anderen Lehrkraft zuweisen. Beim Löschen einer Lehrkraft gehen ihre Klassen an dich über.</p>`;
   $('#teachers').querySelectorAll('button').forEach(b => b.onclick = async () => {
@@ -68,19 +71,55 @@ async function loadTeachers() {
 }
 
 // ---------------------------------------------------------------- Klassen
+const debounce = (fn, ms = 300) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+function formMsg(form, id) { let m = form.querySelector('#' + id); if (!m) { m = document.createElement('div'); m.id = id; m.className = 'form-msg'; form.appendChild(m); } return m; }
+const checkClass = debounce(async () => {
+  const f = $('#f-class'), m = formMsg(f, 'fc-msg'), btn = f.querySelector('button');
+  const name = f.name.value.trim(), year = f.year.value.trim();
+  if (!name || !/^\d{4}\/\d{4}$/.test(year)) { m.textContent = ''; btn.disabled = false; return; }
+  const r = await api(`admin/check/class?name=${encodeURIComponent(name)}&year=${encodeURIComponent(year)}`);
+  btn.disabled = r.exists;
+  m.className = 'form-msg' + (r.exists ? ' bad' : ' good');
+  m.textContent = r.exists ? (r.mine ? `⚠ „${r.name}“ (${year}) gibt es schon in deiner Liste.` : `⚠ „${r.name}“ (${year}) gibt es schon – angelegt von ${r.owner || 'einer anderen Lehrkraft'}. Lass dich dort als Berechtigte(r) eintragen.`) : '✓ Name ist frei.';
+});
+$('#f-class').name.oninput = checkClass; $('#f-class').year.oninput = checkClass;
+const checkTeacher = debounce(async () => {
+  const f = $('#f-teacher'), m = formMsg(f, 'ft-msg');
+  const u = f.username.value.trim(), n = f.name.value.trim(); if (!u && !n) { m.textContent = ''; return; }
+  const r = await api(`admin/check/teacher?username=${encodeURIComponent(u)}&name=${encodeURIComponent(n)}`);
+  const msgs = []; if (r.username) msgs.push(`⚠ Benutzername „${r.username.username}“ ist vergeben (${r.username.name}).`); if (r.name) msgs.push(`⚠ „${r.name.name}“ hat schon ein Konto (${r.name.username}).`);
+  f.querySelector('button').disabled = !!r.username;
+  m.className = 'form-msg' + (msgs.length ? ' bad' : ' good'); m.textContent = msgs.join(' ') || (u ? '✓ Benutzername ist frei.' : '');
+});
+$('#f-teacher').name.oninput = checkTeacher; $('#f-teacher').username.oninput = checkTeacher;
 $('#f-class').onsubmit = async (e) => {
   e.preventDefault(); const f = e.target;
-  try { const r = await api('admin/classes', { name: f.name.value, year: f.year.value }); toast(`Klasse angelegt – Code: ${r.code}`); f.name.value = ''; await loadClasses(); await loadStudents(); } catch (er) { toast(er.message, 'warn'); }
+  try { const r = await api('admin/classes', { name: f.name.value, year: f.year.value }); toast(`Klasse angelegt – Code: ${r.code}`); f.name.value = ''; formMsg(f, 'fc-msg').textContent = ''; await loadClasses(); await loadStudents(); } catch (er) { toast(er.message, 'warn'); formMsg(f, 'fc-msg').className = 'form-msg bad'; formMsg(f, 'fc-msg').textContent = er.message; }
 };
+let teacherNames = [];
 async function loadClasses() {
-  classes = await api('admin/classes');
+  [classes, teacherNames] = await Promise.all([api('admin/classes'), api('admin/teacher-names')]);
+  const nk = (c) => c.year + '|' + c.name.toLocaleLowerCase('de').replace(/[\s._-]+/g, '');
+  const seen = new Set(), dupKeys = new Set(); classes.forEach(c => { const k = nk(c); if (seen.has(k)) dupKeys.add(k); seen.add(k); });
+  const sharedCell = (c) => `<td class="shared">${c.isOwner ? '' : `<div class="muted" style="font-size:12px">gehört: ${esc(c.owner || '–')}</div>`}
+      ${c.shared.map(t => `<span class="chip">${esc(t.name)}${c.isOwner || t.id === me.id ? ` <button class="x" data-unshare="${c.id}" data-tid="${t.id}" title="${t.id === me.id ? 'Mich aus dieser Klasse austragen' : 'Berechtigung entfernen'}">✕</button>` : ''}</span>`).join('')}
+      ${c.isOwner ? `<select class="t-sel sm" data-share="${c.id}"><option value="">+ Lehrkraft …</option>${teacherNames.filter(t => t.id !== c.teacher_id && !c.shared.some(x => x.id === t.id)).map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select>` : ''}</td>`;
   const ownerCell = (c) => me.isAdmin ? `<td><select class="t-sel" data-owner="${c.id}">${teachers.map(t => `<option value="${t.id}" ${t.id === c.teacher_id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></td>` : '';
-  $('#classes').innerHTML = classes.length ? `<table class="t"><thead><tr><th>Klasse</th><th>Schuljahr</th><th>Klassencode</th><th>Schüler</th>${me.isAdmin ? '<th>Lehrkraft</th>' : ''}<th>Registrierung</th><th></th></tr></thead><tbody>
-    ${classes.map(c => `<tr class="${c.active ? '' : 'off'}"><td><b>${esc(c.name)}</b></td><td>${esc(c.year)}</td><td class="code">${esc(c.code)}</td><td>${c.students}</td>${ownerCell(c)}
+  $('#classes').innerHTML = classes.length ? `<table class="t"><thead><tr><th>Klasse</th><th>Schuljahr</th><th>Klassencode</th><th>Schüler</th>${me.isAdmin ? '<th>Lehrkraft</th>' : ''}<th>Berechtigte</th><th>Registrierung</th><th></th></tr></thead><tbody>
+    ${classes.map(c => `<tr class="${c.active ? '' : 'off'}"><td><b>${esc(c.name)}</b>${dupKeys.has(nk(c)) ? ' <span class="bad" title="Diese Klasse gibt es im selben Schuljahr mehrfach – bitte zusammenführen oder eine löschen.">⚠ doppelt</span>' : ''}</td><td>${esc(c.year)}</td><td class="code">${esc(c.code)}</td><td>${c.students}</td>${ownerCell(c)}${sharedCell(c)}
       <td><button class="t-btn sm" data-act="toggle" data-id="${c.id}">${c.active ? '✓ offen' : '✕ geschlossen'}</button></td>
-      <td><button class="t-btn sm" data-act="code" data-id="${c.id}">Neuer Code</button> <button class="t-btn sm" data-act="rename" data-id="${c.id}">Umbenennen</button> <button class="t-btn sm warn" data-act="del" data-id="${c.id}">Löschen</button></td></tr>`).join('')}
-    </tbody></table><p class="muted" style="margin-top:8px">„Geschlossen“: Die Klasse erscheint nicht mehr bei Anmeldung und Registrierung (z. B. nach Schuljahresende). Die Ergebnisse bleiben erhalten.</p>` : '<p class="muted">Noch keine Klasse angelegt.</p>';
-  $('#classes').querySelectorAll('button').forEach(b => b.onclick = async () => {
+      <td><button class="t-btn sm" data-act="code" data-id="${c.id}">Neuer Code</button> <button class="t-btn sm" data-act="rename" data-id="${c.id}">Umbenennen</button> ${c.isOwner ? `<button class="t-btn sm warn" data-act="del" data-id="${c.id}">Löschen</button>` : ''}</td></tr>`).join('')}
+    </tbody></table><p class="muted" style="margin-top:8px">„Berechtigte“: weitere Lehrkräfte, die die Klasse ebenfalls sehen und betreuen (Schüler, Teams, Wettkämpfe, Auswertungen). Eintragen und löschen kann nur die Lehrkraft, der die Klasse gehört, oder ein Administrator. „Geschlossen“: Die Klasse erscheint nicht mehr bei Anmeldung und Registrierung (z. B. nach Schuljahresende). Die Ergebnisse bleiben erhalten.</p>` : '<p class="muted">Noch keine Klasse angelegt.</p>';
+  $('#classes').querySelectorAll('[data-share]').forEach(sel => sel.onchange = async () => {
+    if (!sel.value) return;
+    try { const r = await api(`admin/classes/${sel.dataset.share}/teachers`, { teacherId: +sel.value }); toast(`${r.name} ist jetzt berechtigt.`); await loadClasses(); } catch (er) { toast(er.message, 'warn'); sel.value = ''; }
+  });
+  $('#classes').querySelectorAll('[data-unshare]').forEach(b => b.onclick = async (e) => {
+    e.stopPropagation(); const self = +b.dataset.tid === me.id;
+    if (!confirm(self ? 'Dich aus dieser Klasse austragen? Du siehst sie danach nicht mehr.' : 'Berechtigung entfernen?')) return;
+    try { await api(`admin/classes/${b.dataset.unshare}/teachers/${b.dataset.tid}`, null, 'DELETE'); await loadClasses(); await loadStudents(); } catch (er) { toast(er.message, 'warn'); }
+  });
+  $('#classes').querySelectorAll('button[data-act]').forEach(b => b.onclick = async () => {
     const c = classes.find(x => x.id === +b.dataset.id);
     try {
       if (b.dataset.act === 'toggle') await api('admin/classes/' + c.id, { active: !c.active }, 'PATCH');

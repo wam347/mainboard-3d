@@ -77,6 +77,7 @@ function newCode() {
 }
 // ---- Erweiterungen (Lehrer-Konten, Wettkampf) – bestehende Datenbanken werden automatisch ergänzt
 const cols = (t) => qa(`PRAGMA table_info(${t})`).map(c => c.name);
+db.exec('CREATE TABLE IF NOT EXISTS class_teachers (class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE, teacher_id INTEGER NOT NULL REFERENCES teachers(id) ON DELETE CASCADE, added INTEGER NOT NULL, PRIMARY KEY (class_id, teacher_id))');
 db.exec('CREATE TABLE IF NOT EXISTS teams (id INTEGER PRIMARY KEY, class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE, name TEXT NOT NULL, created INTEGER NOT NULL)');
 for (const [t, c, def] of [['users', 'team_id', 'INTEGER'], ['sessions', 'partners', "TEXT NOT NULL DEFAULT '[]'"], ['attempts', 'partner_of', 'INTEGER'], ['attempts', 'with_names', 'TEXT'], ['quiz_attempts', 'partner_of', 'INTEGER']]) if (!cols(t).includes(c)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${c} ${def}`);
 if (!cols('classes').includes('teacher_id')) db.exec('ALTER TABLE classes ADD COLUMN teacher_id INTEGER');
@@ -224,15 +225,22 @@ route('POST', '/api/register', async (req, res, b) => {
   if (!first) return err(res, 400, 'Bitte gib deinen Vornamen ein (nur Buchstaben).');
   if (!last) return err(res, 400, 'Bitte gib den ersten Buchstaben deines Nachnamens ein.');
   if (String(b.password || '').length < 4) return err(res, 400, 'Das Passwort muss mindestens 4 Zeichen lang sein.');
-  if (q1('SELECT 1 FROM users WHERE class_id = ? AND first = ? AND last = ?', cls.id, first, last))
-    return err(res, 409, `„${first} ${last}.“ gibt es in dieser Klasse schon. Melde dich an – oder nimm die ersten zwei Buchstaben deines Nachnamens.`);
+  const dupS = findStudent(cls.id, first, last);
+  if (dupS)
+    return err(res, 409, `„${dupS.first} ${dupS.last}.“ gibt es in dieser Klasse schon. Melde dich an – oder nimm die ersten zwei Buchstaben deines Nachnamens.`);
   const r = run('INSERT INTO users (class_id, first, last, pw, created, last_login) VALUES (?, ?, ?, ?, ?, ?)', cls.id, first, last, hashPw(String(b.password)), now(), now());
   send(res, 200, { ok: true, name: `${first} ${last}.`, cls: cls.name }, { 'Set-Cookie': makeSession(res, 'student', Number(r.lastInsertRowid)) });
+});
+route('GET', '/api/register/check', (req, res, b, q) => {
+  const cls = q1('SELECT * FROM classes WHERE code = ? AND active = 1', String(q.code || '').trim().toUpperCase());
+  if (!cls) return send(res, 200, { classOk: false });
+  const first = cleanFirst(q.first), last = cleanLast(q.last);
+  send(res, 200, { classOk: true, cls: cls.name, year: cls.year, exists: !!(first && last && findStudent(cls.id, first, last)) });
 });
 route('POST', '/api/login', async (req, res, b) => {
   if (limited(req.socket.remoteAddress)) return err(res, 429, 'Zu viele Versuche. Bitte warte ein paar Minuten.');
   const first = cleanFirst(b.first), last = cleanLast(b.last);
-  const u = first && last && q1('SELECT * FROM users WHERE class_id = ? AND first = ? AND last = ?', +b.classId, first, last);
+  const u = first && last && findStudent(+b.classId, first, last);
   if (!u || !checkPw(String(b.password || ''), u.pw)) return err(res, 401, 'Name, Klasse oder Passwort stimmen nicht.');
   run('UPDATE users SET last_login = ? WHERE id = ?', now(), u.id);
   send(res, 200, { ok: true }, { 'Set-Cookie': makeSession(res, 'student', u.id) });
@@ -255,7 +263,7 @@ route('POST', '/api/partner/add', async (req, res, b) => {
   const s = session(req, 'student'); const ids = JSON.parse(s.partners || '[]');
   if (ids.length >= 2) return err(res, 400, 'Höchstens 3 Personen an einem PC.');
   const first = cleanFirst(b.first), last = cleanLast(b.last);
-  const p = first && last && q1('SELECT * FROM users WHERE class_id = ? AND first = ? AND last = ?', u.class_id, first, last);
+  const p = first && last && findStudent(u.class_id, first, last);
   if (!p || !checkPw(String(b.password || ''), p.pw)) return err(res, 401, 'Name oder Passwort stimmen nicht (Partner muss in derselben Klasse sein).');
   if (p.id === u.id || ids.includes(p.id)) return err(res, 400, 'Ist schon angemeldet.');
   ids.push(p.id); run('UPDATE sessions SET partners = ? WHERE token = ?', JSON.stringify(ids), s.token);
@@ -500,7 +508,17 @@ route('POST', '/api/comp/join', (req, res, b) => {
 
 // --- Lehrkräfte
 const currentTeacher = (req) => { const s = session(req, 'admin'); return s ? q1('SELECT * FROM teachers WHERE id = ?', s.user_id) : null; };
-const ownClassIds = (t) => (t.is_admin ? qa('SELECT id FROM classes') : qa('SELECT id FROM classes WHERE teacher_id = ?', t.id)).map(r => r.id);
+const ownClassIds = (t) => (t.is_admin ? qa('SELECT id FROM classes') : qa('SELECT id FROM classes WHERE teacher_id = ? UNION SELECT class_id AS id FROM class_teachers WHERE teacher_id = ?', t.id, t.id)).map(r => r.id);
+/** Eigentümer (angelegt/zugewiesen) oder Administrator – darf löschen und Berechtigte verwalten */
+const isClassOwner = (t, cid) => !!t.is_admin || !!q1('SELECT 1 FROM classes WHERE id = ? AND teacher_id = ?', +cid, t.id);
+// Vergleich ohne Groß-/Kleinschreibung und Leerzeichen („TAI 10a“ = „tai10A“)
+const normKey = (s) => String(s || '').toLocaleLowerCase('de').replace(/[\s._-]+/g, '');
+function findClass(name, year, exceptId = 0) {
+  return qa('SELECT c.*, t.name AS owner FROM classes c LEFT JOIN teachers t ON t.id = c.teacher_id WHERE c.year = ? AND c.id != ?', year, +exceptId).find(c => normKey(c.name) === normKey(name)) || null;
+}
+function findStudent(classId, first, last) {
+  return qa('SELECT * FROM users WHERE class_id = ?', +classId).find(u => normKey(u.first) === normKey(first) && normKey(u.last) === normKey(last)) || null;
+}
 const ownsClass = (t, cid) => ownClassIds(t).includes(+cid);
 const ownsStudent = (t, uid) => { const u = q1('SELECT class_id FROM users WHERE id = ?', +uid); return !!u && ownsClass(t, u.class_id); };
 const inList = (ids) => ids.length ? ids.map(() => '?').join(',') : 'NULL';
@@ -522,16 +540,27 @@ route('POST', '/api/admin/password', (req, res, b) => {
   send(res, 200, { ok: true });
 }, 'admin');
 route('GET', '/api/admin/teachers', (req, res) => send(res, 200, qa(`SELECT t.id, t.name, t.username, t.is_admin, t.created,
-  (SELECT COUNT(*) FROM classes c WHERE c.teacher_id = t.id) AS classes FROM teachers t ORDER BY t.name`)), 'super');
+  (SELECT COUNT(*) FROM classes c WHERE c.teacher_id = t.id) AS classes, (SELECT COUNT(*) FROM class_teachers ct WHERE ct.teacher_id = t.id) AS shared FROM teachers t ORDER BY t.name`)), 'super');
 route('POST', '/api/admin/teachers', (req, res, b) => {
   const name = String(b.name || '').trim().slice(0, 50), username = String(b.username || '').trim().toLowerCase();
   if (!name) return err(res, 400, 'Bitte einen Namen angeben.');
   if (!/^[a-z0-9._-]{2,30}$/.test(username)) return err(res, 400, 'Benutzername: 2–30 Zeichen, nur a–z, 0–9, Punkt, Minus.');
   if (String(b.password || '').length < 6) return err(res, 400, 'Start-Passwort: mindestens 6 Zeichen.');
-  if (q1('SELECT 1 FROM teachers WHERE username = ?', username)) return err(res, 409, 'Diesen Benutzernamen gibt es schon.');
+  const sameUser = q1('SELECT name FROM teachers WHERE username = ?', username);
+  if (sameUser) return err(res, 409, `Den Benutzernamen „${username}“ gibt es schon (${sameUser.name}).`);
+  const sameName = qa('SELECT name, username FROM teachers').find(t => normKey(t.name) === normKey(name));
+  if (sameName && !b.force) return err(res, 409, `Eine Lehrkraft „${sameName.name}“ gibt es schon (Benutzername ${sameName.username}).`);
   run('INSERT INTO teachers (name, username, pw, is_admin, must_change, created) VALUES (?, ?, ?, ?, 1, ?)', name, username, hashPw(String(b.password)), b.isAdmin ? 1 : 0, now());
   send(res, 200, { ok: true });
 }, 'super');
+route('GET', '/api/admin/check/teacher', (req, res, b, q) => {
+  const u = String(q.username || '').trim().toLowerCase(), n = String(q.name || '').trim();
+  const byUser = u ? q1('SELECT name, username FROM teachers WHERE username = ?', u) : null;
+  const byName = n ? qa('SELECT name, username FROM teachers').find(t => normKey(t.name) === normKey(n)) || null : null;
+  send(res, 200, { username: byUser, name: byName });
+}, 'super');
+// Liste aller Lehrkräfte (nur Name) – zum Hinzufügen als Berechtigte
+route('GET', '/api/admin/teacher-names', (req, res) => send(res, 200, qa('SELECT id, name, username FROM teachers ORDER BY name')), 'admin');
 route('POST', '/api/admin/teachers/:id/password', (req, res, b, q, m) => {
   if (String(b.password || '').length < 6) return err(res, 400, 'Mindestens 6 Zeichen.');
   run('UPDATE teachers SET pw = ?, must_change = 1 WHERE id = ?', hashPw(String(b.password)), +m.id);
@@ -547,6 +576,7 @@ route('PATCH', '/api/admin/teachers/:id', (req, res, b, q, m) => {
 route('DELETE', '/api/admin/teachers/:id', (req, res, b, q, m) => {
   if (+m.id === req.teacher.id) return err(res, 400, 'Du kannst dein eigenes Konto nicht löschen.');
   run('UPDATE classes SET teacher_id = ? WHERE teacher_id = ?', req.teacher.id, +m.id);
+  run('DELETE FROM class_teachers WHERE teacher_id = ?', +m.id);
   run("DELETE FROM sessions WHERE user_id = ? AND role = 'admin'", +m.id);
   run('DELETE FROM teachers WHERE id = ?', +m.id);
   send(res, 200, { ok: true });
@@ -555,13 +585,20 @@ route('DELETE', '/api/admin/teachers/:id', (req, res, b, q, m) => {
 // --- Klassen
 route('GET', '/api/admin/classes', (req, res) => {
   const ids = ownClassIds(req.teacher);
-  send(res, 200, qa(`SELECT c.*, t.name AS owner, (SELECT COUNT(*) FROM users u WHERE u.class_id = c.id) AS students FROM classes c LEFT JOIN teachers t ON t.id = c.teacher_id
-    WHERE c.id IN (${inList(ids)}) ORDER BY c.year DESC, c.name`, ...ids));
+  const rows = qa(`SELECT c.*, t.name AS owner, (SELECT COUNT(*) FROM users u WHERE u.class_id = c.id) AS students FROM classes c LEFT JOIN teachers t ON t.id = c.teacher_id
+    WHERE c.id IN (${inList(ids)}) ORDER BY c.year DESC, c.name`, ...ids);
+  const shared = qa(`SELECT ct.class_id, t.id, t.name FROM class_teachers ct JOIN teachers t ON t.id = ct.teacher_id WHERE ct.class_id IN (${inList(ids)}) ORDER BY t.name`, ...ids);
+  send(res, 200, rows.map(c => ({ ...c, isOwner: isClassOwner(req.teacher, c.id), shared: shared.filter(x => x.class_id === c.id).map(({ id, name }) => ({ id, name })) })));
 }, 'admin');
 route('POST', '/api/admin/classes', (req, res, b) => {
   const name = String(b.name || '').trim().slice(0, 40), year = String(b.year || '').trim();
   if (!name) return err(res, 400, 'Bitte einen Klassennamen angeben.');
   if (!/^\d{4}\/\d{4}$/.test(year)) return err(res, 400, 'Schuljahr bitte im Format 2025/2026.');
+  if (+year.slice(5) !== +year.slice(0, 4) + 1) return err(res, 400, 'Das Schuljahr muss zwei aufeinanderfolgende Jahre haben, z. B. 2026/2027.');
+  const dup = findClass(name, year);
+  if (dup) return err(res, 409, ownClassIds(req.teacher).includes(dup.id)
+    ? `Die Klasse „${dup.name}“ (${year}) gibt es schon – Code ${dup.code}.`
+    : `Die Klasse „${dup.name}“ (${year}) gibt es schon (angelegt von ${dup.owner || 'einer anderen Lehrkraft'}). Bitte dort oder beim Administrator als Berechtigte(n) eintragen lassen.`);
   const code = newCode();
   run('INSERT INTO classes (name, year, code, created, teacher_id) VALUES (?, ?, ?, ?, ?)', name, year, code, now(), req.teacher.id);
   send(res, 200, { ok: true, code });
@@ -569,6 +606,10 @@ route('POST', '/api/admin/classes', (req, res, b) => {
 route('PATCH', '/api/admin/classes/:id', (req, res, b, q, m) => {
   if (!ownsClass(req.teacher, m.id)) return err(res, 403, 'Das ist nicht deine Klasse.');
   const c = q1('SELECT * FROM classes WHERE id = ?', +m.id);
+  if (b.name !== undefined || b.year !== undefined) {
+    const nn = b.name !== undefined ? String(b.name).trim().slice(0, 40) || c.name : c.name, ny = b.year !== undefined && /^\d{4}\/\d{4}$/.test(b.year) ? b.year : c.year;
+    const dup = findClass(nn, ny, c.id); if (dup) return err(res, 409, `Die Klasse „${dup.name}“ (${ny}) gibt es schon.`);
+  }
   if (b.name !== undefined) run('UPDATE classes SET name = ? WHERE id = ?', String(b.name).trim().slice(0, 40) || c.name, c.id);
   if (b.year !== undefined && /^\d{4}\/\d{4}$/.test(b.year)) run('UPDATE classes SET year = ? WHERE id = ?', b.year, c.id);
   if (b.active !== undefined) run('UPDATE classes SET active = ? WHERE id = ?', b.active ? 1 : 0, c.id);
@@ -576,8 +617,24 @@ route('PATCH', '/api/admin/classes/:id', (req, res, b, q, m) => {
   if (b.teacherId && req.teacher.is_admin && q1('SELECT 1 FROM teachers WHERE id = ?', +b.teacherId)) run('UPDATE classes SET teacher_id = ? WHERE id = ?', +b.teacherId, c.id);
   send(res, 200, { ok: true });
 }, 'admin');
+route('GET', '/api/admin/check/class', (req, res, b, q) => {
+  const dup = findClass(String(q.name || '').trim(), String(q.year || '').trim(), +q.except || 0);
+  send(res, 200, { exists: !!dup, mine: dup ? ownClassIds(req.teacher).includes(dup.id) : false, owner: dup?.owner || null, name: dup?.name || null });
+}, 'admin');
+route('POST', '/api/admin/classes/:id/teachers', (req, res, b, q, m) => {
+  if (!isClassOwner(req.teacher, m.id)) return err(res, 403, 'Berechtigte kann nur die Lehrkraft eintragen, der die Klasse gehört (oder ein Administrator).');
+  const c = q1('SELECT * FROM classes WHERE id = ?', +m.id), t = q1('SELECT * FROM teachers WHERE id = ?', +b.teacherId);
+  if (!c || !t) return err(res, 400, 'Unbekannte Klasse oder Lehrkraft.');
+  if (t.id === c.teacher_id) return err(res, 409, `${t.name} ist bereits Eigentümer dieser Klasse.`);
+  if (q1('SELECT 1 FROM class_teachers WHERE class_id = ? AND teacher_id = ?', c.id, t.id)) return err(res, 409, `${t.name} ist bereits berechtigt.`);
+  run('INSERT INTO class_teachers (class_id, teacher_id, added) VALUES (?, ?, ?)', c.id, t.id, now()); send(res, 200, { ok: true, name: t.name });
+}, 'admin');
+route('DELETE', '/api/admin/classes/:id/teachers/:tid', (req, res, b, q, m) => {
+  if (!isClassOwner(req.teacher, m.id) && +m.tid !== req.teacher.id) return err(res, 403, 'Kein Zugriff.');
+  run('DELETE FROM class_teachers WHERE class_id = ? AND teacher_id = ?', +m.id, +m.tid); send(res, 200, { ok: true });
+}, 'admin');
 route('DELETE', '/api/admin/classes/:id', (req, res, b, q, m) => {
-  if (!ownsClass(req.teacher, m.id)) return err(res, 403, 'Das ist nicht deine Klasse.');
+  if (!isClassOwner(req.teacher, m.id)) return err(res, 403, 'Löschen darf nur die Lehrkraft, der die Klasse gehört (oder ein Administrator).');
   run('DELETE FROM classes WHERE id = ?', +m.id); send(res, 200, { ok: true });
 }, 'admin');
 

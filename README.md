@@ -118,6 +118,17 @@ die Uhr läuft aber ab dem gemeinsamen Start.
   Das gilt auch außerhalb des Gehäuse-Modus.
 - Die Stromkabel (24-Pin, 8-Pin) kommen im Gehäuse-Modus vom eingebauten Netzteil.
 
+## Klassen gemeinsam betreuen und Doppelte vermeiden
+- In der Lehrer-Ansicht bei jeder Klasse Spalte **„Berechtigte“**: über „+ Lehrkraft …“ weitere Kolleginnen und Kollegen eintragen. Sie sehen die Klasse
+  wie ihre eigene (Schüler, Teams, Wettkämpfe, Prüfungen, Auswertungen, Konfigurator-Abgaben). Eintragen, Austragen und Löschen der Klasse darf nur
+  die Lehrkraft, der die Klasse gehört, oder ein Administrator. Berechtigte können sich selbst wieder austragen.
+- **Doppelte werden verhindert** (Groß-/Kleinschreibung und Leerzeichen zählen nicht):
+  - Klassen: gleicher Name im gleichen Schuljahr („TAI 10a“ = „tai10A“). Beim Tippen erscheint sofort ein Hinweis – auch, wenn die Klasse einer
+    anderen Lehrkraft gehört (dann: dort als Berechtigte(r) eintragen lassen). Ältere Doppelte sind in der Liste mit „⚠ doppelt“ markiert.
+  - Lehrkräfte: Benutzername (immer gesperrt) und gleicher Name (Rückfrage, z. B. bei echter Namensgleichheit).
+  - Schüler: gleicher Vorname + Nachnamen-Buchstabe in derselben Klasse. Die Registrierung prüft schon beim Tippen und zeigt die Klasse zum Code an.
+    Die Anmeldung ist jetzt unabhängig von Groß-/Kleinschreibung.
+
 ## Teams
 - **Gemeinsam an einem PC:** Nach der Anmeldung auf **👥** klicken – bis zu zwei Partner aus derselben Klasse melden sich mit ihrem eigenen
   Passwort dazu. Gelöste Szenarien und Quiz zählen dann für alle (auch im Wettkampf, nicht in Prüfungen). In der Lehrer-Ansicht sieht man bei

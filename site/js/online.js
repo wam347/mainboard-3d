@@ -117,6 +117,22 @@ function setupAuth() {
       $('#auth').hidden = true; await refreshMe(); toast(`Willkommen zurück, ${me.name}!`, 'info');
     } catch (er) { $('#auth-msg').textContent = er.message; }
   };
+  let regT = null;
+  const regCheck = () => {
+    clearTimeout(regT); regT = setTimeout(async () => {
+      const f = $('#auth-register'), box = $('#reg-check'), btn = f.querySelector('button[type=submit]');
+      const code = f.code.value.trim(); if (code.length < 6) { box.textContent = ''; box.className = 'reg-check'; btn.disabled = false; return; }
+      try {
+        const r = await api(`register/check?code=${encodeURIComponent(code)}&first=${encodeURIComponent(f.first.value)}&last=${encodeURIComponent(f.last.value)}`);
+        if (!r.classOk) { box.className = 'reg-check bad'; box.textContent = 'Diesen Klassencode gibt es nicht (oder die Klasse ist geschlossen).'; btn.disabled = true; return; }
+        btn.disabled = !!r.exists;
+        box.className = 'reg-check ' + (r.exists ? 'bad' : 'good');
+        box.textContent = r.exists ? `„${f.first.value.trim()} ${f.last.value.trim().toUpperCase()}.“ gibt es in ${r.cls} schon. Hast du schon ein Konto? Dann bitte anmelden. Sonst die ersten zwei Buchstaben des Nachnamens nehmen.`
+          : `Klasse: ${r.cls} (${r.year})${f.first.value.trim() && f.last.value.trim() ? ' · Name ist frei ✓' : ''}`;
+      } catch { }
+    }, 300);
+  };
+  ['code', 'first', 'last'].forEach(n => $('#auth-register')[n].addEventListener('input', regCheck));
   $('#auth-register').onsubmit = async (e) => {
     e.preventDefault(); const f = e.target;
     if (f.pw.value !== f.pw2.value) { $('#auth-msg').textContent = 'Die Passwörter sind nicht gleich.'; return; }
