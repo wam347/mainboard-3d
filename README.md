@@ -209,6 +209,10 @@ Dann `http://localhost:8080` öffnen. Die Datenbank landet in `server/data/`.
 
 **Tablet und Smartphone:** Die Bedienleiste steht als Leiste am rechten Rand (auf dem Handy nur Symbole). Die Seitenleiste ist eine Schublade über „☰“ und schließt sich, wenn das Info-Fenster aufgeht – und umgekehrt. Hochkant erscheint das Info-Fenster als Blatt von unten. Bedienung: ein Finger dreht bzw. zieht ein Bauteil, zwei Finger zoomen und verschieben, **Doppeltippen** baut ein Bauteil schnell aus/ein. Der Konfigurator scrollt auf kleinen Bildschirmen als Ganzes.
 
+**AR (📱):** Auf iPhone/iPad öffnet sich das Mainboard in AR Quick Look in Originalgröße auf dem Tisch – genau so bestückt wie gerade im 3D-Modell (ausgebaute Teile fehlen, im Gehäuse-Modus mit Gehäuse). Das Modell wird beim Antippen im Browser als USDZ-Datei erzeugt (ca. 7 MB). Auf anderen Geräten kann die Datei heruntergeladen werden.
+
+**Cardboard (🥽):** Stereo-Ansicht für Cardboard-Brillen, Handy quer. Kopfbewegung steuert den Blick (beim ersten Mal fragt iOS nach „Bewegung und Ausrichtung“ – erlauben). Mittelpunkt auf ein Bauteil richten und ca. 1,5 s halten (oder Bildschirm/Cardboard-Taste antippen): Bauteile werden aus- bzw. eingebaut, andere Elemente zeigen ihren Namen. Beenden über den Knopf oben in der Mitte. Für echtes Vollbild auf dem iPhone die Seite über „Teilen → Zum Home-Bildschirm“ als App ablegen.
+
 ## Dateien
 ```
 server/server.js         Server: Seite ausliefern, Konten, Ergebnisse, Ranglisten (ohne npm-Pakete)

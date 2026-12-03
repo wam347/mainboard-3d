@@ -12,6 +12,7 @@ import { PAGES, PAGE_OF } from './details.js';
 import { initKonfig } from './konfig.js';
 import { initI18n } from './i18n.js';
 import { initMobile } from './mobile.js';
+import { createAR, createCardboard } from './xr.js';
 import { createCase, CASE_PARK } from './case.js';
 import { createBios, CMOS_DEFAULTS, memInfo, FAN_RPM } from './bios.js';
 import { api, initOnline, isOnline, currentUser, scenarioStart, scenarioEvent, scenarioSolved, attemptStarted, bestFor, resultHTML, fmtTime, activeComp, openReport, examSkip, currentAttempt, pollNow } from './online.js';
@@ -1268,6 +1269,7 @@ addEventListener('resize', () => {
 });
 const timer = new THREE.Timer();
 const tmpV = new THREE.Vector3();
+let cardboard = null;
 function loop() {
   timer.update(); const dt = Math.min(timer.getDelta(), 0.05);
   for (let i = tweens.length - 1; i >= 0; i--) {
@@ -1295,6 +1297,7 @@ function loop() {
     const bx = new THREE.Box3(); pickParts.filter(m => m.userData.id === selBox.userData.id && (!selBox.userData.installed || partById[m.userData.part].slot)).forEach(m => bx.expandByObject(m));
     if (!bx.isEmpty()) selBox.box.copy(bx).expandByScalar(0.15);
   }
+  if (cardboard?.update(dt)) { requestAnimationFrame(loop); return; }
   controls.update();
   renderer.render(scene, camera);
   labelRenderer.render(scene, camera);
@@ -1369,6 +1372,26 @@ const MANUAL_WEB = 'https://download.gigabyte.com/FileList/Manual/mb_manual_b760
 let manualUrl = MANUAL_WEB;
 fetch('handbuch/handbuch.pdf', { method: 'HEAD' }).then(r => { if (r.ok && (r.headers.get('content-type') || '').includes('pdf')) manualUrl = 'handbuch/handbuch.pdf'; }).catch(() => { });
 $('#btn-manual').onclick = () => window.open(manualUrl, '_blank', 'noopener');
+// ---------------- AR (Quick Look) und Cardboard
+const titleOf = id => DATA.items[id]?.title || '';
+const ar = createAR({ getRoots: () => [board.root, ...parts.filter(p => p.slot).map(p => p.obj), ...(caseMode ? [caseObj.group] : [])], toast });
+cardboard = createCardboard({
+  renderer, scene, camera, controls, labelEl: labelRenderer.domElement,
+  pick: () => [...pickParts, ...board.pick],
+  nameOf: g => g.startsWith('part:') ? titleOf(partById[g.slice(5)]?.info) : titleOf(g.slice(3)),
+  act: g => {
+    if (!g.startsWith('part:')) { const t = titleOf(g.slice(3)); return t ? { t, s: DATA.items[g.slice(3)]?.subtitle || '' } : null; }
+    const p = partById[g.slice(5)]; if (!p || p.moving) return null;
+    if (powered) return { t: 'Erst den PC ausschalten!', s: '' };
+    const was = !!p.slot; const why = was ? canRemove(p) : null;
+    if (why) return { t: titleOf(p.info), s: why };
+    if (toggle(p) === false) return { t: titleOf(p.info), s: 'Kein freier Steckplatz' };
+    return { t: titleOf(p.info), s: was ? '⬆ ausgebaut' : '⬇ eingebaut' };
+  },
+  toast,
+});
+$('#btn-ar').onclick = () => ar.open();
+$('#btn-vr').onclick = () => cardboard.enter();
 initMobile({ onDoubleTap: quickToggle });
 initI18n();
-window.__app = { konfig, caseObj, boardFly, screwM2, setCaseMode, get caseMode() { return caseMode; }, get cmos() { return cmos; }, bios, requestSetup, openDetail, parts: partById, slots: S, select, toggle, powerOn, camera, controls, startScenario, SCENARIOS, player, flow, faults, state };
+window.__app = { ar, cardboard, konfig, caseObj, boardFly, screwM2, setCaseMode, get caseMode() { return caseMode; }, get cmos() { return cmos; }, bios, requestSetup, openDetail, parts: partById, slots: S, select, toggle, powerOn, camera, controls, startScenario, SCENARIOS, player, flow, faults, state };

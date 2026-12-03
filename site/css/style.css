@@ -609,3 +609,17 @@ body.ui-phone.ui-portrait #side { width: calc(100vw - 66px); }
   .kf-cats button { flex: 0 0 auto; padding: 6px 9px; } .kf-cats small { display: none; } .kf-compat { flex: 0 0 auto; margin: 0; }
   .kf-list { overflow: visible; padding: 10px 12px; } .kf-sum { border-left: 0; overflow: visible; } .kf-submit { grid-template-columns: 1fr; }
 }
+
+/* ================= AR & Cardboard ================= */
+.ar-box { width: min(440px, 100%); }
+.ar-text { margin: 6px 0 12px; line-height: 1.45; color: #dbe3ee; }
+.ar-go, .ar-dl { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; border-radius: 11px; background: var(--accent); color: #04121c; font-weight: 700; font-size: 16px; text-decoration: none; }
+.ar-go img { position: absolute; opacity: 0; }
+.ar-dl { background: #1e293b; color: #fff; }
+.ar-tips { margin: 14px 0 0 18px; font-size: 13.5px; color: var(--text2); line-height: 1.5; }
+body.vr-on header.top, body.vr-on .controls, body.vr-on #side, body.vr-on #inspector, body.vr-on #bottom-dock, body.vr-on .hint,
+body.vr-on #seq-banner, body.vr-on #comp-banner, body.vr-on .vignette, body.vr-on .toast { display: none !important; }
+#vr-ui { position: fixed; inset: 0; z-index: 70; }
+#vr-ui .vr-mid { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #000; }
+#vr-exit { position: absolute; top: max(8px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); padding: 6px 12px; border-radius: 9px; border: 1px solid #fff4; background: rgba(0,0,0,.55); color: #fff; font-size: 13px; }
+#vr-turn { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.85); color: #fff; font-size: 22px; pointer-events: none; }
