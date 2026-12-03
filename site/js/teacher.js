@@ -27,7 +27,7 @@ async function boot() {
   if (!me) return;
   $('#t-who').textContent = `Angemeldet: ${me.name} (${me.username})${me.isAdmin ? ' · Administrator' : ''}`;
   $('#pw-warn').hidden = !me.mustChange;
-  $('#teachers-card').hidden = !me.isAdmin;
+  $('#teachers-card').hidden = !me.isAdmin; $('#backup-card').hidden = !me.isAdmin;
   $('#f-class').year.value = schoolYear();
   $('#comp-scen').innerHTML = SCENARIOS.map(s => `<option value="${s.id}" ${s.id === 'mystery' ? 'selected' : ''}>${esc(s.title)}</option>`).join('');
   renderTaskPicker();
@@ -469,3 +469,20 @@ async function loadTeams() {
 }
 $('#tm-new').onclick = async () => { const cid = +$('#tm-class').value; if (!cid) return; const n = prompt('Name des neuen Teams:', 'Team ' + ($('#tm-body').querySelectorAll('.tm-card:not(.free)').length + 1)); if (!n) return; try { await api('admin/teams', { classId: cid, name: n }); loadTeams(); loadStudents(); } catch (e) { toast(e.message, 'warn'); } };
 $('#tm-random').onclick = async () => { const cid = +$('#tm-class').value; if (!cid) return; if (!confirm('Alle Schüler der Klasse zufällig neu einteilen? Bestehende Teams werden ersetzt.')) return; const r = await api('admin/teams/random', { classId: cid, size: +$('#tm-size').value }); toast(`${r.teams} Teams gebildet.`); loadTeams(); loadStudents(); };
+
+// ---------------- Datensicherung
+$('#bk-file').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const msg = $('#bk-msg');
+  let data; try { data = JSON.parse(await f.text()); } catch { msg.textContent = 'Die Datei ist keine gültige Sicherung.'; return; }
+  if (data.app !== 'mainboard-3d') { msg.textContent = 'Die Datei ist keine Sicherung von Mainboard 3D.'; return; }
+  const n = Object.values(data.tables || {}).reduce((a, r) => a + (r?.length || 0), 0);
+  const when = data.created ? new Date(data.created).toLocaleString('de-DE') : '?';
+  if (!confirm(`Sicherung vom ${when} mit ${n} Datensätzen einspielen?\n\nAlle aktuellen Daten (Klassen, Schüler, Ergebnisse …) werden dabei ERSETZT.`)) return;
+  msg.textContent = 'Wird eingespielt …';
+  const r = await fetch('api/admin/restore', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { msg.textContent = j.error || 'Fehler beim Einspielen.'; return; }
+  msg.textContent = `Eingespielt: ${Object.entries(j.counts).filter(([, v]) => v).map(([k, v]) => `${k} ${v}`).join(' · ')}`;
+  setTimeout(() => location.reload(), 2500);
+};

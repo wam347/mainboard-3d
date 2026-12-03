@@ -19,9 +19,25 @@ function buildExport(roots) {
     r.traverse(o => {
       if (!o.isMesh || !visibleChain(o)) return;
       const mats = Array.isArray(o.material) ? o.material : [o.material];
-      if (mats.some(x => x.visible === false || (x.transparent && x.opacity < 0.05))) return;
-      if (Array.isArray(o.material)) return; // Mehrfach-Materialien kommen im Modell nicht vor
+      if (mats.every(x => x.visible === false || (x.transparent && x.opacity < 0.05))) return;
       let mesh;
+      if (Array.isArray(o.material)) {
+        // Mehrere Materialien (z. B. Platine: Oberseite mit Textur, Kanten): je Gruppe ein eigenes Teil
+        const src = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry;
+        const groups = o.geometry.groups.length ? o.geometry.groups : [{ start: 0, count: Infinity, materialIndex: 0 }];
+        for (const gr of groups) {
+          const mat = o.material[gr.materialIndex]; if (!mat || mat.visible === false) continue;
+          const g = new THREE.BufferGeometry();
+          for (const [name, attr] of Object.entries(src.attributes)) {
+            const n = attr.itemSize, end = Math.min(attr.count, gr.start + gr.count);
+            g.setAttribute(name, new THREE.BufferAttribute(attr.array.slice(gr.start * n, end * n), n, attr.normalized));
+          }
+          const part = new THREE.Mesh(g, mat);
+          o.matrixWorld.decompose(part.position, part.quaternion, part.scale);
+          flat.add(part);
+        }
+        return;
+      }
       if (o.isInstancedMesh) {
         const parts = [];
         for (let i = 0; i < o.count; i++) {
@@ -153,9 +169,10 @@ export function createCardboard({ renderer, scene, camera, controls, labelEl, pi
   }
 
   async function enter() {
+    if (!window.isSecureContext) { toast('Cardboard braucht eine sichere Verbindung (https://). Über http:// gibt Safari den Lagesensor nicht frei – bitte die Seite mit https:// öffnen.', 'warn'); return; }
     // iOS: Erlaubnis für den Lagesensor muss direkt im Tipp-Ereignis angefragt werden
     if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-      try { const r = await DeviceOrientationEvent.requestPermission(); if (r !== 'granted') { toast('Ohne Zugriff auf den Lagesensor geht Cardboard nicht. In Safari: aA → Website-Einstellungen → Bewegung und Ausrichtung erlauben.', 'warn'); return; } }
+      try { const r = await DeviceOrientationEvent.requestPermission(); if (r !== 'granted') { toast('Der Zugriff auf Bewegung und Ausrichtung wurde abgelehnt. Safari fragt danach erst wieder, wenn der Tab geschlossen und die Seite neu geöffnet wird.', 'warn'); return; } }
       catch { toast('Bewegungssensor-Freigabe fehlgeschlagen.', 'warn'); return; }
     }
     addEventListener('deviceorientation', onOrient);

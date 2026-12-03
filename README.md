@@ -178,6 +178,9 @@ Alternativ in den Docker-Datenordner (`/data` bzw. `/data/handbuch`) kopieren �
 - In der Lehrer-Ansicht kann man einzelne Versuche löschen (z. B. bei Schummelverdacht).
 
 ## Datensicherung
+**In der Lehrer-Ansicht (Administratoren):** Karte „Datensicherung“ → „⬇ Sicherung herunterladen“ speichert alle Daten (Klassen, Lehrkräfte, Schüler, Teams, Ergebnisse, Quiz, Wettkämpfe, Berichte, Konfigurator-Abgaben, Einstellungen) als JSON-Datei. „⬆ Sicherung einspielen“ ersetzt die aktuellen Daten durch die der Datei. Anmeldesitzungen werden nicht gesichert – nach dem Einspielen ggf. neu anmelden.
+
+Zusätzlich auf Dateiebene:
 Die Datenbank liegt im Docker-Volume `mainboard3d-data` (Datei `mainboard3d.db`). Sicherung z. B.:
 ```bash
 docker run --rm -v mainboard3d-data:/data -v "$PWD":/backup alpine cp /data/mainboard3d.db /backup/

@@ -256,7 +256,7 @@ const sb = { tab: 'total', scope: 'class', classId: '', year: '' };
 function setupScores() {
   $('#btn-scores').onclick = openScores;
   $('#scores-close').onclick = () => $('#scores').hidden = true;
-  document.querySelectorAll('#scores .sc-tab').forEach(b => b.onclick = () => { sb.tab = b.dataset.t; renderScores(); });
+  document.querySelectorAll('#scores .sc-tab').forEach(b => b.onclick = () => { sb.tab = b.dataset.t; if (sb.tab === 'cls' && sb.scope !== 'all') { sb.scope = 'all'; openScores(); } else renderScores(); });
 }
 let lastBoard = null;
 async function openScores() {
@@ -267,9 +267,9 @@ async function openScores() {
   if (!sb.classId) sb.classId = me?.classId || cls[0]?.id || '';
   if (!me && sb.scope === 'class' && !cls.length) sb.scope = 'all';
   $('#sc-filter').innerHTML = `
-    <label>Schuljahr <select id="sc-year">${years.map(y => `<option ${y === sb.year ? 'selected' : ''}>${esc(y)}</option>`).join('')}</select></label>
+    <label>Schuljahr <select id="sc-year">${years.map(y => `<option ${y === sb.year ? 'selected' : ''}>${esc(y)}</option>`).join('')}<option value="*" ${sb.year === '*' ? 'selected' : ''}>alle Schuljahre</option></select></label>
     <label>Bereich <select id="sc-scope"><option value="class" ${sb.scope === 'class' ? 'selected' : ''}>Klasse</option><option value="all" ${sb.scope === 'all' ? 'selected' : ''}>Alle Klassen</option></select></label>
-    <label id="sc-cls-l" ${sb.scope === 'all' ? 'hidden' : ''}>Klasse <select id="sc-cls">${cls.filter(c => c.year === sb.year).map(c => `<option value="${c.id}" ${+c.id === +sb.classId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+    <label id="sc-cls-l" ${sb.scope === 'all' ? 'hidden' : ''}>Klasse <select id="sc-cls">${cls.filter(c => sb.year === '*' || c.year === sb.year).map(c => `<option value="${c.id}" ${+c.id === +sb.classId ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
     <button id="sc-reload" class="acc-btn small">↻ Aktualisieren</button>`;
   $('#sc-year').onchange = (e) => { sb.year = e.target.value; openScores(); };
   $('#sc-scope').onchange = (e) => { sb.scope = e.target.value; openScores(); };
@@ -317,6 +317,12 @@ function renderScores() {
     const t = b.teams || [];
     $('#scores-body').innerHTML = '<p class="q-info">Teams werden von der Lehrkraft eingeteilt. Sortiert nach Durchschnittspunkten pro Mitglied (damit große und kleine Teams fair verglichen werden).</p>' + (t.length ? `<table class="sc-table"><thead><tr><th>Platz</th><th>Team</th>${sb.scope === 'all' ? '<th>Klasse</th>' : ''}<th>Mitglieder</th><th>Sterne</th><th>Punkte gesamt</th><th>Ø pro Kopf</th></tr></thead><tbody>
       ${t.map((x, i) => `<tr class="${me?.team?.id === x.id ? 'me' : ''}"><td class="rk">${['🥇', '🥈', '🥉'][i] || (i + 1) + '.'}</td><td><b>${esc(x.name)}</b></td>${sb.scope === 'all' ? `<td>${esc(x.cls)}</td>` : ''}<td><small>${x.members.map(esc).join(', ')}</small></td><td>★ ${x.stars}</td><td>${x.total}</td><td><b>${x.avg}</b></td></tr>`).join('')}</tbody></table>` : '<p class="q-info">Noch keine Teams eingeteilt.</p>');
+    return;
+  }
+  if (sb.tab === 'cls') {
+    const c = b.classes || [];
+    $('#scores-body').innerHTML = '<p class="q-info">Klassenwertung über alle Klassen: sortiert nach Durchschnittspunkten pro Schüler (große und kleine Klassen werden fair verglichen).</p>' + (c.length ? `<table class="sc-table"><thead><tr><th>Platz</th><th>Klasse</th>${sb.year === '*' ? '<th>Schuljahr</th>' : ''}<th>aktiv / Schüler</th><th>Sterne</th><th>Punkte gesamt</th><th>Ø pro Schüler</th><th>Beste/r</th></tr></thead><tbody>
+      ${c.map((x, i) => `<tr class="${+me?.classId === +x.id ? 'me' : ''}"><td class="rk">${['🥇', '🥈', '🥉'][i] || (i + 1) + '.'}</td><td><b>${esc(x.name)}</b></td>${sb.year === '*' ? `<td>${esc(x.year)}</td>` : ''}<td>${x.active} / ${x.members}</td><td>★ ${x.stars}</td><td>${x.total}</td><td><b>${x.avg}</b></td><td>${x.best ? `${esc(x.best.name)} <small>(${x.best.total})</small>` : '–'}</td></tr>`).join('')}</tbody></table>` : '<p class="q-info">Noch keine Klassen.</p>');
     return;
   }
   const info = { total: `Gesamt = Szenario-Punkte (1 Stern = ${b.starPoints} P.) + Quiz-Punkte (1 richtige Antwort = ${b.quizPoints} P.). Es zählt jeweils das beste Ergebnis.`, scen: '3 Sterne = ohne Hinweis, 2 = mit 1–2 Hinweisen, 1 = mit allen Hinweisen, 0 = Lösung angesehen.', quiz: 'Gezählt wird die beste Anzahl richtiger Antworten je Thema.', rec: 'Wer hat ein Szenario als Erstes gelöst – und wer am schnellsten?' }[sb.tab];

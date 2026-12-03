@@ -153,6 +153,16 @@
         <div id="cat-body"></div>
       </section>
 
+      <section class="t-card" id="backup-card" hidden>
+        <h2>Datensicherung <span class="muted">– nur für Administratoren</span></h2>
+        <p class="muted" style="margin-bottom:10px">Sichert Klassen, Lehrkräfte, Schülerkonten, Teams, Ergebnisse, Quiz, Wettkämpfe, Berichte, Konfigurator-Abgaben und Einstellungen als eine JSON-Datei. Beim Einspielen werden die aktuellen Daten <b>ersetzt</b>.</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+          <a id="bk-down" class="t-btn pri" href="api/admin/backup">⬇ Sicherung herunterladen</a>
+          <label class="t-btn">⬆ Sicherung einspielen …<input type="file" id="bk-file" accept=".json,application/json" hidden></label>
+          <span id="bk-msg" class="muted"></span>
+        </div>
+      </section>
+
       <section class="t-card" id="teachers-card" hidden>
         <h2>Lehrkräfte <span class="muted">– nur für Administratoren</span></h2>
         <form class="t-form" id="f-teacher" style="margin-bottom:14px">

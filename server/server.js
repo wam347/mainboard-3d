@@ -129,10 +129,10 @@ function send(res, code, obj, headers = {}) {
   res.end(body);
 }
 const err = (res, code, msg) => send(res, code, { error: msg });
-function readBody(req) {
+function readBody(req, limit = 200000) {
   return new Promise((resolve, reject) => {
     let size = 0; const chunks = [];
-    req.on('data', c => { size += c.length; if (size > 200000) { reject(new Error('zu groß')); req.destroy(); } else chunks.push(c); });
+    req.on('data', c => { size += c.length; if (size > limit) { reject(new Error('zu groß')); req.destroy(); } else chunks.push(c); });
     req.on('end', () => { try { resolve(chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {}); } catch { reject(new Error('ungültiges JSON')); } });
   });
 }
@@ -185,6 +185,18 @@ function teamStandings(st) {
   }
   return [...map.values()].map(t => ({ ...t, avg: Math.round(t.total / t.members.length) })).sort((a, b) => b.avg - a.avg || b.total - a.total);
 }
+/** Klassenwertung: Durchschnitt pro Schüler, damit große und kleine Klassen fair verglichen werden */
+function classStandings(st) {
+  const map = new Map();
+  for (const s of st) {
+    const c = map.get(s.classId) || { id: s.classId, name: s.cls, year: s.year, members: 0, active: 0, total: 0, stars: 0, quizCorrect: 0, best: null };
+    c.members++; if (s.total > 0) c.active++; c.total += s.total; c.stars += s.stars; c.quizCorrect += s.quizCorrect;
+    if (!c.best || s.total > c.best.total) c.best = { name: s.name, total: s.total };
+    map.set(s.classId, c);
+  }
+  return [...map.values()].map(c => ({ ...c, avg: Math.round(c.total / Math.max(1, c.members)), best: c.best?.total ? c.best : null }))
+    .sort((a, b) => b.avg - a.avg || b.total - a.total);
+}
 function scenarioRecords(where = '1=1', params = []) {
   const out = {};
   for (const s of SCENARIOS) {
@@ -201,7 +213,7 @@ function scenarioRecords(where = '1=1', params = []) {
 }
 function scopeWhere(q, user) {
   const w = ['1=1'], p = [];
-  if (q.year) { w.push('c.year = ?'); p.push(q.year); }
+  if (q.year && q.year !== '*') { w.push('c.year = ?'); p.push(q.year); }
   if (q.scope === 'class') {
     const cid = +q.classId || user?.class_id;
     if (cid) { w.push('c.id = ?'); p.push(cid); }
@@ -395,13 +407,47 @@ route('POST', '/api/quiz/finish', (req, res, b) => {
   send(res, 200, { correct, total: ids.length, duration: t - a.started, points: correct * QUIZ_POINTS, counted: !!a.user_id, newBest: a.user_id ? correct > (prev?.c ?? -1) : false });
 });
 
+// --- Datensicherung (nur Administratoren): alle Tabellen als JSON
+const BACKUP_SKIP = new Set(['sessions']);
+const tableNames = () => qa("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").map(r => r.name);
+route('GET', '/api/admin/backup', (req, res) => {
+  const tables = {};
+  for (const t of tableNames()) if (!BACKUP_SKIP.has(t)) tables[t] = qa(`SELECT * FROM "${t}"`);
+  const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+  const body = JSON.stringify({ app: 'mainboard-3d', version: 1, created: now(), tables });
+  res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store',
+    'Content-Disposition': `attachment; filename="mainboard3d-sicherung-${stamp}.json"` });
+  res.end(body);
+}, 'super');
+route('POST', '/api/admin/restore', (req, res, b) => {
+  if (b?.app !== 'mainboard-3d' || !b.tables || typeof b.tables !== 'object') return err(res, 400, 'Das ist keine Sicherung von Mainboard 3D.');
+  const existing = new Set(tableNames()), counts = {};
+  db.exec('PRAGMA foreign_keys = OFF');
+  db.exec('BEGIN');
+  try {
+    for (const [t, rows] of Object.entries(b.tables)) {
+      if (!existing.has(t) || BACKUP_SKIP.has(t) || !Array.isArray(rows)) continue;
+      const have = new Set(qa(`PRAGMA table_info("${t}")`).map(c => c.name));
+      run(`DELETE FROM "${t}"`);
+      for (const r of rows) {
+        const cols = Object.keys(r).filter(c => have.has(c)); if (!cols.length) continue;
+        run(`INSERT INTO "${t}" (${cols.map(c => `"${c}"`).join(',')}) VALUES (${cols.map(() => '?').join(',')})`, ...cols.map(c => r[c]));
+      }
+      counts[t] = rows.length;
+    }
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); db.exec('PRAGMA foreign_keys = ON'); return err(res, 400, 'Einspielen fehlgeschlagen: ' + e.message); }
+  db.exec('PRAGMA foreign_keys = ON');
+  send(res, 200, { ok: true, counts });
+}, 'super');
+
 // --- Ranglisten
 route('GET', '/api/leaderboard', (req, res, b, query) => {
   const u = currentUser(req);
   const [w, p] = scopeWhere(query, u);
   const all = standings(w, p);
   const list = all.filter(s => s.total > 0 || query.all);
-  send(res, 200, { standings: list, teams: teamStandings(all), records: scenarioRecords(w, p), starPoints: STAR_POINTS, quizPoints: QUIZ_POINTS, me: u?.id ?? null });
+  send(res, 200, { standings: list, teams: teamStandings(all), classes: classStandings(all), records: scenarioRecords(w, p), starPoints: STAR_POINTS, quizPoints: QUIZ_POINTS, me: u?.id ?? null });
 });
 
 // --- Wettkampf: Hilfen
@@ -958,7 +1004,7 @@ const server = http.createServer(async (req, res) => {
           if (!req.teacher) return err(res, 401, 'Lehrer-Anmeldung nötig');
           if (r.auth === 'super' && !req.teacher.is_admin) return err(res, 403, 'Nur für Administratoren');
         }
-        const body = ['POST', 'PATCH', 'PUT'].includes(req.method) ? await readBody(req) : {};
+        const body = ['POST', 'PATCH', 'PUT'].includes(req.method) ? await readBody(req, url.pathname === '/api/admin/restore' ? 300e6 : 200000) : {};
         return await r.fn(req, res, body, Object.fromEntries(url.searchParams), m.groups || {});
       }
       return err(res, 404, 'unbekannte Adresse');
