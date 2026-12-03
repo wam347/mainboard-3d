@@ -1,5 +1,6 @@
 // Online-Funktionen: Anmeldung, Szenario-Ergebnisse, Quiz, Bestenliste.
 // Funktioniert nur mit dem Node-Server (Docker). Ohne Server läuft alles im Gastmodus.
+import { locked } from './stages.js';
 import { SCENARIOS } from './sim.js';
 
 const $ = (s) => document.querySelector(s);
@@ -201,7 +202,7 @@ async function openQuiz() {
   else { const off = await loadOfflineQuiz(); if (!off) { box.innerHTML = '<p class="q-info">Das Quiz braucht den Server (Docker-Version).</p>'; return; } topics = off.topics; }
   const best = stats?.quiz || {};
   box.innerHTML = `<p class="q-info">${online ? (me ? `Jede richtige Antwort bringt Punkte für die Bestenliste. Es zählt dein <b>bestes Ergebnis je Thema</b>.` : 'Du spielst als Gast – <b>melde dich an</b>, damit deine Punkte zählen.') : 'Übungsmodus ohne Wertung.'}</p>
-    <div class="q-topics">${topics.map(t => `<button class="q-topic ${t.id === 'mix' ? 'mix' : ''}" data-t="${t.id}"><b>${esc(t.name)}</b><span>${t.count} Fragen</span>${best[t.id] ? `<em>Bestes: ${best[t.id].best} / ${best[t.id].total}</em>` : ''}</button>`).join('')}</div>`;
+    <div class="q-topics">${topics.map(t => `<button class="q-topic ${t.id === 'mix' ? 'mix' : ''} ${locked('topic', t.id) ? 'locked' : ''}" data-t="${t.id}" ${locked('topic', t.id) ? `data-lock="${esc(locked('topic', t.id).msg)}"` : ''}><b>${esc(t.name)}</b><span>${t.count} Fragen</span>${best[t.id] ? `<em>Bestes: ${best[t.id].best} / ${best[t.id].total}</em>` : ''}</button>`).join('')}</div>`;
   box.querySelectorAll('.q-topic').forEach(b => b.onclick = () => startQuiz(b.dataset.t));
 }
 async function startQuiz(topic) {
@@ -243,6 +244,7 @@ async function finishQuiz() {
   let r;
   if (quiz.offline) r = { correct: quiz.correct, total: quiz.questions.length, duration: Date.now() - quiz.started, points: 0, counted: false };
   else { r = await api('quiz/finish', { id: quiz.id }); await refreshMe(); }
+  document.dispatchEvent(new CustomEvent('mb3d-task', { detail: { type: 'quiz', topic: quiz.topic, correct: r.correct } }));
   const pct = Math.round(r.correct / r.total * 100);
   $('#quiz-body').innerHTML = `<div class="q-end"><div class="q-score">${r.correct} / ${r.total}</div><div class="q-pct">${pct} % richtig · ${fmtTime(r.duration)}</div>
     ${r.counted ? `<p>${r.newBest ? '🎉 Neues Bestergebnis in diesem Thema!' : 'Dein bisheriges Bestergebnis in diesem Thema bleibt bestehen.'} Gewertet werden ${r.points} Punkte, wenn es dein bestes ist.</p>` : '<p>Dieses Ergebnis wird nicht gewertet (Gast).</p>'}
@@ -339,6 +341,7 @@ let last = null;
 async function pollComp() {
   if (!me) { comp = null; renderComp(); return; }
   try { last = await api('comp/current'); } catch { return; }
+  if (me && last.stage != null && last.stage !== me.stage) { me.stage = last.stage; document.dispatchEvent(new CustomEvent('mb3d-user')); }
   offset = last.now - Date.now();
   const prev = comp;
   comp = last.comp;

@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <title>Lehrer-Ansicht – Mainboard 3D</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%223%22 fill=%22%23facc15%22/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="css/style.css" />
   <style>
     html, body { overflow: auto; height: auto; min-height: 100%; }
@@ -26,6 +27,20 @@
     table.t td { padding: 8px; border-bottom: 1px solid #1f2937; vertical-align: middle; }
     .code { font-family: Consolas, monospace; font-size: 20px; letter-spacing: 3px; color: #fde68a; }
     .muted { color: var(--text2); font-size: 13px; }
+    .lp-wrap { overflow-x: auto; } table.lp { border-collapse: collapse; font-size: 13px; }
+    table.lp th, table.lp td { border: 1px solid #1f2937; padding: 4px 6px; text-align: center; white-space: nowrap; }
+    table.lp th.stg { background: #111a2b; color: #7dd3fc; font-size: 12px; }
+    table.lp td.nm { text-align: left; font-weight: 600; position: sticky; left: 0; background: #0e1420; }
+    table.lp td.ok { background: #14532d; color: #bbf7d0; } table.lp td.no { color: #475569; } table.lp td.lk { color: #334155; background: #0b0f18; }
+    table.lp th.tk { font-weight: 500; color: #cbd5e1; cursor: help; max-width: 30px; }
+    .ana-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 18px; }
+    .ana-grid h3 { font-size: 15px; margin-bottom: 8px; }
+    .bar { display: grid; grid-template-columns: 180px 1fr 52px; gap: 8px; align-items: center; font-size: 13.5px; margin-bottom: 5px; }
+    .bar i { display: block; height: 10px; border-radius: 6px; background: #22c55e; } .bar .bg { background: #1f2937; border-radius: 6px; }
+    .bar.mid i { background: #f59e0b; } .bar.low i { background: #ef4444; }
+    .hq { padding: 8px 10px; border-radius: 9px; background: #111827; margin-bottom: 6px; font-size: 13.5px; }
+    .hq b { display: block; margin-bottom: 3px; } .hq .w { color: #fca5a5; } .hq .r { color: #86efac; }
+
     .warnbox { padding: 12px 14px; border-radius: 10px; background: rgba(250,204,21,.12); border: 1px solid #facc1577; margin-bottom: 16px; }
     .off td { opacity: .5; }
     table.t.sm { font-size: 13.5px; } table.t.sm td, table.t.sm th { padding: 5px 7px; } .bad { color: #f87171; }
@@ -161,6 +176,8 @@
           <label class="t-btn">⬆ Sicherung einspielen …<input type="file" id="bk-file" accept=".json,application/json" hidden></label>
           <span id="bk-msg" class="muted"></span>
         </div>
+        <h3 style="margin:16px 0 6px;font-size:15px">Automatische Sicherungen <span class="muted" id="bk-auto-info"></span></h3>
+        <div id="bk-auto" class="muted">–</div>
       </section>
 
       <section class="t-card" id="teachers-card" hidden>
@@ -193,6 +210,17 @@
           <button id="open-beamer" class="t-btn">📽 Beamer-Rangliste</button>
         </h2>
         <div id="students"></div>
+      </section>
+
+      <section class="t-card" id="path-card">
+        <h2>📋 Lernpfad <span class="muted">– wer hat welche Aufträge erledigt (Klasse oben bei „Schülerinnen und Schüler“ wählen)</span>
+          <span class="sp"></span><select id="lp-stage" class="t-sel"><option value="">alle Stufen</option></select></h2>
+        <div id="lp"></div>
+      </section>
+
+      <section class="t-card" id="ana-card">
+        <h2>📊 Auswertung <span class="muted">– wo hakt es?</span><span class="sp"></span><button id="ana-reload" class="t-btn sm">↻</button></h2>
+        <div id="ana"></div>
       </section>
     </div>
   </div>

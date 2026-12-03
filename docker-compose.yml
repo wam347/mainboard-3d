@@ -12,6 +12,8 @@ services:
       # Punkte: 1 Stern im Szenario / 1 richtige Quizantwort
       - STAR_POINTS=10
       - QUIZ_POINTS=2
+      # Automatische tägliche Sicherungen: so viele Tage aufheben
+      - BACKUP_KEEP=14
     volumes:
       - mainboard3d-data:/data   # Datenbank (Konten, Ergebnisse) bleibt bei Updates erhalten
     restart: unless-stopped

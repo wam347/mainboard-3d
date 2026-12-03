@@ -12,6 +12,8 @@ import { PAGES, PAGE_OF } from './details.js';
 import { initKonfig } from './konfig.js';
 import { initI18n } from './i18n.js';
 import { initMobile } from './mobile.js';
+import { locked, setStage, setBypass, ALL as STAGE_ALL } from './stages.js';
+import { taskEvent, createTasks } from './tasks.js';
 import { createAR, createCardboard } from './xr.js';
 import { createQuestXR } from './questxr.js';
 import { createCase, CASE_PARK } from './case.js';
@@ -168,6 +170,7 @@ let batOut = false, bypass = false;
 const LABELS = { cpu: 'CPU', cooler: 'CPU-Kühler', ram1: 'RAM-Modul 1', ram2: 'RAM-Modul 2', ram3: 'RAM-Modul 3', ram4: 'RAM-Modul 4', gpu: 'Grafikkarte', m2hs: 'M.2-Kühlkörper', nvme1: 'NVMe-SSD 1', nvme2: 'NVMe-SSD 2', bat: 'CMOS-Batterie', atx24: '24-Pin-Stecker', eps8: '8-Pin-Stecker' };
 const act = (t) => scenarioEvent('act', t);
 function onRemoved(p) {
+  setTimeout(() => taskEvent('remove', { type2: p.type }), 0);
   if (p.type === 'nvme') p.screwed = false;
   if (p.type === 'gpu') { caseObj.st.gscrew = {}; caseObj.sync(); }
   act(`${LABELS[p.id] || p.id} ausgebaut`);
@@ -197,6 +200,7 @@ function onInserted(p) {
 // ================================================================ Regeln
 let powered = false;
 function canRemove(p) {
+  { const lk = locked('part', p.type); if (lk) return lk.msg; }
   if (powered) return 'Erst den PC ausschalten! Bauteile niemals im laufenden Betrieb ein- oder ausbauen.';
   if (boardFlying) return 'Moment …';
   if (caseMode && caseObj.st.side) return 'Erst das Seitenteil abnehmen.';
@@ -207,6 +211,7 @@ function canRemove(p) {
   return null;
 }
 function canInsert(p, slotKey) {
+  { const lk = locked('part', p.type); if (lk) return lk.msg; }
   const s = S[slotKey];
   if (!s || s.type !== p.type) return 'Passt hier nicht.';
   if (s.occupant && s.occupant !== p.id) return 'Steckplatz ist schon belegt.';
@@ -239,6 +244,8 @@ function insertPart(p, slotKey) {
   const why = canInsert(p, slotKey); if (why) { toast(why, 'warn'); return false; }
   if (p.moving) return false; p.moving = true;
   S[slotKey].occupant = p.id; p.slot = slotKey;
+  taskEvent('insert', { type2: p.type, slot: slotKey });
+  if (p.type === 'm2hs' && S.m2a.occupant) taskEvent('secure', { slot: 'm2a' });
   const go = () => movePart(p, S[slotKey].pos, new THREE.Quaternion(), 0.8, 3, () => { p.moving = false; if (p.type === 'cpu') socketTo(0); refresh(); });
   if (p.type === 'cpu') socketTo(1, go); else go();
   onInserted(p);
@@ -351,6 +358,7 @@ function screwM2(slotKey) {
   const sc = p.obj.userData.screw; if (sc) { sc.visible = true; const y0 = 0.1; tween(0.6, k => { const e = p.screwed ? k : 1 - k; sc.position.y = y0 + (1 - e) * 0.5; sc.rotation.y = e * Math.PI * 6; }, () => { sc.position.y = y0; syncM2(); }); }
   caseObj.sound('screw');
   act(`M.2-Schraube ${p.screwed ? 'festgezogen' : 'gelöst'} (${S[slotKey].name})`);
+  if (p.screwed) taskEvent('secure', { slot: slotKey });
   toast(p.screwed ? `SSD in ${S[slotKey].name} festgeschraubt.` : 'Schraube gelöst – die SSD federt schräg nach oben.', 'info');
   syncM2(); refresh();
 }
@@ -439,7 +447,7 @@ function boxOf(id, installed = false) {
   return bx;
 }
 function select(id, focus = true) {
-  selected = id;
+  selected = id; taskEvent('select', { id });
   const it = DATA.items[id];
   if (!it) return;
   if (id === 'cpu') stats.cpuChecked = true;
@@ -494,7 +502,7 @@ function select(id, focus = true) {
   }
   if (id === 'atx24') {
     const out = document.createElement('div'); out.className = 'tool-box'; out.hidden = true; extra.appendChild(out);
-    action('📏 Netzteil messen (Multimeter + Netzteiltester)', () => { stats.measuredPsu = true; act('Netzteil gemessen'); out.hidden = false; out.innerHTML = psuMeasure(); refresh(); });
+    action('📏 Netzteil messen (Multimeter + Netzteiltester)', () => { stats.measuredPsu = true; taskEvent('measure', { what: 'psu' }); act('Netzteil gemessen'); out.hidden = false; out.innerHTML = psuMeasure(); refresh(); });
     action('🔁 Netzteil gegen Ersatznetzteil tauschen', () => {
       if (powered) return toast('Erst den PC ausschalten!', 'warn');
       faults.psuBad = false; act('Netzteil getauscht');
@@ -728,8 +736,37 @@ function checks() {
   out.push(['CMOS-Batterie', s.bat ? 'ok' : 'warn', s.bat ? 'eingesetzt' : 'fehlt – Uhrzeit und Einstellungen gehen verloren']);
   return out;
 }
+// ---------------- Datenraten: Geschwindigkeit der Busse hängt von den verbauten Teilen ab
+const GB = v => v.toLocaleString('de-DE', { maximumFractionDigits: v < 10 ? 1 : 0 });
+function busRates() {
+  const set = (id, gb, text) => {
+    const b = flow.buses[id]; if (!b) return;
+    b.speed = gb > 0 ? Math.max(0.06, 0.1 * Math.pow(gb, 0.4)) : 0.015;   // sichtbar langsamer bei geringer Bandbreite
+    b.bw = text; const sp = b.labelEl.querySelector('span'); if (sp) sp.textContent = text;
+  };
+  const mem = memInfo(cmos), ch = mem.mt * 8 / 1000;
+  const mods = c => ['1', '2'].filter(n => S['dimm' + c + n]?.occupant).length;
+  const dual = mods('A') && mods('B');
+  for (const c of ['A', 'B']) {
+    const n = mods(c);
+    set('ddr' + c, n ? ch : 0, n ? `ca. ${GB(ch)} GB/s · DDR5-${mem.mt}${cmos.xmp ? ' (XMP)' : ' (ohne XMP)'}${dual ? ' · Dual-Channel' : ' · Single-Channel'}` : 'leer – kein Modul in Kanal ' + c);
+  }
+  const gpu = partById.gpu;
+  if (gpu.slot === 'pcie16') set('pcie16', 32, 'ca. 32 GB/s · Karte kann PCIe 4.0 x16 (Slot könnte 5.0 = 64 GB/s)');
+  else set('pcie16', 64, 'ca. 64 GB/s (PCIe 5.0 x16) · kein Gerät');
+  const x1gpu = gpu.slot && gpu.slot.startsWith('pcie1');
+  set('pcie1', 1, x1gpu ? 'ca. 1 GB/s · Grafikkarte im x1-Slot: stark ausgebremst!' : 'ca. 1 GB/s (PCIe 3.0 x1)');
+  const nv = k => S[k]?.occupant;
+  set('m2a', nv('m2a') ? 7 : 8, nv('m2a') ? 'ca. 7 GB/s lesen · SSD PCIe 4.0 x4 direkt an der CPU' : 'ca. 8 GB/s (PCIe 4.0 x4) · kein Gerät');
+  set('m2p', nv('m2p') ? 7 : 8, nv('m2p') ? 'ca. 7 GB/s lesen · SSD über den Chipsatz (teilt sich DMI)' : 'ca. 8 GB/s (PCIe 4.0 x4) · kein Gerät');
+  set('dmi', 8, nv('m2p') ? 'ca. 8 GB/s · geteilt: SSD 2, USB, LAN, SATA …' : 'ca. 8 GB/s (DMI 4.0 x4)');
+  set('sata', 0.55, 'ca. 0,55 GB/s (SATA 6 Gb/s)');
+  set('spi', 0.05, 'ca. 50 MB/s');
+  set('usb', 1.2, '0,48–20 Gbit/s (bis ca. 2,4 GB/s)');
+  set('lan', 0.125, '1 Gbit/s ≈ 0,125 GB/s');
+}
 function refresh() {
-  syncM2(); if (caseMode) caseObj.sync();
+  busRates(); syncM2(); if (caseMode) caseObj.sync();
   // Im Szenario zeigt der Systemcheck nur, was man sehen kann – versteckte Defekte nicht
   $('#check-list').innerHTML = checks().map(([n, st, t]) => `<li class="${st}"><span class="ico">${st === 'ok' ? '✓' : st === 'warn' ? '!' : '✕'}</span><div><b>${esc(n)}</b><small>${esc(t)}</small></div></li>`).join('');
   renderScenario();
@@ -880,6 +917,7 @@ function bootFailed(f) {
   stats.lastOk = false; refresh();
 }
 function bootSucceeded() {
+  setTimeout(() => taskEvent('boot'), 0);
   const s = state();
   setStatus('SYSTEM AN · BCLK 100 MHz', 'on');
   const run = player.frames.find(x => x.id === 'run');
@@ -902,6 +940,7 @@ $('#opt-sound').onchange = (e) => { soundOn = e.target.checked; try { localStora
 const bios = createBios({
   onEvent: (t) => act('BIOS: ' + t),
   onClose: ({ saved, changes, override }) => {
+    if (saved) setTimeout(() => taskEvent('bios-save'), 0);
     if (saved) {
       cmos = saved; if (cmos.dateOk === undefined) cmos.dateOk = true;
       act(changes.length ? 'BIOS gespeichert: ' + changes.map(([n, a, b]) => `${n} ${a} → ${b}`).join(', ') : 'BIOS ohne Änderungen gespeichert');
@@ -912,6 +951,7 @@ const bios = createBios({
   },
 });
 function requestSetup(restart) {
+  { const lk = locked('feat', 'bios'); if (lk) return toast(lk.msg, 'warn'); }
   if (player.kind === 'boot' && !player.stopped && powered) {
     const bi = player.frames.findIndex(x => x.id === 'boot');
     if (player.i >= bi) { if (!restart) return toast('Zu spät – das Betriebssystem startet schon. Neu starten und früher Entf drücken.', 'warn'); }
@@ -922,6 +962,7 @@ function requestSetup(restart) {
   powerOn(); wantSetup = true; player.playing = true; renderBanner(); toast('Neustart – Entf wird gedrückt …', 'info');
 }
 function enterSetup() {
+  taskEvent('bios-open');
   wantSetup = false; player.playing = false;
   stats.biosSeen = true; act('BIOS-Setup geöffnet'); refresh();
   const s = state();
@@ -953,6 +994,7 @@ function qflash() {
 // ================================================================ Datenfluss-Reiter
 let allBuses = false;
 function showAllBuses(v) {
+  if (v) taskEvent('flow');
   allBuses = v; $('#btn-allbus').classList.toggle('active', v); document.querySelector('[data-toggle="flow"]')?.classList.toggle('active', v);
   if (v) flow.set(BUSES.map(b => b.id), { labels: [] }); else flow.off();
   renderLegend();
@@ -980,6 +1022,7 @@ $('#route-list').querySelectorAll('.route-btn').forEach(b => b.onclick = () => {
   const r = ROUTES.find(x => x.id === b.dataset.r);
   soloBus = null; allBuses = false; $('#btn-allbus').classList.remove('active'); renderLegend();
   playSeq('route', r.segs.map(sg => ({ ...sg, dur: 4.5 })), { title: r.title, note: r.note });
+  taskEvent('route', { id: r.id });
 });
 renderLegend();
 
@@ -1020,6 +1063,7 @@ function checkScenario(afterBoot) {
     renderScenario(); setTab('scen');
     toast('Auftrag erfüllt! 🎉', 'info');
     const sc = scenario;
+    taskEvent('scen', { id: sc.def.id });
     scenarioSolved().then(r => {
       sc.result = r; sc.attemptId = currentAttempt()?.id; if (scenario === sc) renderScenario();
       if (r && sc.comp?.kind === 'exam') openReport({ attemptId: sc.attemptId, mandatory: true, title: sc.mystery ? 'Überraschungsfehler' : sc.def.title }).then(() => { sc.reported = true; renderScenario(); });
@@ -1077,7 +1121,8 @@ function renderScenario() {
 function renderScenList() {
   $('#scen-list').innerHTML = SCENARIOS.map(d => {
     const best = bestFor(d.id);
-    return `<button class="scen-card" data-s="${d.id}">
+    const lk = locked('scen', d.id);
+    return `<button class="scen-card ${lk ? 'locked' : ''}" data-s="${d.id}" ${lk ? `data-lock="${esc(lk.msg)}"` : ''}>
     <span class="lvl">Stufe ${'●'.repeat(d.level || 3)}${'○'.repeat(3 - (d.level || 3))}</span>
     ${best ? `<span class="my-best" title="Dein bestes Ergebnis">${'★'.repeat(best.stars)}${'☆'.repeat(3 - best.stars)}${best.best ? ' · ' + fmtTime(best.best) : ''}</span>` : ''}
     <b>${esc(d.title)}</b><small>${esc(d.story.slice(0, 92))}…</small>
@@ -1097,6 +1142,8 @@ const fmt = (n, d = 1) => n.toLocaleString('de-DE', { minimumFractionDigits: d, 
 $('#d-nav').innerHTML = `<h4>Themen</h4>` + PAGES.map(p => `<button data-p="${p.id}" style="--c:${DATA.categories[p.cat]?.color || '#38bdf8'}"><i></i>${esc(p.title)}</button>`).join('');
 $('#d-nav').querySelectorAll('button').forEach(b => b.onclick = () => openDetail(b.dataset.p));
 function openDetail(pid, fromId) {
+  { const lk = locked('topic', PAGE_OF?.[pid] || pid); if (lk) return toast(lk.msg, 'warn'); }
+  taskEvent('page', { page: pid });
   const pg = PAGES.find(p => p.id === pid) || PAGES[0];
   if (fromId !== undefined) detailFrom = fromId;
   const col = DATA.categories[pg.cat]?.color || '#38bdf8';
@@ -1439,6 +1486,32 @@ questXR.supported().then(ok => { $('#btn-xr').hidden = !ok; if (ok) document.bod
 $('#btn-xr').onclick = () => questXR.start();
 if (/OculusBrowser|Quest/i.test(navigator.userAgent)) { $('#btn-ar').hidden = true; $('#btn-vr').hidden = true; }
 $('#btn-vr').onclick = () => cardboard.enter();
+// ---------------- Freischalten nach Unterrichtsstand
+function applyLocks() {
+  setStage(currentUser()?.stage ?? STAGE_ALL);
+  setBypass(!!activeComp());
+  const mark = (el, lk) => { if (!el) return; el.classList.toggle('locked', !!lk); if (lk) el.dataset.lock = lk.msg; else delete el.dataset.lock; };
+  mark(document.querySelector('[data-toggle="flow"]'), locked('feat', 'flow'));
+  mark($('#btn-konfig'), locked('feat', 'konfig'));
+  mark($('#btn-case'), locked('feat', 'case'));
+  mark(document.querySelector('.tab[data-tab="flow"]'), locked('feat', 'routes'));
+  mark($('#btn-allbus'), locked('feat', 'flow'));
+  document.querySelectorAll('#d-nav button[data-p]').forEach(b => mark(b, locked('topic', b.dataset.p)));
+  renderScenList(); window.__tasks?.render();
+}
+// Klick auf etwas Gesperrtes: Hinweis statt Aktion
+document.addEventListener('click', e => {
+  const el = e.target.closest?.('.locked[data-lock]'); if (!el) return;
+  e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation(); toast(el.dataset.lock, 'warn');
+}, true);
+document.addEventListener('mb3d-user', applyLocks);
+setInterval(applyLocks, 5000);
+const taskBoard = createTasks({
+  getState: () => ({ ram: Object.keys(S).filter(k => k.startsWith('dimm') && S[k].occupant), cpu: !!S.socket.occupant, cmos }),
+  api, isOnline, currentUser, toast, esc,
+});
+taskBoard.load(); window.__tasks = taskBoard;
+applyLocks();
 initMobile({ onDoubleTap: quickToggle });
 initI18n();
 window.__app = { renderer, get xrHands() { return questXR.hands; }, questXR, ar, cardboard, konfig, caseObj, boardFly, screwM2, setCaseMode, get caseMode() { return caseMode; }, get cmos() { return cmos; }, bios, requestSetup, openDetail, parts: partById, slots: S, select, toggle, powerOn, camera, controls, startScenario, SCENARIOS, player, flow, faults, state };

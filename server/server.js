@@ -81,6 +81,8 @@ db.exec('CREATE TABLE IF NOT EXISTS class_teachers (class_id INTEGER NOT NULL RE
 db.exec('CREATE TABLE IF NOT EXISTS teams (id INTEGER PRIMARY KEY, class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE, name TEXT NOT NULL, created INTEGER NOT NULL)');
 for (const [t, c, def] of [['users', 'team_id', 'INTEGER'], ['sessions', 'partners', "TEXT NOT NULL DEFAULT '[]'"], ['attempts', 'partner_of', 'INTEGER'], ['attempts', 'with_names', 'TEXT'], ['quiz_attempts', 'partner_of', 'INTEGER']]) if (!cols(t).includes(c)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${c} ${def}`);
 if (!cols('classes').includes('teacher_id')) db.exec('ALTER TABLE classes ADD COLUMN teacher_id INTEGER');
+db.exec('CREATE TABLE IF NOT EXISTS task_done (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, task_id TEXT NOT NULL, done INTEGER NOT NULL, PRIMARY KEY (user_id, task_id))');
+if (!cols('classes').includes('stage')) db.exec('ALTER TABLE classes ADD COLUMN stage INTEGER NOT NULL DEFAULT 99'); // Unterrichtsstand, 99 = alles frei
 if (!cols('attempts').includes('comp_id')) db.exec('ALTER TABLE attempts ADD COLUMN comp_id INTEGER');
 for (const [t, c, def] of [['attempts', 'log', "TEXT NOT NULL DEFAULT '[]'"], ['attempts', 'task_idx', 'INTEGER'], ['attempts', 'skipped', 'INTEGER NOT NULL DEFAULT 0']]) if (!cols(t).includes(c)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${c} ${def}`);
 db.exec(`
@@ -156,7 +158,7 @@ function sessionPartners(req) {
 }
 function currentUser(req) {
   const s = session(req, 'student'); if (!s) return null;
-  return q1('SELECT u.*, c.name AS class_name, c.year FROM users u JOIN classes c ON c.id = u.class_id WHERE u.id = ?', s.user_id) || null;
+  return q1('SELECT u.*, c.name AS class_name, c.year, c.stage FROM users u JOIN classes c ON c.id = u.class_id WHERE u.id = ?', s.user_id) || null;
 }
 
 // ---------------------------------------------------------------- Auswertung
@@ -265,7 +267,7 @@ route('GET', '/api/me', (req, res) => {
   const u = currentUser(req); if (!u) return send(res, 200, { user: null });
   const st = standings('u.id = ?', [u.id])[0];
   const team = u.team_id ? q1('SELECT id, name FROM teams WHERE id = ?', u.team_id) : null;
-  send(res, 200, { user: { id: u.id, name: display(u), cls: u.class_name, classId: u.class_id, year: u.year, team }, stats: st, partners: sessionPartners(req).map(p => ({ id: p.id, name: display(p) })) });
+  send(res, 200, { user: { id: u.id, name: display(u), cls: u.class_name, classId: u.class_id, year: u.year, team, stage: u.stage ?? 99 }, stats: st, partners: sessionPartners(req).map(p => ({ id: p.id, name: display(p) })) });
 });
 
 // --- Gemeinsam an einem PC (Partner im selben Browser)
@@ -407,17 +409,96 @@ route('POST', '/api/quiz/finish', (req, res, b) => {
   send(res, 200, { correct, total: ids.length, duration: t - a.started, points: correct * QUIZ_POINTS, counted: !!a.user_id, newBest: a.user_id ? correct > (prev?.c ?? -1) : false });
 });
 
+// --- Lernpfad: erledigte Aufträge
+route('GET', '/api/tasks/mine', (req, res) => {
+  const u = currentUser(req); if (!u) return send(res, 200, { done: [] });
+  send(res, 200, { done: qa('SELECT task_id FROM task_done WHERE user_id = ?', u.id).map(r => r.task_id) });
+});
+route('POST', '/api/tasks/done', (req, res, b) => {
+  const u = currentUser(req); if (!u) return err(res, 401, 'nicht angemeldet');
+  const id = String(b.taskId || ''); if (!/^\d{1,2}-[a-z0-9]{1,20}$/.test(id)) return err(res, 400, 'ungültiger Auftrag');
+  for (const p of [u, ...sessionPartners(req)]) run('INSERT OR IGNORE INTO task_done (user_id, task_id, done) VALUES (?, ?, ?)', p.id, id, now());
+  send(res, 200, { ok: true });
+});
+route('GET', '/api/admin/tasks', (req, res, b, q) => {
+  const [where, p] = teacherWhere(req.teacher, q);
+  const users = qa(`SELECT u.id, u.first, u.last, c.name AS cls, c.stage, tm.name AS team FROM users u JOIN classes c ON c.id = u.class_id LEFT JOIN teams tm ON tm.id = u.team_id WHERE ${where} ORDER BY c.name, u.first, u.last`, ...p);
+  const ids = users.map(u => u.id);
+  const done = ids.length ? qa(`SELECT user_id, task_id, done FROM task_done WHERE user_id IN (${inList(ids)})`, ...ids) : [];
+  send(res, 200, users.map(u => ({ id: u.id, name: display(u), cls: u.cls, stage: u.stage, team: u.team, done: Object.fromEntries(done.filter(d => d.user_id === u.id).map(d => [d.task_id, d.done])) })));
+}, 'admin');
+
+// --- Auswertung für die Lehrkraft: Wo hakt es?
+route('GET', '/api/admin/analysis', (req, res, b, q) => {
+  const [where, p] = teacherWhere(req.teacher, q);
+  const users = qa(`SELECT u.id FROM users u JOIN classes c ON c.id = u.class_id WHERE ${where}`, ...p).map(r => r.id);
+  if (!users.length) return send(res, 200, { students: 0, quiz: [], topics: [], scenarios: [], mystery: [] });
+  const ul = inList(users);
+  // Quiz: je Frage Trefferquote und häufigste falsche Antwort
+  const qstat = new Map();
+  for (const a of qa(`SELECT questions, answers FROM quiz_attempts WHERE finished IS NOT NULL AND partner_of IS NULL AND user_id IN (${ul})`, ...users)) {
+    const ans = JSON.parse(a.answers || '{}');
+    for (const id of JSON.parse(a.questions)) {
+      if (ans[id] === undefined) continue;
+      const qq = QUIZ.find(x => x.id === id); if (!qq) continue;
+      const s = qstat.get(id) || { id, topic: qq.topic, q: qq.q, right: qq.o[qq.c], asked: 0, correct: 0, wrong: {} };
+      s.asked++; if (ans[id] === qq.c) s.correct++; else { const w = qq.o[ans[id]] ?? '?'; s.wrong[w] = (s.wrong[w] || 0) + 1; }
+      qstat.set(id, s);
+    }
+  }
+  const quiz = [...qstat.values()].map(s => { const w = Object.entries(s.wrong).sort((a, b2) => b2[1] - a[1])[0]; return { id: s.id, topic: s.topic, topicName: TOPICS[s.topic], q: s.q, right: s.right, asked: s.asked, rate: s.correct / s.asked, wrongTop: w ? { text: w[0], n: w[1] } : null }; })
+    .sort((a, b2) => a.rate - b2.rate || b2.asked - a.asked);
+  const tmap = new Map();
+  for (const s of quiz) { const t = tmap.get(s.topic) || { topic: s.topic, name: s.topicName, asked: 0, correct: 0 }; t.asked += s.asked; t.correct += s.rate * s.asked; tmap.set(s.topic, t); }
+  const topics = [...tmap.values()].map(t => ({ ...t, rate: t.correct / t.asked })).sort((a, b2) => a.rate - b2.rate);
+  // Szenarien: Versuche, Lösungsquote, Hinweise, Lösung angesehen, Zeit, Starts
+  const scenarios = qa(`SELECT scenario, COUNT(*) AS tries, COUNT(DISTINCT user_id) AS students, SUM(solved IS NOT NULL) AS solved,
+      SUM(CASE WHEN solved IS NOT NULL AND stars > 0 THEN 1 ELSE 0 END) AS withStars, AVG(hints) AS hints, SUM(solution > 0) AS solution,
+      AVG(CASE WHEN solved IS NOT NULL THEN duration END) AS dur, AVG(boots) AS boots
+    FROM attempts WHERE partner_of IS NULL AND user_id IN (${ul}) GROUP BY scenario`, ...users)
+    .map(r => ({ ...r, rate: r.tries ? r.solved / r.tries : 0 })).sort((a, b2) => a.rate - b2.rate);
+  const mystery = qa(`SELECT actual, COUNT(*) AS tries, SUM(solved IS NOT NULL) AS solved, AVG(hints) AS hints FROM attempts WHERE scenario = 'mystery' AND actual IS NOT NULL AND partner_of IS NULL AND user_id IN (${ul}) GROUP BY actual`, ...users)
+    .map(r => ({ ...r, rate: r.solved / r.tries })).sort((a, b2) => a.rate - b2.rate);
+  send(res, 200, { students: users.length, quiz, topics, scenarios, mystery });
+}, 'admin');
+
 // --- Datensicherung (nur Administratoren): alle Tabellen als JSON
 const BACKUP_SKIP = new Set(['sessions']);
 const tableNames = () => qa("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").map(r => r.name);
 route('GET', '/api/admin/backup', (req, res) => {
-  const tables = {};
-  for (const t of tableNames()) if (!BACKUP_SKIP.has(t)) tables[t] = qa(`SELECT * FROM "${t}"`);
   const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
-  const body = JSON.stringify({ app: 'mainboard-3d', version: 1, created: now(), tables });
+  const body = backupJSON();
   res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store',
     'Content-Disposition': `attachment; filename="mainboard3d-sicherung-${stamp}.json"` });
   res.end(body);
+}, 'super');
+// Automatische tägliche Sicherung in <Datenordner>/backups (BACKUP_KEEP Tage aufheben)
+const BACKUP_DIR = path.join(path.dirname(DB_PATH), 'backups');
+const BACKUP_KEEP = Math.max(1, +(process.env.BACKUP_KEEP || 14));
+function backupJSON() {
+  const tables = {};
+  for (const t of tableNames()) if (!BACKUP_SKIP.has(t)) tables[t] = qa(`SELECT * FROM "${t}"`);
+  return JSON.stringify({ app: 'mainboard-3d', version: 1, created: now(), tables });
+}
+function autoBackup() {
+  try {
+    fs.mkdirSync(BACKUP_DIR, { recursive: true });
+    const day = new Date().toISOString().slice(0, 10), file = path.join(BACKUP_DIR, `auto-${day}.json`);
+    if (!fs.existsSync(file)) { fs.writeFileSync(file + '.tmp', backupJSON()); fs.renameSync(file + '.tmp', file); console.log('Automatische Sicherung:', file); }
+    const old = fs.readdirSync(BACKUP_DIR).filter(f => /^auto-\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort().reverse().slice(BACKUP_KEEP);
+    for (const f of old) fs.unlinkSync(path.join(BACKUP_DIR, f));
+  } catch (e) { console.error('Automatische Sicherung fehlgeschlagen:', e.message); }
+}
+setTimeout(autoBackup, 60e3); setInterval(autoBackup, 3600e3);
+route('GET', '/api/admin/backups', (req, res) => {
+  let list = []; try { list = fs.readdirSync(BACKUP_DIR).filter(f => f.endsWith('.json')).sort().reverse().map(f => ({ name: f, size: fs.statSync(path.join(BACKUP_DIR, f)).size })); } catch { }
+  send(res, 200, { dir: BACKUP_DIR, keep: BACKUP_KEEP, list });
+}, 'super');
+route('GET', '/api/admin/backups/:name', (req, res, b, q, prm) => {
+  const name = decodeURIComponent(prm.name); if (!/^[\w.-]+\.json$/.test(name)) return err(res, 400, 'ungültiger Name');
+  const file = path.join(BACKUP_DIR, name); if (!fs.existsSync(file)) return err(res, 404, 'nicht gefunden');
+  res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': `attachment; filename="mainboard3d-${name}"` });
+  fs.createReadStream(file).pipe(res);
 }, 'super');
 route('POST', '/api/admin/restore', (req, res, b) => {
   if (b?.app !== 'mainboard-3d' || !b.tables || typeof b.tables !== 'object') return err(res, 400, 'Das ist keine Sicherung von Mainboard 3D.');
@@ -528,12 +609,12 @@ route('GET', '/api/comp/current', (req, res) => {
   const list = qa("SELECT * FROM competitions WHERE status IN ('lobby', 'running') OR (status IN ('finished', 'cancelled') AND ended > ?) ORDER BY id DESC", now() - 15 * 60e3)
     .map(refreshComp).filter(c => compClasses(c).includes(u.class_id));
   const c = list.find(x => x.status === 'lobby' || x.status === 'running') || list[0];
-  if (!c) return send(res, 200, { comp: null, now: now() });
+  if (!c) return send(res, 200, { stage: u.stage ?? 99, comp: null, now: now() });
   const entry = q1('SELECT * FROM comp_entries WHERE comp_id = ? AND user_id = ?', c.id, u.id);
   if (c.kind === 'exam') {
     const tasks = JSON.parse(c.tasks || '[]'), idx = entry?.task_idx ?? 0;
     const cur = entry ? q1('SELECT id, solved, skipped FROM attempts WHERE comp_id = ? AND user_id = ? AND task_idx = ?', c.id, u.id, idx) : null;
-    return send(res, 200, { comp: compPublic(c, false), now: now(), joined: !!entry,
+    return send(res, 200, { stage: u.stage ?? 99, comp: compPublic(c, false), now: now(), joined: !!entry,
       exam: { total: tasks.length, idx, done: idx >= tasks.length, pendingReport: cur && (cur.solved || cur.skipped) ? cur.id : null,
         task: c.status === 'running' && idx < tasks.length ? { idx, ...tasks[idx] } : null },
       count: q1('SELECT COUNT(*) AS n FROM comp_entries WHERE comp_id = ?', c.id).n });
@@ -541,7 +622,7 @@ route('GET', '/api/comp/current', (req, res) => {
   const board = compBoard(c);
   const opt = JSON.parse(c.options || '{}');
   const tb = opt.teams ? compTeamBoard(board) : null;
-  send(res, 200, { comp: compPublic(c, c.status !== 'lobby'), now: now(), joined: !!entry, me: board.find(x => x.userId === u.id) || null,
+  send(res, 200, { stage: u.stage ?? 99, comp: compPublic(c, c.status !== 'lobby'), now: now(), joined: !!entry, me: board.find(x => x.userId === u.id) || null,
     count: board.length, top: board.slice(0, 5).map(({ userId, ...r }) => r), teams: tb ? tb.slice(0, 5) : null, myTeam: tb && u.team_id ? tb.find(t => t.id === u.team_id) || null : null });
 });
 route('POST', '/api/comp/join', (req, res, b) => {
@@ -635,6 +716,11 @@ route('GET', '/api/admin/classes', (req, res) => {
     WHERE c.id IN (${inList(ids)}) ORDER BY c.year DESC, c.name`, ...ids);
   const shared = qa(`SELECT ct.class_id, t.id, t.name FROM class_teachers ct JOIN teachers t ON t.id = ct.teacher_id WHERE ct.class_id IN (${inList(ids)}) ORDER BY t.name`, ...ids);
   send(res, 200, rows.map(c => ({ ...c, isOwner: isClassOwner(req.teacher, c.id), shared: shared.filter(x => x.class_id === c.id).map(({ id, name }) => ({ id, name })) })));
+}, 'admin');
+route('PATCH', '/api/admin/classes/:id/stage', (req, res, b, q, prm) => {
+  const id = +prm.id; if (!ownClassIds(req.teacher).includes(id)) return err(res, 403, 'Nicht deine Klasse');
+  const st = Math.round(+b.stage); if (!(st >= 1 && st <= 10) && st !== 99) return err(res, 400, 'ungültige Stufe');
+  run('UPDATE classes SET stage = ? WHERE id = ?', st, id); send(res, 200, { ok: true, stage: st });
 }, 'admin');
 route('POST', '/api/admin/classes', (req, res, b) => {
   const name = String(b.name || '').trim().slice(0, 40), year = String(b.year || '').trim();

@@ -625,3 +625,23 @@ body.vr-on #seq-banner, body.vr-on #comp-banner, body.vr-on .vignette, body.vr-o
 #vr-turn { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.85); color: #fff; font-size: 22px; pointer-events: none; }
 
 body.xr-on header.top, body.xr-on .controls, body.xr-on #side, body.xr-on #inspector, body.xr-on #bottom-dock, body.xr-on .hint, body.xr-on #seq-banner, body.xr-on .vignette { display: none !important; }
+
+/* ================= Freischalten nach Unterrichtsstand ================= */
+.locked { position: relative; opacity: .45; filter: grayscale(.6); }
+.locked::after { content: '🔒'; position: absolute; top: 2px; right: 4px; font-size: 11px; filter: none; opacity: 1; }
+.controls button.locked::after { top: 0; right: 0; font-size: 10px; }
+.scen-card.locked::after, .q-topic.locked::after { top: 6px; right: 8px; font-size: 14px; }
+
+/* ================= Lernpfad ================= */
+.tk-prog { font-size: 13.5px; color: #cbd5e1; margin-bottom: 10px; }
+.tk-bar { height: 7px; border-radius: 6px; background: #1f2937; margin-top: 4px; overflow: hidden; } .tk-bar i { display: block; height: 100%; background: #22c55e; }
+.tk-stage { border: 1px solid var(--border); border-radius: 10px; margin-bottom: 6px; background: rgba(255,255,255,.03); }
+.tk-stage summary { display: flex; gap: 8px; align-items: center; padding: 8px 10px; cursor: pointer; list-style: none; font-size: 13.5px; }
+.tk-stage summary::-webkit-details-marker { display: none; }
+.tk-stage summary b { flex: 1; } .tk-stage summary em { font-style: normal; color: var(--text2); font-size: 12.5px; }
+.tk-n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: rgba(56,189,248,.18); color: #7dd3fc; font-size: 12px; font-weight: 700; flex: 0 0 22px; }
+.tk-stage ul { list-style: none; padding: 0 10px 8px; display: flex; flex-direction: column; gap: 6px; }
+.tk-stage li { display: grid; grid-template-columns: 20px 1fr; gap: 6px; font-size: 13px; }
+.tk-stage li small { display: block; color: var(--text2); line-height: 1.35; margin-top: 1px; }
+.tk-c { color: #64748b; font-weight: 700; } .tk-stage li.ok .tk-c { color: #22c55e; } .tk-stage li.ok b { color: #86efac; }
+.tk-stage.locked::after { top: 8px; right: 34px; }

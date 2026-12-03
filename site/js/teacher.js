@@ -1,5 +1,7 @@
 // Lehrer-Ansicht: Konten, Klassen, Schüler, Wettkampf, Export, Beamer
 import { SCENARIOS } from './sim.js';
+import { STAGES, ALL as STAGE_ALL } from './stages.js';
+import { TASKS } from './tasks.js';
 import { boardTable, recordsHTML, fmtTime, loadBadgeDefs, badgeIcon } from './online.js';
 import { evaluate, SLOTS, specLine } from './konfig-rules.js';
 
@@ -31,8 +33,9 @@ async function boot() {
   $('#f-class').year.value = schoolYear();
   $('#comp-scen').innerHTML = SCENARIOS.map(s => `<option value="${s.id}" ${s.id === 'mystery' ? 'selected' : ''}>${esc(s.title)}</option>`).join('');
   renderTaskPicker();
-  if (me.isAdmin) await loadTeachers();
+  if (me.isAdmin) { await loadTeachers(); loadBackups(); }
   await loadClasses();
+  loadPath(); loadAnalysis();
   await loadBadgeDefs();
   await loadStudents();
   await loadTeams();
@@ -104,12 +107,18 @@ async function loadClasses() {
   const sharedCell = (c) => `<td class="shared">${c.isOwner ? '' : `<div class="muted" style="font-size:12px">gehört: ${esc(c.owner || '–')}</div>`}
       ${c.shared.map(t => `<span class="chip">${esc(t.name)}${c.isOwner || t.id === me.id ? ` <button class="x" data-unshare="${c.id}" data-tid="${t.id}" title="${t.id === me.id ? 'Mich aus dieser Klasse austragen' : 'Berechtigung entfernen'}">✕</button>` : ''}</span>`).join('')}
       ${c.isOwner ? `<select class="t-sel sm" data-share="${c.id}"><option value="">+ Lehrkraft …</option>${teacherNames.filter(t => t.id !== c.teacher_id && !c.shared.some(x => x.id === t.id)).map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select>` : ''}</td>`;
+  const stageCell = (c) => `<td><select class="t-sel" data-stage="${c.id}" title="Bis zu dieser Stufe ist alles freigeschaltet, der Rest erscheint mit Schloss.">
+      <option value="${STAGE_ALL}" ${+c.stage >= STAGE_ALL ? 'selected' : ''}>🔓 alles frei</option>
+      ${STAGES.map(st => `<option value="${st.n}" ${+c.stage === st.n ? 'selected' : ''}>${st.n} · ${esc(st.title)} (${esc(st.ref)})</option>`).join('')}</select></td>`;
   const ownerCell = (c) => me.isAdmin ? `<td><select class="t-sel" data-owner="${c.id}">${teachers.map(t => `<option value="${t.id}" ${t.id === c.teacher_id ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></td>` : '';
-  $('#classes').innerHTML = classes.length ? `<table class="t"><thead><tr><th>Klasse</th><th>Schuljahr</th><th>Klassencode</th><th>Schüler</th>${me.isAdmin ? '<th>Lehrkraft</th>' : ''}<th>Berechtigte</th><th>Registrierung</th><th></th></tr></thead><tbody>
-    ${classes.map(c => `<tr class="${c.active ? '' : 'off'}"><td><b>${esc(c.name)}</b>${dupKeys.has(nk(c)) ? ' <span class="bad" title="Diese Klasse gibt es im selben Schuljahr mehrfach – bitte zusammenführen oder eine löschen.">⚠ doppelt</span>' : ''}</td><td>${esc(c.year)}</td><td class="code">${esc(c.code)}</td><td>${c.students}</td>${ownerCell(c)}${sharedCell(c)}
+  $('#classes').innerHTML = classes.length ? `<table class="t"><thead><tr><th>Klasse</th><th>Schuljahr</th><th>Klassencode</th><th>Schüler</th><th>Unterrichtsstand</th>${me.isAdmin ? '<th>Lehrkraft</th>' : ''}<th>Berechtigte</th><th>Registrierung</th><th></th></tr></thead><tbody>
+    ${classes.map(c => `<tr class="${c.active ? '' : 'off'}"><td><b>${esc(c.name)}</b>${dupKeys.has(nk(c)) ? ' <span class="bad" title="Diese Klasse gibt es im selben Schuljahr mehrfach – bitte zusammenführen oder eine löschen.">⚠ doppelt</span>' : ''}</td><td>${esc(c.year)}</td><td class="code">${esc(c.code)}</td><td>${c.students}</td>${stageCell(c)}${ownerCell(c)}${sharedCell(c)}
       <td><button class="t-btn sm" data-act="toggle" data-id="${c.id}">${c.active ? '✓ offen' : '✕ geschlossen'}</button></td>
       <td><button class="t-btn sm" data-act="code" data-id="${c.id}">Neuer Code</button> <button class="t-btn sm" data-act="rename" data-id="${c.id}">Umbenennen</button> ${c.isOwner ? `<button class="t-btn sm warn" data-act="del" data-id="${c.id}">Löschen</button>` : ''}</td></tr>`).join('')}
     </tbody></table><p class="muted" style="margin-top:8px">„Berechtigte“: weitere Lehrkräfte, die die Klasse ebenfalls sehen und betreuen (Schüler, Teams, Wettkämpfe, Auswertungen). Eintragen und löschen kann nur die Lehrkraft, der die Klasse gehört, oder ein Administrator. „Geschlossen“: Die Klasse erscheint nicht mehr bei Anmeldung und Registrierung (z. B. nach Schuljahresende). Die Ergebnisse bleiben erhalten.</p>` : '<p class="muted">Noch keine Klasse angelegt.</p>';
+  $('#classes').querySelectorAll('[data-stage]').forEach(sel => sel.onchange = async () => {
+    try { await api(`admin/classes/${sel.dataset.stage}/stage`, { stage: +sel.value }, 'PATCH'); toast(+sel.value >= STAGE_ALL ? 'Für die Klasse ist jetzt alles freigeschaltet.' : `Freigeschaltet bis Stufe ${sel.value}.`); const c = classes.find(x => x.id === +sel.dataset.stage); if (c) c.stage = +sel.value; } catch (er) { toast(er.message, 'warn'); }
+  });
   $('#classes').querySelectorAll('[data-share]').forEach(sel => sel.onchange = async () => {
     if (!sel.value) return;
     try { const r = await api(`admin/classes/${sel.dataset.share}/teachers`, { teacherId: +sel.value }); toast(`${r.name} ist jetzt berechtigt.`); await loadClasses(); } catch (er) { toast(er.message, 'warn'); sel.value = ''; }
@@ -138,7 +147,7 @@ async function loadClasses() {
 }
 
 // ---------------------------------------------------------------- Schüler
-$('#st-class').onchange = loadStudents;
+$('#st-class').onchange = () => { loadStudents(); loadPath(); loadAnalysis(); };
 async function loadStudents() {
   const cid = $('#st-class').value;
   $('#csv').href = 'api/admin/export.csv' + (cid ? '?classId=' + cid : '');
@@ -486,3 +495,56 @@ $('#bk-file').onchange = async (e) => {
   msg.textContent = `Eingespielt: ${Object.entries(j.counts).filter(([, v]) => v).map(([k, v]) => `${k} ${v}`).join(' · ')}`;
   setTimeout(() => location.reload(), 2500);
 };
+async function loadBackups() {
+  try {
+    const r = await api('admin/backups');
+    $('#bk-auto-info').textContent = `– täglich, die letzten ${r.keep} werden aufgehoben`;
+    $('#bk-auto').innerHTML = r.list.length ? r.list.map(b => `<a class="t-btn sm" href="api/admin/backups/${encodeURIComponent(b.name)}">⬇ ${esc(b.name.replace(/^auto-|\.json$/g, ''))} <small>(${(b.size / 1048576).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB)</small></a>`).join(' ') : 'Noch keine – die erste entsteht eine Minute nach dem Start des Servers.';
+  } catch { }
+}
+
+// ---------------- Lernpfad-Übersicht
+$('#lp-stage').innerHTML += STAGES.map(s => `<option value="${s.n}">Stufe ${s.n} · ${esc(s.title)}</option>`).join('');
+$('#lp-stage').onchange = () => loadPath();
+let lpData = [];
+async function loadPath() {
+  const cid = $('#st-class').value;
+  try { lpData = await api('admin/tasks' + (cid ? '?classId=' + cid : '')); } catch (e) { $('#lp').textContent = e.message; return; }
+  const sf = +$('#lp-stage').value || 0;
+  const tasks = TASKS.filter(t => !sf || t.stage === sf);
+  if (!lpData.length) { $('#lp').innerHTML = '<p class="muted">Noch keine Schülerinnen und Schüler.</p>'; return; }
+  const stages = STAGES.filter(s => tasks.some(t => t.stage === s.n));
+  const fmt = (ts) => new Date(ts).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const colPct = (t) => Math.round(lpData.filter(u => u.done[t.id]).length / lpData.length * 100);
+  $('#lp').innerHTML = `<div class="lp-wrap"><table class="lp"><thead>
+    <tr><th rowspan="2" style="text-align:left">Name</th>${!cid ? '<th rowspan="2">Klasse</th>' : ''}${stages.map(s => `<th class="stg" colspan="${tasks.filter(t => t.stage === s.n).length}" title="${esc(s.title)} (${esc(s.ref)})">${s.n} · ${esc(s.title.split(' ')[0])}</th>`).join('')}<th rowspan="2">Σ</th></tr>
+    <tr>${tasks.map(t => `<th class="tk" title="${esc(t.title)}: ${esc(t.text)}">${t.id.split('-')[0]}.${tasks.filter(x => x.stage === t.stage).indexOf(t) + 1}</th>`).join('')}</tr></thead><tbody>
+    ${lpData.map(u => { const n = tasks.filter(t => u.done[t.id]).length;
+      return `<tr><td class="nm">${esc(u.name)}</td>${!cid ? `<td>${esc(u.cls)}</td>` : ''}${tasks.map(t => u.done[t.id] ? `<td class="ok" title="${esc(t.title)} – ${fmt(u.done[t.id])}">✓</td>` : t.stage > (u.stage ?? STAGE_ALL) ? '<td class="lk" title="noch nicht freigeschaltet">🔒</td>' : `<td class="no" title="${esc(t.title)}">·</td>`).join('')}<td><b>${n}</b>/${tasks.length}</td></tr>`; }).join('')}
+    <tr><td class="nm muted">erledigt</td>${!cid ? '<td></td>' : ''}${tasks.map(t => `<td class="muted">${colPct(t)} %</td>`).join('')}<td></td></tr>
+  </tbody></table></div><p class="muted" style="margin-top:6px">Maus über die Spaltenköpfe: Auftragstext. ✓ = erledigt (mit Zeitpunkt), · = offen, 🔒 = Stufe für die Klasse noch nicht freigeschaltet.</p>`;
+}
+
+// ---------------- Auswertung
+$('#ana-reload').onclick = () => loadAnalysis();
+const pct = (r) => Math.round((r || 0) * 100);
+const barCls = (r) => r < 0.5 ? 'low' : r < 0.75 ? 'mid' : '';
+async function loadAnalysis() {
+  const cid = $('#st-class').value;
+  let a; try { a = await api('admin/analysis' + (cid ? '?classId=' + cid : '')); } catch (e) { $('#ana').textContent = e.message; return; }
+  if (!a.students) { $('#ana').innerHTML = '<p class="muted">Noch keine Daten.</p>'; return; }
+  const fmtD = (ms) => ms ? `${Math.round(ms / 60000)} min` : '–';
+  // Aufträge mit niedrigster Erledigungsquote (nur freigeschaltete Stufen)
+  const open = TASKS.map(t => { const avail = lpData.filter(u => t.stage <= (u.stage ?? STAGE_ALL)); return { t, n: avail.length, r: avail.length ? avail.filter(u => u.done[t.id]).length / avail.length : null }; })
+    .filter(x => x.n).sort((x, y) => x.r - y.r).slice(0, 6);
+  $('#ana').innerHTML = `<div class="ana-grid">
+    <div><h3>Quiz nach Thema</h3>${a.topics.length ? a.topics.map(t => `<div class="bar ${barCls(t.rate)}"><span>${esc(t.name)}</span><span class="bg"><i style="width:${pct(t.rate)}%"></i></span><b>${pct(t.rate)} %</b></div>`).join('') : '<p class="muted">Noch keine Quiz-Ergebnisse.</p>'}
+      <h3 style="margin-top:16px">Lernpfad: am wenigsten erledigt</h3>${open.length ? open.map(x => `<div class="bar ${barCls(x.r)}"><span title="${esc(x.t.text)}">${x.t.stage} · ${esc(x.t.title)}</span><span class="bg"><i style="width:${pct(x.r)}%"></i></span><b>${pct(x.r)} %</b></div>`).join('') : '<p class="muted">–</p>'}</div>
+    <div><h3>Schwierigste Quizfragen</h3>${a.quiz.filter(q => q.asked >= 2).slice(0, 8).map(q => `<div class="hq"><b>${esc(q.q)}</b><span class="muted">${esc(q.topicName)} · ${q.asked}× gestellt · ${pct(q.rate)} % richtig</span>${q.wrongTop ? `<div>Häufigste falsche Antwort: <span class="w">${esc(q.wrongTop.text)}</span> (${q.wrongTop.n}×) · richtig: <span class="r">${esc(q.right)}</span></div>` : ''}</div>`).join('') || '<p class="muted">Erst ab 2 Antworten je Frage.</p>'}</div>
+  </div>
+  <h3 style="margin:18px 0 8px;font-size:15px">Szenarien</h3>
+  ${a.scenarios.length ? `<table class="t sm"><thead><tr><th>Szenario</th><th>Schüler</th><th>Versuche</th><th>gelöst</th><th>Ø Hinweise</th><th>Lösung angesehen</th><th>Ø Zeit (gelöst)</th><th>Ø Starts</th></tr></thead><tbody>
+    ${a.scenarios.map(r => `<tr><td><b>${esc(scenTitle(r.scenario))}</b></td><td>${r.students}</td><td>${r.tries}</td><td class="${r.rate < 0.5 ? 'bad' : ''}">${pct(r.rate)} %</td><td>${(r.hints || 0).toFixed(1).replace('.', ',')}</td><td>${r.solution || 0}×</td><td>${fmtD(r.dur)}</td><td>${(r.boots || 0).toFixed(1).replace('.', ',')}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Noch keine Szenario-Versuche.</p>'}
+  ${a.mystery.length ? `<h3 style="margin:18px 0 8px;font-size:15px">Überraschungsfehler nach Fehlerart</h3><table class="t sm"><thead><tr><th>Fehler</th><th>Versuche</th><th>gelöst</th><th>Ø Hinweise</th></tr></thead><tbody>${a.mystery.map(r => `<tr><td>${esc(scenTitle(r.actual))}</td><td>${r.tries}</td><td class="${r.rate < 0.5 ? 'bad' : ''}">${pct(r.rate)} %</td><td>${(r.hints || 0).toFixed(1).replace('.', ',')}</td></tr>`).join('')}</tbody></table>` : ''}
+  <p class="muted" style="margin-top:8px">Grundlage: ${a.students} Schüler${cid ? ' der gewählten Klasse' : ' in deinen Klassen'}. Rot = unter 50 %.</p>`;
+}

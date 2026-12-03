@@ -180,6 +180,8 @@ Alternativ in den Docker-Datenordner (`/data` bzw. `/data/handbuch`) kopieren �
 ## Datensicherung
 **In der Lehrer-Ansicht (Administratoren):** Karte „Datensicherung“ → „⬇ Sicherung herunterladen“ speichert alle Daten (Klassen, Lehrkräfte, Schüler, Teams, Ergebnisse, Quiz, Wettkämpfe, Berichte, Konfigurator-Abgaben, Einstellungen) als JSON-Datei. „⬆ Sicherung einspielen“ ersetzt die aktuellen Daten durch die der Datei. Anmeldesitzungen werden nicht gesichert – nach dem Einspielen ggf. neu anmelden.
 
+**Automatisch:** Der Server legt jeden Tag eine Sicherung im Datenordner unter `backups/auto-JJJJ-MM-TT.json` an (im Docker-Volume, also auch nach Updates vorhanden). Aufgehoben werden die letzten 14 Tage (Umgebungsvariable `BACKUP_KEEP`). Die Dateien stehen in der Lehrer-Ansicht zum Herunterladen bereit und lassen sich mit „Sicherung einspielen“ zurückholen.
+
 Zusätzlich auf Dateiebene:
 Die Datenbank liegt im Docker-Volume `mainboard3d-data` (Datei `mainboard3d.db`). Sicherung z. B.:
 ```bash
@@ -198,6 +200,36 @@ Node.js 22 oder neuer:
 node server/server.js
 ```
 Dann `http://localhost:8080` öffnen. Die Datenbank landet in `server/data/`.
+
+## Freischalten nach Unterrichtsstand
+In der Lehrer-Ansicht hat jede Klasse die Spalte **„Unterrichtsstand“**. Bis zur gewählten Stufe ist alles frei, der Rest bleibt sichtbar, aber mit 🔒 und dem Hinweis, in welchem Thema es drankommt. „🔓 alles frei“ schaltet für die Klasse auf einmal alles frei (Standard). Gäste ohne Anmeldung sehen immer alles. Während eines Wettkampfs oder einer Prüfung gelten keine Sperren.
+
+| Stufe | Thema | wird frei |
+|---|---|---|
+| 1 | 2.4.1/2.4.2 Zentraleinheit, Mainboard | 3D-Modell, Einschalten, Lexikon/Quiz Mainboard, Chipsatz, Takt |
+| 2 | 2.4.3 Prozessoren | CPU und Kühler ein-/ausbauen, Lexikon/Quiz CPU, Kühlung, Szenario Überhitzung |
+| 3 | 2.4.4 Arbeitsspeicher | RAM, Lexikon/Quiz RAM, RAM-Szenarien |
+| 4 | 2.4.5 Schnittstellen | Busse/Datenfluss, Grafikkarte, PCIe, Anschlüsse, passende Szenarien |
+| 5 | 2.4.6 Netzteile | 24-/8-Pin-Stecker, Stromversorgung, Netzteil-Szenarien |
+| 6 | 2.4.7 Festplatten | NVMe/M.2, Massenspeicher, Grundaufbau, Bootlaufwerk |
+| 7 | 2.4.14 IT-Systeme | PC-Konfigurator, Gehäuse-Einbau |
+| 8 | LF2 03 Betriebs-/Dateisysteme | Szenarien Windows 11, VM |
+| 9 | LF2 04 Bootprozess, BIOS/UEFI | BIOS-Setup, CMOS-Batterie, BIOS-Szenarien, Lexikon/Quiz Firmware, CMOS, Debug |
+| 10 | LF2 05 Betriebssysteme | Überraschungsfehler, Mix-Quiz – alles |
+
+Die Zuordnung steht in `site/js/stages.js` und lässt sich dort leicht ändern.
+
+## Lernpfad und Auswertung
+**Schüler:** Reiter „📋 Aufträge“ in der Seitenleiste – 38 kleine Aufträge, 2–5 je Unterrichtsstufe (z. B. „Dual-Channel richtig bestücken“, „Vom Tastendruck zum Bild“, „XMP aktivieren“). Die App hakt sie automatisch ab, sobald die Handlung erledigt ist; gesperrte Stufen erscheinen mit 🔒. Gäste: Fortschritt nur im Browser.
+
+**Lehrkraft:**
+- **📋 Lernpfad:** Tabelle Schüler × Aufträge (✓ mit Zeitpunkt, · offen, 🔒 noch nicht freigeschaltet), Quote je Auftrag; Filter nach Stufe; Klasse über „Schülerinnen und Schüler“ wählen.
+- **📊 Auswertung:** Quiz-Trefferquote je Thema, die schwierigsten Fragen mit der häufigsten falschen Antwort, am wenigsten erledigte Aufträge, Szenarien (Versuche, Lösungsquote, Ø Hinweise, Lösung angesehen, Ø Zeit, Ø Starts) und Überraschungsfehler nach Fehlerart.
+
+Die Aufträge stehen in `site/js/tasks.js`.
+
+## Als App auf iPad/iPhone
+In Safari: Teilen → „Zum Home-Bildschirm“. Die Seite startet dann mit eigenem Symbol im Vollbild (ohne Adressleiste).
 
 ## Bedienung
 | Aktion | Wirkung |
