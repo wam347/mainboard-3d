@@ -207,6 +207,8 @@ Dann `http://localhost:8080` öffnen. Die Datenbank landet in `server/data/`.
 | Leertaste, ← → | Ablauf pausieren, Schritt zurück / vor |
 | Entf / F2 (beim Start) | BIOS-Setup öffnen |
 
+**Tablet und Smartphone:** Die Bedienleiste steht als Leiste am rechten Rand (auf dem Handy nur Symbole). Die Seitenleiste ist eine Schublade über „☰“ und schließt sich, wenn das Info-Fenster aufgeht – und umgekehrt. Hochkant erscheint das Info-Fenster als Blatt von unten. Bedienung: ein Finger dreht bzw. zieht ein Bauteil, zwei Finger zoomen und verschieben, **Doppeltippen** baut ein Bauteil schnell aus/ein. Der Konfigurator scrollt auf kleinen Bildschirmen als Ganzes.
+
 ## Dateien
 ```
 server/server.js         Server: Seite ausliefern, Konten, Ergebnisse, Ranglisten (ohne npm-Pakete)

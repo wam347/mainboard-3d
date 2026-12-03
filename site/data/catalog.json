@@ -2,94 +2,895 @@
   "version": "2026-12",
   "note": "Richtpreise in Euro (Stand Dezember 2026, gerundet). Speicherpreise schwanken stark – bei Bedarf in der Lehrer-Ansicht anpassen.",
   "cats": [
-    { "id": "cpu", "name": "Prozessor (CPU)", "icon": "🧠" },
-    { "id": "board", "name": "Mainboard", "icon": "🟩" },
-    { "id": "ram", "name": "Arbeitsspeicher (RAM)", "icon": "▤" },
-    { "id": "ssd", "name": "SSD (Systemlaufwerk)", "icon": "💾" },
-    { "id": "ssd2", "name": "2. Laufwerk (optional)", "icon": "💾", "optional": true, "from": "ssd" },
-    { "id": "gpu", "name": "Grafikkarte", "icon": "🎮", "optional": true },
-    { "id": "cooler", "name": "CPU-Kühler", "icon": "❄" },
-    { "id": "psu", "name": "Netzteil", "icon": "⚡" },
-    { "id": "case", "name": "Gehäuse", "icon": "▭" }
+    {
+      "id": "cpu",
+      "name": "Prozessor (CPU)",
+      "icon": "🧠"
+    },
+    {
+      "id": "board",
+      "name": "Mainboard",
+      "icon": "🟩"
+    },
+    {
+      "id": "ram",
+      "name": "Arbeitsspeicher (RAM)",
+      "icon": "▤"
+    },
+    {
+      "id": "ssd",
+      "name": "SSD (Systemlaufwerk)",
+      "icon": "💾"
+    },
+    {
+      "id": "ssd2",
+      "name": "2. Laufwerk (optional)",
+      "icon": "💾",
+      "optional": true,
+      "from": "ssd"
+    },
+    {
+      "id": "gpu",
+      "name": "Grafikkarte",
+      "icon": "🎮",
+      "optional": true
+    },
+    {
+      "id": "cooler",
+      "name": "CPU-Kühler",
+      "icon": "❄"
+    },
+    {
+      "id": "psu",
+      "name": "Netzteil",
+      "icon": "⚡"
+    },
+    {
+      "id": "case",
+      "name": "Gehäuse",
+      "icon": "▭"
+    }
   ],
   "parts": [
-    { "id": "cpu-i3-13100", "cat": "cpu", "name": "Intel Core i3-13100", "price": 110, "socket": "LGA1700", "cores": 4, "threads": 8, "ghz": 4.5, "tdp": 60, "maxW": 89, "igpu": true, "boxed": true, "mem": ["DDR4", "DDR5"], "perf": 35, "model3d": "i3-13100" },
-    { "id": "cpu-i5-13400", "cat": "cpu", "name": "Intel Core i5-13400", "price": 175, "socket": "LGA1700", "cores": 10, "threads": 16, "ghz": 4.6, "tdp": 65, "maxW": 148, "igpu": true, "boxed": true, "mem": ["DDR4", "DDR5"], "perf": 60, "model3d": "i5-13400" },
-    { "id": "cpu-i5-13400f", "cat": "cpu", "name": "Intel Core i5-13400F", "price": 135, "socket": "LGA1700", "cores": 10, "threads": 16, "ghz": 4.6, "tdp": 65, "maxW": 148, "igpu": false, "boxed": true, "mem": ["DDR4", "DDR5"], "perf": 60, "model3d": "i5-13400F" },
-    { "id": "cpu-i5-14600k", "cat": "cpu", "name": "Intel Core i5-14600K", "price": 230, "socket": "LGA1700", "cores": 14, "threads": 20, "ghz": 5.3, "tdp": 125, "maxW": 181, "igpu": true, "boxed": false, "mem": ["DDR4", "DDR5"], "perf": 95, "model3d": "i5-14600K" },
-    { "id": "cpu-i7-14700k", "cat": "cpu", "name": "Intel Core i7-14700K", "price": 340, "socket": "LGA1700", "cores": 20, "threads": 28, "ghz": 5.6, "tdp": 125, "maxW": 253, "igpu": true, "boxed": false, "mem": ["DDR4", "DDR5"], "perf": 130, "model3d": "i7-14700K" },
-    { "id": "cpu-i9-14900k", "cat": "cpu", "name": "Intel Core i9-14900K", "price": 460, "socket": "LGA1700", "cores": 24, "threads": 32, "ghz": 6.0, "tdp": 125, "maxW": 253, "igpu": true, "boxed": false, "mem": ["DDR4", "DDR5"], "perf": 150, "model3d": "i9-14900K" },
-    { "id": "cpu-r5-7600", "cat": "cpu", "name": "AMD Ryzen 5 7600", "price": 175, "socket": "AM5", "cores": 6, "threads": 12, "ghz": 5.1, "tdp": 65, "maxW": 88, "igpu": true, "boxed": true, "mem": ["DDR5"], "perf": 55 },
-    { "id": "cpu-r7-7800x3d", "cat": "cpu", "name": "AMD Ryzen 7 7800X3D", "price": 360, "socket": "AM5", "cores": 8, "threads": 16, "ghz": 5.0, "tdp": 120, "maxW": 162, "igpu": true, "boxed": false, "mem": ["DDR5"], "perf": 75 },
-    { "id": "cpu-r9-7950x", "cat": "cpu", "name": "AMD Ryzen 9 7950X", "price": 480, "socket": "AM5", "cores": 16, "threads": 32, "ghz": 5.7, "tdp": 170, "maxW": 230, "igpu": true, "boxed": false, "mem": ["DDR5"], "perf": 150 },
-
-    { "id": "mb-b760-ds3h-gen5", "cat": "board", "name": "GIGABYTE B760 DS3H GEN5", "price": 125, "socket": "LGA1700", "chipset": "B760", "form": "ATX", "mem": "DDR5", "ramSlots": 4, "maxRam": 192, "m2": 2, "outputs": 2, "wifi": false, "model3d": true },
-    { "id": "mb-b760m-ds3h-ddr4", "cat": "board", "name": "GIGABYTE B760M DS3H DDR4", "price": 95, "socket": "LGA1700", "chipset": "B760", "form": "mATX", "mem": "DDR4", "ramSlots": 4, "maxRam": 128, "m2": 2, "outputs": 3, "wifi": false },
-    { "id": "mb-msi-b760m-a-wifi", "cat": "board", "name": "MSI PRO B760M-A WIFI", "price": 140, "socket": "LGA1700", "chipset": "B760", "form": "mATX", "mem": "DDR5", "ramSlots": 4, "maxRam": 192, "m2": 2, "outputs": 4, "wifi": true },
-    { "id": "mb-asus-z790-plus", "cat": "board", "name": "ASUS TUF GAMING Z790-PLUS WIFI", "price": 230, "socket": "LGA1700", "chipset": "Z790", "form": "ATX", "mem": "DDR5", "ramSlots": 4, "maxRam": 192, "m2": 4, "outputs": 2, "wifi": true },
-    { "id": "mb-b650-gaming-x", "cat": "board", "name": "GIGABYTE B650 GAMING X AX", "price": 165, "socket": "AM5", "chipset": "B650", "form": "ATX", "mem": "DDR5", "ramSlots": 4, "maxRam": 192, "m2": 3, "outputs": 2, "wifi": true },
-    { "id": "mb-a620m-hdv", "cat": "board", "name": "ASRock A620M-HDV/M.2+", "price": 85, "socket": "AM5", "chipset": "A620", "form": "mATX", "mem": "DDR5", "ramSlots": 2, "maxRam": 96, "m2": 1, "outputs": 3, "wifi": false },
-
-    { "id": "ram-d5-1x16-4800", "cat": "ram", "name": "DDR5 16 GB (1 × 16 GB) 4800", "price": 70, "type": "DDR5", "gb": 16, "modules": 1, "mt": 4800 },
-    { "id": "ram-d5-2x8-5600", "cat": "ram", "name": "DDR5 16 GB (2 × 8 GB) 5600", "price": 80, "type": "DDR5", "gb": 16, "modules": 2, "mt": 5600 },
-    { "id": "ram-d5-2x16-6000", "cat": "ram", "name": "DDR5 32 GB (2 × 16 GB) 6000 CL36", "price": 140, "type": "DDR5", "gb": 32, "modules": 2, "mt": 6000 },
-    { "id": "ram-d5-2x32-6000", "cat": "ram", "name": "DDR5 64 GB (2 × 32 GB) 6000 CL30", "price": 270, "type": "DDR5", "gb": 64, "modules": 2, "mt": 6000 },
-    { "id": "ram-d5-4x32-5600", "cat": "ram", "name": "DDR5 128 GB (4 × 32 GB) 5600", "price": 540, "type": "DDR5", "gb": 128, "modules": 4, "mt": 5600 },
-    { "id": "ram-d4-2x8-3200", "cat": "ram", "name": "DDR4 16 GB (2 × 8 GB) 3200", "price": 55, "type": "DDR4", "gb": 16, "modules": 2, "mt": 3200 },
-    { "id": "ram-d4-2x16-3200", "cat": "ram", "name": "DDR4 32 GB (2 × 16 GB) 3200", "price": 95, "type": "DDR4", "gb": 32, "modules": 2, "mt": 3200 },
-
-    { "id": "ssd-nv3-500", "cat": "ssd", "name": "Kingston NV3 500 GB (NVMe, PCIe 4.0)", "price": 45, "type": "NVMe", "gb": 500, "read": 5000 },
-    { "id": "ssd-sn770-1tb", "cat": "ssd", "name": "WD Black SN770 1 TB (NVMe, PCIe 4.0)", "price": 80, "type": "NVMe", "gb": 1000, "read": 5150 },
-    { "id": "ssd-p3plus-2tb", "cat": "ssd", "name": "Crucial P3 Plus 2 TB (NVMe, PCIe 4.0)", "price": 125, "type": "NVMe", "gb": 2000, "read": 5000 },
-    { "id": "ssd-990pro-2tb", "cat": "ssd", "name": "Samsung 990 PRO 2 TB (NVMe, PCIe 4.0)", "price": 175, "type": "NVMe", "gb": 2000, "read": 7450 },
-    { "id": "ssd-mx500-1tb", "cat": "ssd", "name": "Crucial MX500 1 TB (SATA)", "price": 75, "type": "SATA", "gb": 1000, "read": 560 },
-    { "id": "ssd-870evo-2tb", "cat": "ssd", "name": "Samsung 870 EVO 2 TB (SATA)", "price": 150, "type": "SATA", "gb": 2000, "read": 560 },
-
-    { "id": "gpu-rtx3050-6", "cat": "gpu", "name": "NVIDIA GeForce RTX 3050 6 GB", "price": 180, "vram": 6, "tdp": 70, "len": 170, "outputs": 3, "perf": 30 },
-    { "id": "gpu-rtx2000ada", "cat": "gpu", "name": "NVIDIA RTX 2000 Ada 16 GB (Workstation)", "price": 680, "vram": 16, "tdp": 70, "len": 168, "outputs": 4, "perf": 55, "pro": true },
-    { "id": "gpu-arc-b580", "cat": "gpu", "name": "Intel Arc B580 12 GB", "price": 270, "vram": 12, "tdp": 190, "len": 272, "outputs": 4, "perf": 60 },
-    { "id": "gpu-rtx5060ti-16", "cat": "gpu", "name": "NVIDIA GeForce RTX 5060 Ti 16 GB", "price": 450, "vram": 16, "tdp": 180, "len": 240, "outputs": 4, "perf": 75 },
-    { "id": "gpu-rtx5070", "cat": "gpu", "name": "NVIDIA GeForce RTX 5070 12 GB", "price": 570, "vram": 12, "tdp": 250, "len": 250, "outputs": 4, "perf": 100 },
-    { "id": "gpu-rx9070xt", "cat": "gpu", "name": "AMD Radeon RX 9070 XT 16 GB", "price": 650, "vram": 16, "tdp": 304, "len": 320, "outputs": 4, "perf": 110 },
-    { "id": "gpu-rtx5080", "cat": "gpu", "name": "NVIDIA GeForce RTX 5080 16 GB", "price": 1100, "vram": 16, "tdp": 360, "len": 340, "outputs": 4, "perf": 150 },
-
-    { "id": "cool-boxed", "cat": "cooler", "name": "Boxed-Kühler (liegt der CPU bei)", "price": 0, "maxW": 65, "height": 55, "noise": 34, "sockets": ["LGA1700", "AM5"], "boxedOnly": true },
-    { "id": "cool-nh-l9i", "cat": "cooler", "name": "Noctua NH-L9i-17xx (flach)", "price": 50, "maxW": 95, "height": 37, "noise": 23, "sockets": ["LGA1700"] },
-    { "id": "cool-purerock3", "cat": "cooler", "name": "be quiet! Pure Rock 3", "price": 35, "maxW": 150, "height": 155, "noise": 23, "sockets": ["LGA1700", "AM5"] },
-    { "id": "cool-freezer36", "cat": "cooler", "name": "ARCTIC Freezer 36", "price": 28, "maxW": 200, "height": 159, "noise": 25, "sockets": ["LGA1700", "AM5"] },
-    { "id": "cool-pa120", "cat": "cooler", "name": "Thermalright Peerless Assassin 120 SE", "price": 40, "maxW": 250, "height": 155, "noise": 26, "sockets": ["LGA1700", "AM5"] },
-    { "id": "cool-nhu12s", "cat": "cooler", "name": "Noctua NH-U12S redux", "price": 50, "maxW": 180, "height": 158, "noise": 22, "sockets": ["LGA1700", "AM5"] },
-    { "id": "cool-lf3-280", "cat": "cooler", "name": "ARCTIC Liquid Freezer III 280 (Wasserkühlung)", "price": 95, "maxW": 300, "height": 53, "noise": 24, "sockets": ["LGA1700", "AM5"], "aio": 280 },
-
-    { "id": "psu-sp10-450", "cat": "psu", "name": "be quiet! System Power 10 450 W (80+ Bronze)", "price": 50, "watt": 450, "eff": "Bronze" },
-    { "id": "psu-sp10-550", "cat": "psu", "name": "be quiet! System Power 10 550 W (80+ Bronze)", "price": 60, "watt": 550, "eff": "Bronze" },
-    { "id": "psu-rm650e", "cat": "psu", "name": "Corsair RM650e 650 W (80+ Gold)", "price": 85, "watt": 650, "eff": "Gold" },
-    { "id": "psu-pp12-750", "cat": "psu", "name": "be quiet! Pure Power 12 750 W (80+ Gold)", "price": 100, "watt": 750, "eff": "Gold" },
-    { "id": "psu-focus-850", "cat": "psu", "name": "Seasonic Focus GX-850 850 W (80+ Gold)", "price": 130, "watt": 850, "eff": "Gold" },
-    { "id": "psu-rm1000e", "cat": "psu", "name": "Corsair RM1000e 1000 W (80+ Gold)", "price": 165, "watt": 1000, "eff": "Gold" },
-
-    { "id": "case-q300l", "cat": "case", "name": "Cooler Master MasterBox Q300L (Micro-ATX)", "price": 45, "forms": ["mATX"], "gpuLen": 360, "coolerH": 157, "quiet": false, "rad": 240 },
-    { "id": "case-versa-h18", "cat": "case", "name": "Thermaltake Versa H18 (Micro-ATX)", "price": 45, "forms": ["mATX"], "gpuLen": 350, "coolerH": 155, "quiet": false, "rad": 240 },
-    { "id": "case-vg6", "cat": "case", "name": "Sharkoon VG6-W (ATX)", "price": 55, "forms": ["ATX", "mATX"], "gpuLen": 375, "coolerH": 160, "quiet": false, "rad": 280 },
-    { "id": "case-pop-air", "cat": "case", "name": "Fractal Design Pop Air (ATX)", "price": 75, "forms": ["ATX", "mATX"], "gpuLen": 405, "coolerH": 170, "quiet": false, "rad": 280 },
-    { "id": "case-purebase500", "cat": "case", "name": "be quiet! Pure Base 500 (ATX, gedämmt)", "price": 95, "forms": ["ATX", "mATX"], "gpuLen": 369, "coolerH": 190, "quiet": true, "rad": 280 },
-    { "id": "case-define7c", "cat": "case", "name": "Fractal Design Define 7 Compact (ATX, gedämmt)", "price": 115, "forms": ["ATX", "mATX"], "gpuLen": 341, "coolerH": 169, "quiet": true, "rad": 280 }
+    {
+      "id": "cpu-i3-13100",
+      "cat": "cpu",
+      "name": "Intel Core i3-13100",
+      "price": 110,
+      "socket": "LGA1700",
+      "cores": 4,
+      "threads": 8,
+      "ghz": 4.5,
+      "tdp": 60,
+      "maxW": 89,
+      "igpu": true,
+      "boxed": true,
+      "mem": [
+        "DDR4",
+        "DDR5"
+      ],
+      "perf": 35,
+      "model3d": "i3-13100"
+    },
+    {
+      "id": "cpu-i5-13400",
+      "cat": "cpu",
+      "name": "Intel Core i5-13400",
+      "price": 175,
+      "socket": "LGA1700",
+      "cores": 10,
+      "threads": 16,
+      "ghz": 4.6,
+      "tdp": 65,
+      "maxW": 148,
+      "igpu": true,
+      "boxed": true,
+      "mem": [
+        "DDR4",
+        "DDR5"
+      ],
+      "perf": 60,
+      "model3d": "i5-13400"
+    },
+    {
+      "id": "cpu-i5-13400f",
+      "cat": "cpu",
+      "name": "Intel Core i5-13400F",
+      "price": 135,
+      "socket": "LGA1700",
+      "cores": 10,
+      "threads": 16,
+      "ghz": 4.6,
+      "tdp": 65,
+      "maxW": 148,
+      "igpu": false,
+      "boxed": true,
+      "mem": [
+        "DDR4",
+        "DDR5"
+      ],
+      "perf": 60,
+      "model3d": "i5-13400F"
+    },
+    {
+      "id": "cpu-i5-14600k",
+      "cat": "cpu",
+      "name": "Intel Core i5-14600K",
+      "price": 230,
+      "socket": "LGA1700",
+      "cores": 14,
+      "threads": 20,
+      "ghz": 5.3,
+      "tdp": 125,
+      "maxW": 181,
+      "igpu": true,
+      "boxed": false,
+      "mem": [
+        "DDR4",
+        "DDR5"
+      ],
+      "perf": 95,
+      "model3d": "i5-14600K"
+    },
+    {
+      "id": "cpu-i7-14700k",
+      "cat": "cpu",
+      "name": "Intel Core i7-14700K",
+      "price": 340,
+      "socket": "LGA1700",
+      "cores": 20,
+      "threads": 28,
+      "ghz": 5.6,
+      "tdp": 125,
+      "maxW": 253,
+      "igpu": true,
+      "boxed": false,
+      "mem": [
+        "DDR4",
+        "DDR5"
+      ],
+      "perf": 130,
+      "model3d": "i7-14700K"
+    },
+    {
+      "id": "cpu-i9-14900k",
+      "cat": "cpu",
+      "name": "Intel Core i9-14900K",
+      "price": 460,
+      "socket": "LGA1700",
+      "cores": 24,
+      "threads": 32,
+      "ghz": 6.0,
+      "tdp": 125,
+      "maxW": 253,
+      "igpu": true,
+      "boxed": false,
+      "mem": [
+        "DDR4",
+        "DDR5"
+      ],
+      "perf": 150,
+      "model3d": "i9-14900K"
+    },
+    {
+      "id": "cpu-r5-7600",
+      "cat": "cpu",
+      "name": "AMD Ryzen 5 7600",
+      "price": 175,
+      "socket": "AM5",
+      "cores": 6,
+      "threads": 12,
+      "ghz": 5.1,
+      "tdp": 65,
+      "maxW": 88,
+      "igpu": true,
+      "boxed": true,
+      "mem": [
+        "DDR5"
+      ],
+      "perf": 55
+    },
+    {
+      "id": "cpu-r7-7800x3d",
+      "cat": "cpu",
+      "name": "AMD Ryzen 7 7800X3D",
+      "price": 360,
+      "socket": "AM5",
+      "cores": 8,
+      "threads": 16,
+      "ghz": 5.0,
+      "tdp": 120,
+      "maxW": 162,
+      "igpu": true,
+      "boxed": false,
+      "mem": [
+        "DDR5"
+      ],
+      "perf": 75
+    },
+    {
+      "id": "cpu-r9-7950x",
+      "cat": "cpu",
+      "name": "AMD Ryzen 9 7950X",
+      "price": 480,
+      "socket": "AM5",
+      "cores": 16,
+      "threads": 32,
+      "ghz": 5.7,
+      "tdp": 170,
+      "maxW": 230,
+      "igpu": true,
+      "boxed": false,
+      "mem": [
+        "DDR5"
+      ],
+      "perf": 150
+    },
+    {
+      "id": "mb-b760-ds3h-gen5",
+      "cat": "board",
+      "name": "GIGABYTE B760 DS3H GEN5",
+      "price": 125,
+      "socket": "LGA1700",
+      "chipset": "B760",
+      "form": "ATX",
+      "mem": "DDR5",
+      "ramSlots": 4,
+      "maxRam": 192,
+      "m2": 2,
+      "outputs": 2,
+      "wifi": false,
+      "model3d": true
+    },
+    {
+      "id": "mb-b760m-ds3h-ddr4",
+      "cat": "board",
+      "name": "GIGABYTE B760M DS3H DDR4",
+      "price": 95,
+      "socket": "LGA1700",
+      "chipset": "B760",
+      "form": "mATX",
+      "mem": "DDR4",
+      "ramSlots": 4,
+      "maxRam": 128,
+      "m2": 2,
+      "outputs": 3,
+      "wifi": false
+    },
+    {
+      "id": "mb-msi-b760m-a-wifi",
+      "cat": "board",
+      "name": "MSI PRO B760M-A WIFI",
+      "price": 140,
+      "socket": "LGA1700",
+      "chipset": "B760",
+      "form": "mATX",
+      "mem": "DDR5",
+      "ramSlots": 4,
+      "maxRam": 192,
+      "m2": 2,
+      "outputs": 4,
+      "wifi": true
+    },
+    {
+      "id": "mb-asus-z790-plus",
+      "cat": "board",
+      "name": "ASUS TUF GAMING Z790-PLUS WIFI",
+      "price": 230,
+      "socket": "LGA1700",
+      "chipset": "Z790",
+      "form": "ATX",
+      "mem": "DDR5",
+      "ramSlots": 4,
+      "maxRam": 192,
+      "m2": 4,
+      "outputs": 2,
+      "wifi": true
+    },
+    {
+      "id": "mb-b650-gaming-x",
+      "cat": "board",
+      "name": "GIGABYTE B650 GAMING X AX",
+      "price": 165,
+      "socket": "AM5",
+      "chipset": "B650",
+      "form": "ATX",
+      "mem": "DDR5",
+      "ramSlots": 4,
+      "maxRam": 192,
+      "m2": 3,
+      "outputs": 2,
+      "wifi": true
+    },
+    {
+      "id": "mb-a620m-hdv",
+      "cat": "board",
+      "name": "ASRock A620M-HDV/M.2+",
+      "price": 85,
+      "socket": "AM5",
+      "chipset": "A620",
+      "form": "mATX",
+      "mem": "DDR5",
+      "ramSlots": 2,
+      "maxRam": 96,
+      "m2": 1,
+      "outputs": 3,
+      "wifi": false
+    },
+    {
+      "id": "ram-d5-1x16-4800",
+      "cat": "ram",
+      "name": "DDR5 16 GB (1 × 16 GB) 4800",
+      "price": 70,
+      "type": "DDR5",
+      "gb": 16,
+      "modules": 1,
+      "mt": 4800
+    },
+    {
+      "id": "ram-d5-2x8-5600",
+      "cat": "ram",
+      "name": "DDR5 16 GB (2 × 8 GB) 5600",
+      "price": 80,
+      "type": "DDR5",
+      "gb": 16,
+      "modules": 2,
+      "mt": 5600
+    },
+    {
+      "id": "ram-d5-2x16-6000",
+      "cat": "ram",
+      "name": "DDR5 32 GB (2 × 16 GB) 6000 CL36",
+      "price": 140,
+      "type": "DDR5",
+      "gb": 32,
+      "modules": 2,
+      "mt": 6000
+    },
+    {
+      "id": "ram-d5-2x32-6000",
+      "cat": "ram",
+      "name": "DDR5 64 GB (2 × 32 GB) 6000 CL30",
+      "price": 270,
+      "type": "DDR5",
+      "gb": 64,
+      "modules": 2,
+      "mt": 6000
+    },
+    {
+      "id": "ram-d5-4x32-5600",
+      "cat": "ram",
+      "name": "DDR5 128 GB (4 × 32 GB) 5600",
+      "price": 540,
+      "type": "DDR5",
+      "gb": 128,
+      "modules": 4,
+      "mt": 5600
+    },
+    {
+      "id": "ram-d4-2x8-3200",
+      "cat": "ram",
+      "name": "DDR4 16 GB (2 × 8 GB) 3200",
+      "price": 55,
+      "type": "DDR4",
+      "gb": 16,
+      "modules": 2,
+      "mt": 3200
+    },
+    {
+      "id": "ram-d4-2x16-3200",
+      "cat": "ram",
+      "name": "DDR4 32 GB (2 × 16 GB) 3200",
+      "price": 95,
+      "type": "DDR4",
+      "gb": 32,
+      "modules": 2,
+      "mt": 3200
+    },
+    {
+      "id": "ssd-nv3-500",
+      "cat": "ssd",
+      "name": "Kingston NV3 500 GB (NVMe, PCIe 4.0)",
+      "price": 45,
+      "type": "NVMe",
+      "gb": 500,
+      "read": 5000
+    },
+    {
+      "id": "ssd-sn770-1tb",
+      "cat": "ssd",
+      "name": "WD Black SN770 1 TB (NVMe, PCIe 4.0)",
+      "price": 80,
+      "type": "NVMe",
+      "gb": 1000,
+      "read": 5150
+    },
+    {
+      "id": "ssd-p3plus-2tb",
+      "cat": "ssd",
+      "name": "Crucial P3 Plus 2 TB (NVMe, PCIe 4.0)",
+      "price": 125,
+      "type": "NVMe",
+      "gb": 2000,
+      "read": 5000
+    },
+    {
+      "id": "ssd-990pro-2tb",
+      "cat": "ssd",
+      "name": "Samsung 990 PRO 2 TB (NVMe, PCIe 4.0)",
+      "price": 175,
+      "type": "NVMe",
+      "gb": 2000,
+      "read": 7450
+    },
+    {
+      "id": "ssd-mx500-1tb",
+      "cat": "ssd",
+      "name": "Crucial MX500 1 TB (SATA)",
+      "price": 75,
+      "type": "SATA",
+      "gb": 1000,
+      "read": 560
+    },
+    {
+      "id": "ssd-870evo-2tb",
+      "cat": "ssd",
+      "name": "Samsung 870 EVO 2 TB (SATA)",
+      "price": 150,
+      "type": "SATA",
+      "gb": 2000,
+      "read": 560
+    },
+    {
+      "id": "gpu-rtx3050-6",
+      "cat": "gpu",
+      "name": "NVIDIA GeForce RTX 3050 6 GB",
+      "price": 180,
+      "vram": 6,
+      "tdp": 70,
+      "len": 170,
+      "outputs": 3,
+      "perf": 30
+    },
+    {
+      "id": "gpu-rtx2000ada",
+      "cat": "gpu",
+      "name": "NVIDIA RTX 2000 Ada 16 GB (Workstation)",
+      "price": 680,
+      "vram": 16,
+      "tdp": 70,
+      "len": 168,
+      "outputs": 4,
+      "perf": 55,
+      "pro": true
+    },
+    {
+      "id": "gpu-arc-b580",
+      "cat": "gpu",
+      "name": "Intel Arc B580 12 GB",
+      "price": 270,
+      "vram": 12,
+      "tdp": 190,
+      "len": 272,
+      "outputs": 4,
+      "perf": 60
+    },
+    {
+      "id": "gpu-rtx5060ti-16",
+      "cat": "gpu",
+      "name": "NVIDIA GeForce RTX 5060 Ti 16 GB",
+      "price": 450,
+      "vram": 16,
+      "tdp": 180,
+      "len": 240,
+      "outputs": 4,
+      "perf": 75
+    },
+    {
+      "id": "gpu-rtx5070",
+      "cat": "gpu",
+      "name": "NVIDIA GeForce RTX 5070 12 GB",
+      "price": 570,
+      "vram": 12,
+      "tdp": 250,
+      "len": 250,
+      "outputs": 4,
+      "perf": 100
+    },
+    {
+      "id": "gpu-rx9070xt",
+      "cat": "gpu",
+      "name": "AMD Radeon RX 9070 XT 16 GB",
+      "price": 650,
+      "vram": 16,
+      "tdp": 304,
+      "len": 320,
+      "outputs": 4,
+      "perf": 110
+    },
+    {
+      "id": "gpu-rtx5080",
+      "cat": "gpu",
+      "name": "NVIDIA GeForce RTX 5080 16 GB",
+      "price": 1100,
+      "vram": 16,
+      "tdp": 360,
+      "len": 340,
+      "outputs": 4,
+      "perf": 150
+    },
+    {
+      "id": "cool-boxed",
+      "cat": "cooler",
+      "name": "Boxed-Kühler (liegt der CPU bei)",
+      "price": 0,
+      "maxW": 65,
+      "height": 55,
+      "noise": 34,
+      "sockets": [
+        "LGA1700",
+        "AM5"
+      ],
+      "boxedOnly": true
+    },
+    {
+      "id": "cool-nh-l9i",
+      "cat": "cooler",
+      "name": "Noctua NH-L9i-17xx (flach)",
+      "price": 50,
+      "maxW": 95,
+      "height": 37,
+      "noise": 23,
+      "sockets": [
+        "LGA1700"
+      ]
+    },
+    {
+      "id": "cool-purerock3",
+      "cat": "cooler",
+      "name": "be quiet! Pure Rock 3",
+      "price": 35,
+      "maxW": 150,
+      "height": 155,
+      "noise": 23,
+      "sockets": [
+        "LGA1700",
+        "AM5"
+      ]
+    },
+    {
+      "id": "cool-freezer36",
+      "cat": "cooler",
+      "name": "ARCTIC Freezer 36",
+      "price": 28,
+      "maxW": 200,
+      "height": 159,
+      "noise": 25,
+      "sockets": [
+        "LGA1700",
+        "AM5"
+      ]
+    },
+    {
+      "id": "cool-pa120",
+      "cat": "cooler",
+      "name": "Thermalright Peerless Assassin 120 SE",
+      "price": 40,
+      "maxW": 250,
+      "height": 155,
+      "noise": 26,
+      "sockets": [
+        "LGA1700",
+        "AM5"
+      ]
+    },
+    {
+      "id": "cool-nhu12s",
+      "cat": "cooler",
+      "name": "Noctua NH-U12S redux",
+      "price": 50,
+      "maxW": 180,
+      "height": 158,
+      "noise": 22,
+      "sockets": [
+        "LGA1700",
+        "AM5"
+      ]
+    },
+    {
+      "id": "cool-lf3-280",
+      "cat": "cooler",
+      "name": "ARCTIC Liquid Freezer III 280 (Wasserkühlung)",
+      "price": 95,
+      "maxW": 300,
+      "height": 53,
+      "noise": 24,
+      "sockets": [
+        "LGA1700",
+        "AM5"
+      ],
+      "aio": 280
+    },
+    {
+      "id": "psu-sp10-450",
+      "cat": "psu",
+      "name": "be quiet! System Power 10 450 W (80+ Bronze)",
+      "price": 50,
+      "watt": 450,
+      "eff": "Bronze"
+    },
+    {
+      "id": "psu-sp10-550",
+      "cat": "psu",
+      "name": "be quiet! System Power 10 550 W (80+ Bronze)",
+      "price": 60,
+      "watt": 550,
+      "eff": "Bronze"
+    },
+    {
+      "id": "psu-rm650e",
+      "cat": "psu",
+      "name": "Corsair RM650e 650 W (80+ Gold)",
+      "price": 85,
+      "watt": 650,
+      "eff": "Gold"
+    },
+    {
+      "id": "psu-pp12-750",
+      "cat": "psu",
+      "name": "be quiet! Pure Power 12 750 W (80+ Gold)",
+      "price": 100,
+      "watt": 750,
+      "eff": "Gold"
+    },
+    {
+      "id": "psu-focus-850",
+      "cat": "psu",
+      "name": "Seasonic Focus GX-850 850 W (80+ Gold)",
+      "price": 130,
+      "watt": 850,
+      "eff": "Gold"
+    },
+    {
+      "id": "psu-rm1000e",
+      "cat": "psu",
+      "name": "Corsair RM1000e 1000 W (80+ Gold)",
+      "price": 165,
+      "watt": 1000,
+      "eff": "Gold"
+    },
+    {
+      "id": "case-q300l",
+      "cat": "case",
+      "name": "Cooler Master MasterBox Q300L (Micro-ATX)",
+      "price": 45,
+      "forms": [
+        "mATX"
+      ],
+      "gpuLen": 360,
+      "coolerH": 157,
+      "quiet": false,
+      "rad": 240
+    },
+    {
+      "id": "case-versa-h18",
+      "cat": "case",
+      "name": "Thermaltake Versa H18 (Micro-ATX)",
+      "price": 45,
+      "forms": [
+        "mATX"
+      ],
+      "gpuLen": 350,
+      "coolerH": 155,
+      "quiet": false,
+      "rad": 240
+    },
+    {
+      "id": "case-vg6",
+      "cat": "case",
+      "name": "Sharkoon VG6-W (ATX)",
+      "price": 55,
+      "forms": [
+        "ATX",
+        "mATX"
+      ],
+      "gpuLen": 375,
+      "coolerH": 160,
+      "quiet": false,
+      "rad": 280
+    },
+    {
+      "id": "case-pop-air",
+      "cat": "case",
+      "name": "Fractal Design Pop Air (ATX)",
+      "price": 75,
+      "forms": [
+        "ATX",
+        "mATX"
+      ],
+      "gpuLen": 405,
+      "coolerH": 170,
+      "quiet": false,
+      "rad": 280
+    },
+    {
+      "id": "case-purebase500",
+      "cat": "case",
+      "name": "be quiet! Pure Base 500 (ATX, gedämmt)",
+      "price": 95,
+      "forms": [
+        "ATX",
+        "mATX"
+      ],
+      "gpuLen": 369,
+      "coolerH": 190,
+      "quiet": true,
+      "rad": 280
+    },
+    {
+      "id": "case-define7c",
+      "cat": "case",
+      "name": "Fractal Design Define 7 Compact (ATX, gedämmt)",
+      "price": 115,
+      "forms": [
+        "ATX",
+        "mATX"
+      ],
+      "gpuLen": 341,
+      "coolerH": 169,
+      "quiet": true,
+      "rad": 280
+    }
   ],
   "orders": [
-    { "id": "praxis", "title": "Büro-PC für eine Arztpraxis", "customer": "Dr. Weber, Hausarztpraxis",
+    {
+      "id": "marios",
+      "title": "PC für Marios Pizza",
+      "customer": "Mario, Inhaber von Marios Pizza",
+      "story": "Mario braucht einen neuen PC für die Theke: Kassensoftware, Online-Bestellungen und ein zweiter Bildschirm in der Küche, auf dem die Bestellungen erscheinen. Der PC steht im Gastraum – er soll leise sein. Speisekarten, Fotos und Datensicherungen brauchen Platz.",
+      "budget": 900,
+      "reqs": [
+        {
+          "t": "minRam",
+          "v": 16
+        },
+        {
+          "t": "minStorage",
+          "v": 1000
+        },
+        {
+          "t": "outputs",
+          "v": 2
+        },
+        {
+          "t": "quiet"
+        }
+      ]
+    },
+    {
+      "id": "praxis",
+      "title": "Büro-PC für eine Arztpraxis",
+      "customer": "Dr. Weber, Hausarztpraxis",
       "story": "Für die Anmeldung wird ein neuer PC gebraucht: Praxissoftware, E-Mail, Office und Videosprechstunde. Die Mitarbeiterin arbeitet mit zwei Monitoren. Der PC steht direkt am Empfang – er muss leise sein.",
-      "budget": 750, "reqs": [ { "t": "minRam", "v": 16 }, { "t": "minStorage", "v": 500 }, { "t": "outputs", "v": 2 }, { "t": "quiet" } ] },
-    { "id": "lab", "title": "Virtualisierungs-PC für das Schulungslabor", "customer": "IT-Ausbildungszentrum",
+      "budget": 750,
+      "reqs": [
+        {
+          "t": "minRam",
+          "v": 16
+        },
+        {
+          "t": "minStorage",
+          "v": 500
+        },
+        {
+          "t": "outputs",
+          "v": 2
+        },
+        {
+          "t": "quiet"
+        }
+      ]
+    },
+    {
+      "id": "lab",
+      "title": "Virtualisierungs-PC für das Schulungslabor",
+      "customer": "IT-Ausbildungszentrum",
       "story": "Auf dem Rechner sollen gleichzeitig mehrere virtuelle Maschinen laufen (Windows Server, Linux, Firewall) – je VM 8 GB RAM. Die VMs liegen auf einem eigenen Laufwerk getrennt vom Betriebssystem.",
-      "budget": 1300, "reqs": [ { "t": "minRam", "v": 64 }, { "t": "minThreads", "v": 16 }, { "t": "minStorage", "v": 2000 }, { "t": "minDrives", "v": 2 } ] },
-    { "id": "gaming", "title": "Gaming-PC für einen Azubi", "customer": "Leon, Azubi im 2. Lehrjahr",
+      "budget": 1300,
+      "reqs": [
+        {
+          "t": "minRam",
+          "v": 64
+        },
+        {
+          "t": "minThreads",
+          "v": 16
+        },
+        {
+          "t": "minStorage",
+          "v": 2000
+        },
+        {
+          "t": "minDrives",
+          "v": 2
+        }
+      ]
+    },
+    {
+      "id": "gaming",
+      "title": "Gaming-PC für einen Azubi",
+      "customer": "Leon, Azubi im 2. Lehrjahr",
       "story": "Leon will aktuelle Spiele in WQHD spielen und nebenbei streamen. Er hat 1400 € gespart. Spiele brauchen viel Platz.",
-      "budget": 1400, "reqs": [ { "t": "gpu" }, { "t": "minVram", "v": 12 }, { "t": "minRam", "v": 32 }, { "t": "minStorage", "v": 1000 } ] },
-    { "id": "cad", "title": "CAD-Arbeitsplatz im Ingenieurbüro", "customer": "Planungsbüro Huber",
+      "budget": 1400,
+      "reqs": [
+        {
+          "t": "gpu"
+        },
+        {
+          "t": "minVram",
+          "v": 12
+        },
+        {
+          "t": "minRam",
+          "v": 32
+        },
+        {
+          "t": "minStorage",
+          "v": 1000
+        }
+      ]
+    },
+    {
+      "id": "cad",
+      "title": "CAD-Arbeitsplatz im Ingenieurbüro",
+      "customer": "Planungsbüro Huber",
       "story": "Konstrukteure arbeiten mit großen 3D-Modellen und Simulationen. Gebraucht werden viele Kerne, viel Arbeitsspeicher und eine Grafikkarte mit viel Videospeicher. Die Projekte sind groß.",
-      "budget": 2000, "reqs": [ { "t": "gpu" }, { "t": "minVram", "v": 12 }, { "t": "minRam", "v": 64 }, { "t": "minThreads", "v": 20 }, { "t": "minStorage", "v": 2000 } ] },
-    { "id": "kiosk", "title": "Kompakter PC für den Empfang", "customer": "Hotel Alpenblick",
+      "budget": 2000,
+      "reqs": [
+        {
+          "t": "gpu"
+        },
+        {
+          "t": "minVram",
+          "v": 12
+        },
+        {
+          "t": "minRam",
+          "v": 64
+        },
+        {
+          "t": "minThreads",
+          "v": 20
+        },
+        {
+          "t": "minStorage",
+          "v": 2000
+        }
+      ]
+    },
+    {
+      "id": "kiosk",
+      "title": "Kompakter PC für den Empfang",
+      "customer": "Hotel Alpenblick",
       "story": "Am Empfang ist wenig Platz. Der PC muss in ein kleines Gehäuse (Micro-ATX) und soll per WLAN ins Netz, weil dort kein Netzwerkkabel liegt. Genutzt wird nur die Hotelsoftware im Browser.",
-      "budget": 550, "reqs": [ { "t": "form", "v": "mATX" }, { "t": "wifi" }, { "t": "minRam", "v": 16 }, { "t": "minStorage", "v": 500 } ] }
+      "budget": 550,
+      "reqs": [
+        {
+          "t": "form",
+          "v": "mATX"
+        },
+        {
+          "t": "wifi"
+        },
+        {
+          "t": "minRam",
+          "v": 16
+        },
+        {
+          "t": "minStorage",
+          "v": 500
+        }
+      ]
+    }
   ]
 }

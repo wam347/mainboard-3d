@@ -529,3 +529,83 @@ x-tl { display: inline; } x-tlw { display: block; min-width: 0; }
 x-tl.tl:not(.in):not(.tiny) { display: block; }
 .reg-check { font-size: 13.5px; min-height: 1.2em; margin: 2px 0 6px; } .reg-check.bad { color: #fca5a5; } .reg-check.good { color: #86efac; }
 #auth button:disabled { opacity: .45; cursor: not-allowed; }
+
+/* ================= Tablet & Smartphone (v12) ================= */
+.controls .ic { display: inline; } .controls .lb { display: inline; margin-left: 4px; }
+body.ui-touch .pin-badge { padding: 6px 12px 6px 9px; }
+body.ui-touch button, body.ui-touch select { touch-action: manipulation; }
+
+/* Tablet: Kopf kompakt oben links, Bedienleiste als Leiste rechts */
+body.ui-compact .top { top: 10px; left: 10px; padding: 8px 12px; max-width: 320px; }
+body.ui-compact .top h1 { font-size: 16px; }
+body.ui-compact .top > p { display: none; }
+body.ui-compact #account { margin-top: 6px; }
+body.ui-compact .controls { max-width: none; flex-wrap: nowrap; top: 10px; bottom: 10px; right: 10px; left: auto; transform: none; flex-direction: column; justify-content: flex-start;
+  width: 72px; padding: 4px; gap: 2px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+body.ui-compact .controls::-webkit-scrollbar { display: none; }
+body.ui-compact .controls button { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 2px; white-space: normal; text-align: center; line-height: 1.1; flex: 0 0 auto; }
+body.ui-compact .controls .ic { font-size: 18px; line-height: 1.2; }
+body.ui-compact .controls .lb { margin: 0; font-size: 10.5px; }
+body.ui-compact .controls .tl { font-size: 9px; margin-top: 1px; }
+body.ui-compact #side { left: 10px; top: calc(var(--hdr, 94px) + 18px); bottom: 64px; width: 290px; }
+body.ui-compact #inspector { right: 92px; top: 10px; bottom: 64px; width: 320px; transform: translateX(calc(100% + 120px)); }
+body.ui-compact #inspector.open { transform: none; }
+body.ui-compact #bottom-dock { left: 10px; right: 92px; bottom: 10px; transform: none; max-width: none; }
+body.ui-compact .dock-item { padding: 6px 9px; font-size: 12px; }
+body.ui-compact .hint { display: none; }
+body.ui-compact #seq-banner { left: calc((100vw - 82px) / 2); bottom: 64px; width: min(620px, calc(100vw - 112px)); max-height: 48vh; overflow: auto; }
+body.ui-compact #comp-banner { right: 92px; top: 10px; }
+body.ui-compact.in-comp #inspector { top: 190px; }
+body.ui-compact .toast { left: calc((100vw - 82px) / 2); max-width: calc(100vw - 120px); }
+
+/* Schmal (Tablet hochkant): Info-Fenster als Blatt von unten */
+body.ui-narrow #inspector { left: 10px; right: 92px; top: auto; bottom: 64px; width: auto; max-height: 52vh; transform: translateY(calc(100% + 30px)); }
+body.ui-narrow #inspector.open { transform: none; }
+body.ui-narrow #side { width: min(320px, calc(100vw - 112px)); }
+
+/* Smartphone */
+body.ui-phone .top { top: 6px; left: 6px; padding: 5px 9px; max-width: calc(100vw - 70px); display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
+body.ui-phone .top .status { margin: 0; font-size: 0; gap: 0; }
+body.ui-phone .top .status-led { width: 10px; height: 10px; }
+body.ui-phone .top h1 { font-size: 13px; white-space: nowrap; }
+body.ui-phone #account { margin: 0; gap: 6px; flex-wrap: nowrap; }
+body.ui-phone .acc-btn { padding: 4px 8px; font-size: 12px; }
+body.ui-phone .acc-chip b { font-size: 12.5px; } body.ui-phone .acc-chip span, body.ui-phone .acc-pts { display: none; }
+body.ui-phone .top-links { gap: 6px; } body.ui-phone .t-link { display: none !important; }
+body.ui-phone .lang-sel { font-size: 12px; padding: 2px 4px; max-width: 150px; }
+body.ui-phone .controls { top: 6px; bottom: 6px; right: 6px; width: 48px; padding: 3px; }
+body.ui-phone .controls button { padding: 6px 0; }
+body.ui-phone .controls .lb { display: none; }
+body.ui-phone .controls .ic { font-size: 19px; }
+body.ui-phone #side { left: 6px; top: calc(var(--hdr, 40px) + 12px); bottom: 6px; width: min(310px, calc(100vw - 66px)); z-index: 14; }
+body.ui-phone .tab { font-size: 12.5px; padding: 7px 2px; }
+body.ui-phone .tab-page { padding: 8px 10px 12px; }
+body.ui-phone #inspector { right: 60px; top: 6px; bottom: 6px; left: auto; width: min(340px, calc(100vw - 72px)); max-height: none; transform: translateX(calc(100% + 80px)); z-index: 14; }
+body.ui-phone #inspector.open { transform: none; }
+body.ui-phone .insp-head { padding: 10px 12px 6px; } body.ui-phone .insp-body { padding: 0 12px 12px; }
+body.ui-phone #inspector h2 { font-size: 17px; } body.ui-phone #inspector-desc { font-size: 13.5px; }
+body.ui-phone #bottom-dock { display: none; }
+body.ui-phone #seq-banner { left: calc((100vw - 60px) / 2); bottom: 6px; width: calc(100vw - 76px); padding: 8px 12px; max-height: 46vh; }
+body.ui-phone #seq-banner h2 { font-size: 16px; } body.ui-phone #seq-desc { font-size: 13px; }
+body.ui-phone #comp-banner { right: 60px; top: 6px; width: min(260px, calc(100vw - 72px)); padding: 8px 10px; font-size: 12.5px; }
+body.ui-phone .toast { top: 50px; left: calc((100vw - 60px) / 2); max-width: calc(100vw - 80px); font-size: 13px; }
+body.ui-phone .pin-badge { font-size: 10.5px; padding: 3px 8px 3px 6px; }
+body.ui-phone .pin-stem { height: 10px; }
+body.ui-phone .modal { padding: 6px; } body.ui-phone .modal-box { padding: 14px; max-height: calc(100vh - 12px); }
+/* Handy hochkant: Info-Fenster als Blatt von unten */
+body.ui-phone.ui-portrait #inspector { left: 6px; right: 60px; top: auto; bottom: 6px; width: auto; max-height: 55vh; transform: translateY(calc(100% + 20px)); }
+body.ui-phone.ui-portrait #inspector.open { transform: none; }
+body.ui-phone.ui-portrait #side { width: calc(100vw - 66px); }
+/* Konfigurator auf kleinen Bildschirmen: ganze Box scrollt */
+@media (max-height: 640px), (max-width: 700px) {
+  #konfig { padding: 4px; }
+  .kf { display: block; height: calc(100vh - 8px); overflow: auto; font-size: 14px; }
+  .kf-head { padding: 8px 12px; gap: 8px; flex-wrap: wrap; } .kf-head h2 { font-size: 17px; }
+  .kf-order { padding: 8px 12px; } .kf-order p { font-size: 13px; margin: 2px 0 6px; } .kf-reqs span { font-size: 12px; }
+  .kf-nav { padding: 6px 12px; position: sticky; top: 0; z-index: 2; background: #0d131e; } .kf-nav button { padding: 6px 10px; font-size: 13px; }
+  .kf-body { overflow: visible; }
+  .kf-parts { grid-template-columns: 1fr; height: auto; }
+  .kf-cats { flex-direction: row; flex-wrap: nowrap; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--border); }
+  .kf-cats button { flex: 0 0 auto; padding: 6px 9px; } .kf-cats small { display: none; } .kf-compat { flex: 0 0 auto; margin: 0; }
+  .kf-list { overflow: visible; padding: 10px 12px; } .kf-sum { border-left: 0; overflow: visible; } .kf-submit { grid-template-columns: 1fr; }
+}

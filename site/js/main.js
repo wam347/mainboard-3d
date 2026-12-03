@@ -11,6 +11,7 @@ import { bootSteps, ROUTES, SCENARIOS, DEFAULT_LAYOUT } from './sim.js';
 import { PAGES, PAGE_OF } from './details.js';
 import { initKonfig } from './konfig.js';
 import { initI18n } from './i18n.js';
+import { initMobile } from './mobile.js';
 import { createCase, CASE_PARK } from './case.js';
 import { createBios, CMOS_DEFAULTS, memInfo, FAN_RPM } from './bios.js';
 import { api, initOnline, isOnline, currentUser, scenarioStart, scenarioEvent, scenarioSolved, attemptStarted, bestFor, resultHTML, fmtTime, activeComp, openReport, examSkip, currentAttempt, pollNow } from './online.js';
@@ -42,7 +43,11 @@ scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 scene.environmentIntensity = 0.55;
 
 const HOME = { pos: new THREE.Vector3(2, 46, 33), target: new THREE.Vector3(6, 0, 7) };
-const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 500);
+// Schmale/hohe Bildschirme (Handy hochkant): horizontales Sichtfeld wie bei 16:10 halten
+const fitFov = () => { const a = innerWidth / innerHeight, base = 38, ref = 1.6;
+  if (a >= ref) return base;
+  const h = 2 * Math.atan(Math.tan(base * Math.PI / 360) * ref) ; return Math.min(80, 2 * Math.atan(Math.tan(h / 2) / a) * 180 / Math.PI); };
+const camera = new THREE.PerspectiveCamera(fitFov(), innerWidth / innerHeight, 0.1, 500);
 camera.position.copy(HOME.pos);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.copy(HOME.target);
@@ -662,7 +667,10 @@ window.addEventListener('pointerup', e => {
   }
   refresh();
 });
-renderer.domElement.addEventListener('dblclick', e => { setNDC(e); const p = hitPart(); if (p) { toggle(p); setTimeout(() => select(p.info, false), 50); } });
+function quickToggle(e) { setNDC(e); const p = hitPart(); if (p && !p.moving) { toggle(p); setTimeout(() => select(p.info, false), 50); } }
+let lastTouch = false;
+renderer.domElement.addEventListener('pointerdown', e => { lastTouch = e.pointerType === 'touch'; });
+renderer.domElement.addEventListener('dblclick', e => { if (!lastTouch) quickToggle(e); });
 
 // ================================================================ Zustand & Systemcheck
 function state() {
@@ -1255,7 +1263,7 @@ function toast(msg, kind = 'info') {
 
 // ================================================================ Render-Schleife
 addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  camera.aspect = innerWidth / innerHeight; camera.fov = fitFov(); camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight); labelRenderer.setSize(innerWidth, innerHeight);
 });
 const timer = new THREE.Timer();
@@ -1361,5 +1369,6 @@ const MANUAL_WEB = 'https://download.gigabyte.com/FileList/Manual/mb_manual_b760
 let manualUrl = MANUAL_WEB;
 fetch('handbuch/handbuch.pdf', { method: 'HEAD' }).then(r => { if (r.ok && (r.headers.get('content-type') || '').includes('pdf')) manualUrl = 'handbuch/handbuch.pdf'; }).catch(() => { });
 $('#btn-manual').onclick = () => window.open(manualUrl, '_blank', 'noopener');
+initMobile({ onDoubleTap: quickToggle });
 initI18n();
 window.__app = { konfig, caseObj, boardFly, screwM2, setCaseMode, get caseMode() { return caseMode; }, get cmos() { return cmos; }, bios, requestSetup, openDetail, parts: partById, slots: S, select, toggle, powerOn, camera, controls, startScenario, SCENARIOS, player, flow, faults, state };
