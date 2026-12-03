@@ -53,8 +53,9 @@ export function bootSteps(s) {
   add({ id: 'devices', title: 'Geräte erkennen (UEFI-Phase DXE)',
     desc: 'Treiber der Firmware suchen alle Geräte: Grafik, SSDs, SATA, USB, Netzwerk und Audio. Jedes PCIe-Gerät bekommt Adressen und Ressourcen zugeteilt (Enumeration).',
     buses: dev, led: 'VGA', focus: s.gpuSlot ? 'gpu' : 'io', errBuses: ['display'],
-    err: !s.gpuSlot && !igpu ? 'VGA-LED bleibt an: Es wurde keine Grafikausgabe gefunden.' : null,
-    beep: !s.gpuSlot && !igpu ? 'LKK' : null,
+    err: !s.gpuSlot && !igpu ? 'VGA-LED bleibt an: Es wurde keine Grafikausgabe gefunden.'
+      : s.caseMode && s.gpuSlot && !s.case.gpuPower ? 'VGA-LED bleibt an: Die Grafikkarte bekommt keinen Zusatzstrom – das 8-Pin-PCIe-Kabel vom Netzteil steckt nicht. Die Lüfter der Karte stehen.' : null,
+    beep: (!s.gpuSlot && !igpu) || (s.caseMode && s.gpuSlot && !s.case.gpuPower) ? 'LKK' : null,
     warn: [s.gpuSlot && s.gpuSlot !== 'pcie16' ? 'Die Grafikkarte steckt in einem x1-Steckplatz am Chipsatz – sie läuft nur mit ca. 1 GB/s statt 64 GB/s.' : '',
       s.looseM2 ? `${s.looseM2 === 1 ? 'Eine M.2-SSD wird' : 'Zwei M.2-SSDs werden'} nicht erkannt: Sie sitzt schräg im Steckplatz (nicht festgeschraubt).` : '',
       s.caseMode && s.case.inCase && s.case.boardScrews < s.case.boardScrewsMax ? 'Das Mainboard ist nicht vollständig festgeschraubt – es kann sich beim Einstecken durchbiegen.' : '',
@@ -85,6 +86,7 @@ export function bootSteps(s) {
 // Meldungen im laufenden Betriebssystem (je nach Einstellungen und Auftrag)
 function osWarn(s) {
   const w = [];
+  if (s.caseMode && s.case.inCase && s.case.air?.throttle) w.push(`Unter Last (Spiel, Rendern): CPU ${s.case.air.cpu} °C${s.case.air.gpu != null ? `, GPU ${s.case.air.gpu} °C` : ''} – die Bauteile drosseln ihren Takt (Thermal Throttling), der PC wird langsam und laut. ${s.case.air.text}`);
   if (s.b.fanMode === 'full') w.push(`Die Lüfter drehen dauerhaft mit voller Drehzahl (ca. 2450 U/min) – sehr laut, obwohl die CPU nur ${s.temp} °C warm ist.`);
   if (s.use === 'vm' && !s.b.vtx) w.push('VirtualBox: „VT-x is disabled in the BIOS for all CPU modes (VERR_VMX_MSR_ALL_VMX_DISABLED)“ – die virtuelle Maschine startet nicht.');
   if (s.use === 'perf' && s.memMT < 6000) w.push(`Task-Manager → Arbeitsspeicher: „Geschwindigkeit: ${s.memMT} MT/s“. Auf der Rechnung steht: 2 × 16 GB DDR5-6000.`);
@@ -405,13 +407,47 @@ export const SCENARIOS = [
       ['Netzteil einbauen und festschrauben', s => s.case.psuReady],
       ['Mainboard einsetzen und mit 6 Schrauben befestigen', s => s.case.inCase && s.case.boardScrews === s.case.boardScrewsMax],
       ['Grafikkarte in PCIEX16 und am Slotblech festschrauben', s => s.gpuSlot === 'pcie16' && s.case.gpuScrewed],
-      ['24-Pin, 8-Pin und Front-Panel anschließen', s => s.atx && s.eps && s.case.fp],
+      ['24-Pin, 8-Pin, PCIe-Strom (Grafikkarte) und Front-Panel anschließen', s => s.atx && s.eps && s.case.gpuPower && s.case.fp],
       ['Seitenteil montieren', s => s.case.side],
       ['PC startet ohne Fehler', (s, ok) => ok],
     ],
     hints: ['Vergleiche die Bolzen im Gehäuse mit den Löchern im Mainboard (Info-Fenster des Gehäuses). Gelbe Ringe = freie Gewinde, anklicken setzt/entfernt einen Bolzen.', 'Reihenfolge: Bolzen → I/O-Blende → Netzteil → Mainboard → Schrauben → Slotblenden raus → Grafikkarte → Kabel → Seitenteil.', 'Der i5-13400F hat keine Grafik – ohne Grafikkarte bleibt der Bildschirm schwarz. Die Karte belegt zwei Slots: zwei Slotblenden entfernen.'],
-    solution: 'Ein Bolzen des Vorbesitzers sitzt an einer Stelle ohne Montageloch → entfernen (sonst Kurzschluss). Die fehlenden Bolzen unter allen 6 Löchern setzen. I/O-Blende eindrücken, Netzteil einsetzen und mit 4 Schrauben befestigen, Mainboard einsetzen und mit 6 Schrauben festziehen. Zwei Slotblenden entfernen, Grafikkarte in PCIEX16 stecken und festschrauben. 24-Pin, 8-Pin und Front-Panel anschließen, Seitenteil montieren, testen.',
-    goal: (s, ok) => ok && s.case.standoffsOk && !s.case.wrongStandoff && s.case.io && s.case.psuReady && s.case.boardScrews === s.case.boardScrewsMax && s.gpuSlot === 'pcie16' && s.case.gpuScrewed && s.case.fp && s.case.side,
+    solution: 'Ein Bolzen des Vorbesitzers sitzt an einer Stelle ohne Montageloch → entfernen (sonst Kurzschluss). Die fehlenden Bolzen unter allen 6 Löchern setzen. I/O-Blende eindrücken, Netzteil einsetzen und mit 4 Schrauben befestigen, Mainboard einsetzen und mit 6 Schrauben festziehen. Zwei Slotblenden entfernen, Grafikkarte in PCIEX16 stecken und festschrauben. 24-Pin, 8-Pin, das 8-Pin-PCIe-Kabel an die Grafikkarte und das Front-Panel anschließen, Seitenteil montieren, testen.',
+    goal: (s, ok) => ok && s.case.standoffsOk && !s.case.wrongStandoff && s.case.io && s.case.psuReady && s.case.boardScrews === s.case.boardScrewsMax && s.gpuSlot === 'pcie16' && s.case.gpuScrewed && s.case.gpuPower && s.case.fp && s.case.side,
+  },
+  {
+    id: 'airflow', level: 2, title: 'Der Gaming-PC wird zu heiß',
+    story: 'Ein Kunde hat seinen PC selbst ins Gehäuse gebaut und noch zwei Frontlüfter nachgerüstet. Beim Spielen wird er laut, langsam und richtig heiß. Prüfe Luftstrom und Kabel – ohne neue Teile zu kaufen.',
+    layout: { ...DEFAULT_LAYOUT, gpu: 'pcie16' }, cpu: 'i5-13400F', faults: {}, caseMode: true,
+    caseCfg: { inCase: true, io: true, psu: true, psuScrews: 4, standoff: [true, true, true, true, true, true, false, false, false], bscrew: [true, true, true, true, true, true, false, false, false],
+      cover: [true, false, false, true, true, true, true], gscrew: { 1: true, 2: true }, fp: true, side: true, gpuPower: true,
+      fans: { front1: 'out', front2: 'in', rear: 'in', top: null }, route: { atx24: 'front', eps8: 'front', pcie: 'front', fp: 'front', fan: 'front' } },
+    tasks: [
+      ['Luftstrom sichtbar machen (Info-Fenster des Gehäuses)', (s, ok, st) => !!st.airView],
+      ['Lüfter richtig ausrichten: vorne rein, hinten/oben raus', s => s.case.air.level === 'gut'],
+      ['Alle Kabel hinter den Mainboard-Träger verlegen', s => s.case.air.tidy],
+      ['Seitenteil wieder montieren', s => s.case.side],
+      ['PC startet, Temperaturen in Ordnung', (s, ok) => ok && !s.case.air.throttle],
+    ],
+    hints: ['Starte den PC und lies die Meldung unter Last. Dann im Info-Fenster des Gehäuses „💨 Luftstrom anzeigen“ – die Pfeile an den Lüftern zeigen die Richtung.', 'Kühle Luft gehört vorne hinein, warme Luft hinten und oben hinaus. Ein Lüfter, der gegen die anderen arbeitet, erzeugt einen Luft-Kurzschluss.', 'Kabel quer durchs Gehäuse bremsen den Luftstrom. Klick jedes Kabel an, dann läuft es hinter dem Mainboard-Träger (Gummitüllen).'],
+    solution: 'Seitenteil abnehmen. Frontlüfter oben umdrehen (vorne beide Zuluft), Hecklüfter umdrehen (Abluft), optional einen Deckellüfter als Abluft einsetzen. Alle Kabel (24-Pin, 8-Pin, PCIe, Front-Panel, Lüfter) hinter den Mainboard-Träger verlegen. Seitenteil montieren, PC starten.',
+    goal: (s, ok) => ok && s.case.air.level === 'gut' && s.case.air.tidy && s.case.side && !s.case.air.throttle,
+  },
+  {
+    id: 'gpupower', level: 1, title: 'Neue Grafikkarte – Bildschirm bleibt schwarz',
+    story: 'Ein Schüler hat seine neue Grafikkarte selbst eingebaut. Die Gehäuselüfter laufen, aber der Bildschirm bleibt schwarz und die Lüfter der Grafikkarte drehen sich nicht.',
+    layout: { ...DEFAULT_LAYOUT, gpu: 'pcie16' }, cpu: 'i5-13400F', faults: {}, caseMode: true,
+    caseCfg: { inCase: true, io: true, psu: true, psuScrews: 4, standoff: [true, true, true, true, true, true, false, false, false], bscrew: [true, true, true, true, true, true, false, false, false],
+      cover: [true, false, false, true, true, true, true], gscrew: { 1: true, 2: true }, fp: true, side: true, gpuPower: false,
+      fans: { front1: 'in', front2: 'in', rear: 'out', top: null }, route: { atx24: 'back', eps8: 'back', pcie: 'back', fp: 'back', fan: 'back' } },
+    tasks: [
+      ['PC starten und Debug-LEDs beobachten', (s, ok, st) => st.boots > 0],
+      ['Ursache finden und beheben', s => s.case.gpuPower],
+      ['PC startet mit Bild', (s, ok) => ok],
+    ],
+    hints: ['Welche Debug-LED leuchtet? Der i5-13400F hat keine eigene Grafik.', 'Grafikkarten mit mehr als 75 W brauchen zusätzlich Strom direkt vom Netzteil.', 'Seitenteil ab, dann am oberen Rand der Grafikkarte den grünen Ring anklicken: 8-Pin-PCIe-Kabel anschließen.'],
+    solution: 'Die VGA-LED zeigt ein Grafikproblem. Der PCIe-Slot liefert höchstens 75 W – die Karte braucht zusätzlich das 8-Pin-PCIe-Kabel vom Netzteil. Seitenteil abnehmen, Kabel anstecken (am besten hinter dem Träger verlegt), Seitenteil montieren, starten.',
+    goal: (s, ok) => ok && s.case.gpuPower,
   },
   {
     id: 'mystery', level: 3, title: 'Überraschungsfehler',

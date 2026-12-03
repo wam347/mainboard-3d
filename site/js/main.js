@@ -14,6 +14,7 @@ import { initI18n } from './i18n.js';
 import { initMobile } from './mobile.js';
 import { locked, setStage, setBypass, ALL as STAGE_ALL } from './stages.js';
 import { taskEvent, createTasks } from './tasks.js';
+import { createPsuBench } from './psubench.js';
 import { createAR, createCardboard } from './xr.js';
 import { createQuestXR } from './questxr.js';
 import { createCase, CASE_PARK } from './case.js';
@@ -172,7 +173,7 @@ const act = (t) => scenarioEvent('act', t);
 function onRemoved(p) {
   setTimeout(() => taskEvent('remove', { type2: p.type }), 0);
   if (p.type === 'nvme') p.screwed = false;
-  if (p.type === 'gpu') { caseObj.st.gscrew = {}; caseObj.sync(); }
+  if (p.type === 'gpu') { caseObj.st.gscrew = {}; caseObj.st.gpuPower = false; caseObj.sync(); }
   act(`${LABELS[p.id] || p.id} ausgebaut`);
   if (p.type === 'bat') batOut = true;
 }
@@ -319,11 +320,13 @@ const COVER_OF = { pcie16: 1, pcie1_1: 2, pcie1_3: 4, pcie1_4: 5, pcie1_5: 6 };
 const gpuCoverIdx = (slot) => slot && COVER_OF[slot] != null ? [COVER_OF[slot], COVER_OF[slot] + 1].filter(i => i < 7) : [];
 let caseMode = false, boardFlying = false;
 const caseObj = createCase(scene, {
-  toast: (m, k) => toast(m, k), act: (t) => act(t), onChange: () => { refresh(); if (selected && ['case', 'psu', 'ioshield', 'fpanel'].includes(selected)) select(selected, false); },
+  toast: (m, k) => toast(m, k), act: (t) => act(t), onChange: () => { refresh(); { const a = caseObj.info().air; if (caseObj.st.inCase) taskEvent('case-air', { level: a.level, tidy: a.tidy, cables: a.cables }); } if (selected && ['case', 'psu', 'ioshield', 'fpanel'].includes(selected)) select(selected, false); },
   isPowered: () => powered, sound: () => soundOn, gpuCovers: () => gpuCoverIdx(partById.gpu.slot),
   cablesIn: () => !!(S.atx24.occupant || S.eps8.occupant),
   slotPos: (k) => k === 'fpanel' ? L(672, 893) : null,
   plugPos: (k) => S[k].occupant ? S[k].pos : null,
+  gpuPlug: () => { const p = partById.gpu; if (!p.slot || !caseMode || !caseObj.st.inCase || p.moving) return null; const b = new THREE.Box3().setFromObject(p.obj); return new THREE.Vector3(b.max.x - 2.5, b.max.y, (b.min.z + b.max.z) / 2); },
+  fanHeader: () => L(738, 430),
 });
 const tilt = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -0.16));
 const secured = (p) => p.screwed || (p.slot === 'm2a' && !!S.m2hs.occupant);
@@ -367,9 +370,10 @@ function setCaseMode(on, cfg) {
   powerOff();
   caseMode = on; asm.set(0, 0, 0); boardFlying = false;
   caseObj.reset(cfg || {}); caseObj.setOn(on);
-  if (on) for (const id of ['atx24', 'eps8']) { const p = partById[id]; if (p.slot) { S[p.slot].occupant = null; p.slot = null; p.base.pos.copy(p.tray.pos); p.base.quat.copy(p.tray.quat); } }
+  if (on && !cfg?.inCase) for (const id of ['atx24', 'eps8']) { const p = partById[id]; if (p.slot) { S[p.slot].occupant = null; p.slot = null; p.base.pos.copy(p.tray.pos); p.base.quat.copy(p.tray.quat); } }
   $('#btn-case').classList.toggle('active', on);
-  if (on) flyTo(new THREE.Vector3(-22, 64, 58), new THREE.Vector3(-18, 0, 6), 1.2); else flyTo(HOME.pos, HOME.target, 1);
+  if (on && cfg?.inCase) flyTo(new THREE.Vector3(8, 60, 52), new THREE.Vector3(2, 4, 3), 1.2);
+  else if (on) flyTo(new THREE.Vector3(-22, 64, 58), new THREE.Vector3(-18, 0, 6), 1.2); else flyTo(HOME.pos, HOME.target, 1);
   refresh();
 }
 function boardFly(into) {
@@ -409,7 +413,12 @@ function caseInfoHTML() {
     ${row(st.io, 'I/O-Blende')}${row(i.psuReady, `Netzteil ${st.psu ? `eingebaut, ${st.psuScrews}/4 Schrauben` : 'nicht eingebaut'}`)}
     ${row(st.inCase && i.boardScrews === i.boardScrewsMax, st.inCase ? `Mainboard im Gehäuse, ${i.boardScrews}/${i.boardScrewsMax} Schrauben` : 'Mainboard nicht im Gehäuse')}
     ${row(!partById.gpu.slot || i.gpuScrewed, partById.gpu.slot ? `Grafikkarte ${i.gpuScrewed ? 'festgeschraubt' : 'nicht festgeschraubt'}` : 'keine Grafikkarte')}
-    ${row(st.fp, 'Front-Panel-Kabel')}${row(st.side, 'Seitenteil')}</ul>`;
+    ${row(!partById.gpu.slot || st.gpuPower, partById.gpu.slot ? `PCIe-Strom zur Grafikkarte ${st.gpuPower ? 'angeschlossen' : 'fehlt'}` : 'PCIe-Strom: keine Grafikkarte')}
+    ${row(st.fp, 'Front-Panel-Kabel')}${row(st.side, 'Seitenteil')}
+    ${row(i.air.level === 'gut', `Luftstrom: ${i.air.level} (${i.air.fans} Lüfter)`, i.air.level === 'schlecht')}
+    ${row(i.air.tidy, i.air.cables ? `Kabel: ${i.air.cables - i.air.messy}/${i.air.cables} hinter dem Mainboard-Träger verlegt` : 'Kabel: noch keine angeschlossen')}</ul>
+    <p class="mini-note" style="font-family:inherit">${esc(i.air.text)}<br>Unter Last ca. <b>CPU ${i.air.cpu} °C</b>${i.air.gpu != null ? ` · <b>GPU ${i.air.gpu} °C</b>` : ''}${i.air.throttle ? ' – <b class="bad">drosselt!</b>' : ''}</p>
+    <p class="mini-note" style="font-family:inherit">Lüfter anklicken: einsetzen (saugt rein) → umdrehen (bläst raus) → ausbauen. Kabel anklicken: hinter den Mainboard-Träger verlegen oder wieder direkt.</p>`;
 }
 function caseActions(id, action, extra) {
   const st = caseObj.st;
@@ -418,6 +427,8 @@ function caseActions(id, action, extra) {
     action(st.inCase ? '⬆ Mainboard aus dem Gehäuse nehmen' : '⬇ Mainboard ins Gehäuse setzen', () => boardFly(!st.inCase));
     if (st.inCase) action(st.fp ? '🔌 Front-Panel-Kabel abziehen' : '🔌 Front-Panel-Kabel an F_PANEL anschließen', () => caseObj.setFP(!st.fp));
     action(st.side ? '🪟 Seitenteil abnehmen' : '🪟 Seitenteil montieren', () => caseObj.setSide(!st.side));
+    action(st.air ? '💨 Luftstrom ausblenden' : '💨 Luftstrom anzeigen', () => { caseObj.setAir(!st.air); if (!st.air) return; stats.airView = true; taskEvent('airview'); refresh(); });
+    if (st.inCase && partById.gpu.slot && st.psu) action(st.gpuPower ? '🔌 PCIe-Strom von der Grafikkarte abziehen' : '🔌 PCIe-Stromkabel (8-Pin) an die Grafikkarte', () => caseObj.click('gpupow'));
     action('🔦 Abstandsbolzen mit dem Board vergleichen', () => {
       act('Abstandsbolzen mit Montagelöchern verglichen');
       toast(`Das Board hat 6 Montagelöcher. ${caseObj.info().wrongStandoff ? 'Mindestens ein Bolzen sitzt an einer Stelle OHNE Loch im Board → Kurzschlussgefahr!' : 'Alle gesetzten Bolzen liegen unter Montagelöchern.'} ${caseObj.info().standoffsOk ? '' : 'Es fehlen noch Bolzen unter Montagelöchern.'}`, caseObj.info().wrongStandoff ? 'warn' : 'info');
@@ -425,6 +436,7 @@ function caseActions(id, action, extra) {
   }
   if (id === 'psu') {
     action(st.psu ? '⬆ Netzteil ausbauen' : '⬇ Netzteil ins Gehäuse setzen', () => caseObj.installPSU(!st.psu));
+    action('🔌 Netzteil-Werkbank öffnen (messen, testen, Effizienz)', () => psuBench.open());
     if (st.psu) action(st.psuScrews === 4 ? '🪛 4 Schrauben lösen' : '🪛 Mit 4 Schrauben an der Rückwand befestigen', () => caseObj.screwPSU(st.psuScrews !== 4));
   }
   if (id === 'ioshield') action(st.io ? '⬆ I/O-Blende entfernen' : '⬇ I/O-Blende in die Rückwand drücken', () => caseObj.setIO(!st.io));
@@ -501,6 +513,7 @@ function select(id, focus = true) {
     action('⚙ BIOS-Setup öffnen (Neustart + Entf)', () => requestSetup(true));
   }
   if (id === 'atx24') {
+    action('🔌 Netzteil-Werkbank öffnen (Pins messen, Tester, Effizienz)', () => psuBench.open());
     const out = document.createElement('div'); out.className = 'tool-box'; out.hidden = true; extra.appendChild(out);
     action('📏 Netzteil messen (Multimeter + Netzteiltester)', () => { stats.measuredPsu = true; taskEvent('measure', { what: 'psu' }); act('Netzteil gemessen'); out.hidden = false; out.innerHTML = psuMeasure(); refresh(); });
     action('🔁 Netzteil gegen Ersatznetzteil tauschen', () => {
@@ -1410,6 +1423,8 @@ function startCustomBuild(c) {
   toast('Konfiguration übernommen – jetzt zusammenbauen!', 'info');
 }
 
+const psuBench = createPsuBench({ toast, getLoad: () => Math.round((parseInt(DATA.cpuModels[cpuModelKey]?.mtp) || 120) + (partById.gpu.slot ? 170 : 0) + 45) });
+$('#btn-psu').onclick = () => psuBench.open();
 $('#btn-case').onclick = () => {
   if (scenario?.def.caseMode) return toast('Im Szenario „Einbau ins Gehäuse“ bleibt das Gehäuse da.', 'warn');
   if (activeComp()?.kind === 'exam') return toast('Während der Prüfung nicht verfügbar.', 'warn');
@@ -1494,6 +1509,7 @@ function applyLocks() {
   mark(document.querySelector('[data-toggle="flow"]'), locked('feat', 'flow'));
   mark($('#btn-konfig'), locked('feat', 'konfig'));
   mark($('#btn-case'), locked('feat', 'case'));
+  mark($('#btn-psu'), locked('feat', 'psu'));
   mark(document.querySelector('.tab[data-tab="flow"]'), locked('feat', 'routes'));
   mark($('#btn-allbus'), locked('feat', 'flow'));
   document.querySelectorAll('#d-nav button[data-p]').forEach(b => mark(b, locked('topic', b.dataset.p)));

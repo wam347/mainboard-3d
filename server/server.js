@@ -16,7 +16,7 @@ const DB_PATH = process.env.DB_PATH || path.join(__dirname, 'data', 'mainboard3d
 const STAR_POINTS = +(process.env.STAR_POINTS || 10);
 const QUIZ_POINTS = +(process.env.QUIZ_POINTS || 2);
 const MIN_SOLVE_SECONDS = 5;
-const SCENARIOS = ['build', 'ram', 'cmos', 'nogfx', 'bios', 'boot', 'heat', 'eps', 'channel', 'gpuslot', 'psu', 'fpanel', 'short', 'pins', 'fan', 'bootorder', 'clrcmos', 'win11', 'vm', 'xmp', 'noise', 'legacy', 'case', 'mystery'];
+const SCENARIOS = ['build', 'ram', 'cmos', 'nogfx', 'bios', 'boot', 'heat', 'eps', 'channel', 'gpuslot', 'psu', 'fpanel', 'short', 'pins', 'fan', 'bootorder', 'clrcmos', 'win11', 'vm', 'xmp', 'noise', 'legacy', 'case', 'airflow', 'gpupower', 'mystery'];
 const MYSTERY_POOL = ['ram', 'cmos', 'nogfx', 'boot', 'heat', 'eps', 'channel', 'gpuslot', 'psu', 'fpanel', 'short', 'pins', 'fan', 'bootorder', 'clrcmos'];
 const MIX_SIZE = 15;
 

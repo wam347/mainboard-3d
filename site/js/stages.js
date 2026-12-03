@@ -20,11 +20,11 @@ const TOPIC = { board: 1, chipset: 1, clock: 1, cpu: 2, cooling: 2, ram: 3, pcie
 // Szenarien → Stufe
 const SCEN = {
   heat: 2, ram: 3, channel: 3, pins: 3, nogfx: 4, gpuslot: 4, fpanel: 4,
-  eps: 5, psu: 5, short: 5, boot: 6, build: 6, case: 7, win11: 8, vm: 8,
+  eps: 5, psu: 5, short: 5, boot: 6, build: 6, case: 7, airflow: 7, gpupower: 7, win11: 8, vm: 8,
   cmos: 9, bios: 9, fan: 9, bootorder: 9, clrcmos: 9, xmp: 9, noise: 9, legacy: 9, mystery: 10,
 };
 // Funktionen → Stufe
-const FEAT = { flow: 4, routes: 4, konfig: 7, case: 7, bios: 9 };
+const FEAT = { flow: 4, routes: 4, psu: 5, konfig: 7, case: 7, bios: 9 };
 
 let stage = ALL, bypass = false;
 export const setStage = (s) => { stage = s == null ? ALL : +s; };

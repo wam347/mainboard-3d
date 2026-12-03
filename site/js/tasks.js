@@ -29,7 +29,10 @@ export const TASKS = [
   { id: '4-scen', stage: 4, title: 'Fehler: Spiele ruckeln', text: 'Löse das Szenario „Spiele ruckeln trotz guter Grafikkarte“.', on: 'scen', test: e => e.id === 'gpuslot' },
   // 5 Netzteil
   { id: '5-24', stage: 5, title: 'Hauptstrom anschließen', text: 'Ziehe den 24-Pin-Stecker ab und stecke ihn wieder an.', on: 'insert', test: e => e.type2 === 'atx24' },
-  { id: '5-meter', stage: 5, title: 'Netzteil messen', text: 'Klicke den 24-Pin-Stecker an und miss das Netzteil mit Multimeter und Netzteiltester.', on: 'measure', test: e => e.what === 'psu' },
+  { id: '5-12v', stage: 5, title: '+12 V messen', text: 'Öffne die Netzteil-Werkbank, schalte das Netzteil ein (Büroklammer) und miss am 24-Pin-Stecker +12 V gegen Masse.', on: 'bench', test: e => e.act === '12v' },
+  { id: '5-clip', stage: 5, title: 'Büroklammer-Trick', text: 'Starte ein Netzteil ohne Mainboard: PS_ON (grün) mit Masse brücken.', on: 'bench', test: e => e.act === 'clip' },
+  { id: '5-diag', stage: 5, title: 'Defektes Netzteil finden', text: 'Hol dir in der Werkbank einen Prüfling, miss ihn und stelle die richtige Diagnose.', on: 'bench', test: e => e.act === 'diag' && e.fault !== 'ok' },
+  { id: '5-eff', stage: 5, title: 'Effizienz berechnen', text: 'Berechne im Reiter „Effizienz“ der Werkbank, was ein Netzteil pro Jahr an Strom kostet – ändere dazu einen Wert (z. B. die Effizienzklasse).', on: 'bench', test: e => e.act === 'eff' },
   { id: '5-quiz', stage: 5, title: 'Quiz Stromversorgung', text: 'Löse das Quiz „Stromversorgung & VRM“ mit mindestens 4 richtigen Antworten.', on: 'quiz', test: e => e.topic === 'power' && e.correct >= 4 },
   { id: '5-scen', stage: 5, title: 'Fehler: Lüfter drehen', text: 'Löse das Szenario „Lüfter drehen, sonst passiert nichts“.', on: 'scen', test: e => e.id === 'eps' },
   // 6 Massenspeicher
@@ -39,6 +42,9 @@ export const TASKS = [
   { id: '6-build', stage: 6, title: 'Grundaufbau', text: 'Löse das Szenario „Grundaufbau: einen PC zusammenbauen“.', on: 'scen', test: e => e.id === 'build' },
   // 7 IT-Systeme
   { id: '7-konfig', stage: 7, title: 'Kundenauftrag abgeben', text: 'Stelle im PC-Konfigurator einen Kundenauftrag zusammen, vergleiche die Varianten und gib ab.', on: 'konfig' },
+  { id: '7-air', stage: 7, title: 'Luftstrom optimieren', text: 'Richte im Gehäuse die Lüfter so aus, dass vorne kühle Luft hinein- und hinten/oben warme Luft hinausströmt.', on: 'case-air', test: e => e.level === 'gut' },
+  { id: '7-cable', stage: 7, title: 'Kabelmanagement', text: 'Verlege alle angeschlossenen Kabel hinter den Mainboard-Träger.', on: 'case-air', test: e => e.tidy && e.cables >= 3 },
+  { id: '7-heat', stage: 7, title: 'Fehler: zu heiß', text: 'Löse das Szenario „Der Gaming-PC wird zu heiß“.', on: 'scen', test: e => e.id === 'airflow' },
   { id: '7-case', stage: 7, title: 'Einbau ins Gehäuse', text: 'Löse das Szenario „Umzug ins neue Gehäuse“.', on: 'scen', test: e => e.id === 'case' },
   // 8 Betriebssysteme
   { id: '8-win11', stage: 8, title: 'Windows 11 installieren', text: 'Löse das Szenario „Die Installation bricht ab“.', on: 'scen', test: e => e.id === 'win11' },

@@ -80,6 +80,7 @@ export function createCase(scene, deps) {
   const rot = new THREE.Group(); rot.position.x = 0.1; rfan.add(rot);
   for (let i = 0; i < 7; i++) { const b = box(0.2, 4.6, 1.6, M.plasticGrey); b.position.y = 2.6; const h = new THREE.Group(); h.rotation.x = i / 7 * Math.PI * 2; b.rotation.y = 0.5; h.add(b); rot.add(h); }
   fr.material = new THREE.MeshStandardMaterial({ color: 0x0c0d10, transparent: true, opacity: 0.35 });
+  rfan.visible = false;   // ersetzt durch die Lüfterplätze unten
   // Front-, Ober-, Unterwand
   W(0.3, hY, BZ - TZ + 0.6, FX + 0.15, midY, (TZ + BZ) / 2);
   W(FX - RX, hY, 0.3, (RX + FX) / 2, midY, TZ - 0.15);
@@ -157,11 +158,53 @@ export function createCase(scene, deps) {
   const cableGrp = new THREE.Group(); g.add(cableGrp);
   function tube(points, r = 0.25, mat = cableMat) {
     const c = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
-    const m = new THREE.Mesh(new THREE.TubeGeometry(c, 48, r, 8), mat); m.castShadow = true; cableGrp.add(m);
+    const m = new THREE.Mesh(new THREE.TubeGeometry(c, 48, r, 8), mat); m.castShadow = true; cableGrp.add(m); return m;
+  }
+  const fanCableMat = new THREE.MeshStandardMaterial({ color: 0x2b2b2b, roughness: 0.8 });
+  const gpuRing = ringMesh(0.6); gpuRing.rotation.x = Math.PI / 2; gpuRing.visible = false; g.add(gpuRing);
+  const gpuHit = hitDisc(0.9); gpuHit.userData.cid = 'gpupow'; gpuHit.visible = false; g.add(gpuHit); pick.push(gpuHit);
+
+
+  // ---- Lüfterplätze (Front oben/unten, Heck, Deckel). n = Richtung nach innen
+  const FAN_SLOTS = {
+    front1: { name: 'Front oben', pos: new THREE.Vector3(FX - 1.5, 8.6, -9.5), n: new THREE.Vector3(-1, 0, 0) },
+    front2: { name: 'Front unten', pos: new THREE.Vector3(FX - 1.5, 8.6, 3.5), n: new THREE.Vector3(-1, 0, 0) },
+    rear: { name: 'Heck', pos: new THREE.Vector3(RX + 1.5, 10.8, -7.5), n: new THREE.Vector3(1, 0, 0) },
+    top: { name: 'Deckel', pos: new THREE.Vector3(-1, 9.5, TZ + 1.5), n: new THREE.Vector3(0, 0, 1) },
+  };
+  const fanObjs = {};
+  const arrowMatIn = new THREE.MeshBasicMaterial({ color: 0x38bdf8 }), arrowMatOut = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+  for (const [k, d] of Object.entries(FAN_SLOTS)) {
+    const grp = new THREE.Group(); grp.position.copy(d.pos); grp.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), d.n); g.add(grp);
+    const frame = box(2.4, 11.6, 11.6, new THREE.MeshStandardMaterial({ color: 0x0c0d10, transparent: true, opacity: 0.45 })); grp.add(frame);
+    const rotor = new THREE.Group(); grp.add(rotor);
+    for (let i = 0; i < 7; i++) { const b = box(0.2, 4.6, 1.6, M.plasticGrey); b.position.y = 2.6; const h = new THREE.Group(); h.rotation.x = i / 7 * Math.PI * 2; b.rotation.y = 0.5; h.add(b); rotor.add(h); }
+    const hub = cyl(1.3, 0.6, M.plastic, 20); hub.rotation.z = Math.PI / 2; rotor.add(hub);
+    const arrow = new THREE.Group(); grp.add(arrow);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 4, 10), arrowMatIn); shaft.rotation.z = Math.PI / 2; shaft.position.x = 2.2; arrow.add(shaft);
+    const head = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2, 14), arrowMatIn); head.rotation.z = -Math.PI / 2; head.position.x = 5; arrow.add(head);
+    const ghost = new THREE.Mesh(new THREE.BoxGeometry(2.4, 11.6, 11.6), new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.35 })); grp.add(ghost);
+    const hit = new THREE.Mesh(new THREE.BoxGeometry(3, 12, 12), new THREE.MeshBasicMaterial({ visible: false })); grp.add(hit); hit.userData.cid = 'fan:' + k; pick.push(hit);
+    fanObjs[k] = { grp, frame, rotor, arrow, shaft, head, ghost, hit };
   }
 
+  // ---- Durchführungen (Gummitüllen) im Mainboard-Träger für das Kabelmanagement
+  const GX = 13.8;
+  [-13, -3, 7].forEach(z => { const t = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.16, 5), new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 1 })); t.position.set(GX, YT + 0.02, z); g.add(t); });
+  { const t = new THREE.Mesh(new THREE.BoxGeometry(5, 0.16, 1.2), new THREE.MeshStandardMaterial({ color: 0x050506, roughness: 1 })); t.position.set(RX + 4, YT + 0.02, TZ + 1.4); g.add(t); }
+
+  // ---- Luftstrom-Partikel
+  const AIR_N = 180;
+  const airMesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.28, 8, 6), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85, depthWrite: false }), AIR_N);
+  airMesh.frustumCulled = false; airMesh.visible = false; airMesh.renderOrder = 30; g.add(airMesh);
+  const cold = new THREE.Color(0x38bdf8), hot = new THREE.Color(0xef4444), tmpC = new THREE.Color();
+  for (let i = 0; i < AIR_N; i++) airMesh.setColorAt(i, cold);
+  let airPaths = [], airT = 0;
+
   // ---- Zustand
-  const st = { on: false, inCase: false, io: false, psu: false, psuScrews: 0, standoff: HOLES.map(() => false), bscrew: HOLES.map(() => false), cover: SLOT_PY.map(() => true), gscrew: {}, fp: false, side: false };
+const FRESH = () => ({ inCase: false, io: false, psu: false, psuScrews: 0, standoff: HOLES.map(() => false), bscrew: HOLES.map(() => false), cover: SLOT_PY.map(() => true), gscrew: {}, fp: false, side: false,
+    gpuPower: false, fans: { front1: null, front2: null, rear: 'out', top: null }, route: { atx24: 'front', eps8: 'front', pcie: 'front', fp: 'front', fan: 'front' }, air: false });
+  const st = { on: false, ...FRESH() };
   const tweens = [];
   const tween = (dur, upd, done) => tweens.push({ t: 0, dur, upd, done });
   let actx = null;
@@ -202,17 +245,57 @@ export function createCase(scene, deps) {
     if (!psu.userData.moving) psu.position.copy(st.psu ? psuIn : psuOut);
     psuScrews.forEach((s, i) => s.visible = st.psu && i < st.psuScrews);
     side.visible = st.side;
+    // Lüfter
+    for (const [k, o] of Object.entries(fanObjs)) {
+      const d = st.fans[k];
+      o.frame.visible = o.rotor.visible = !!d; o.ghost.visible = !d && st.on && !st.side;
+      o.arrow.visible = !!d && (st.air || !st.side);
+      o.arrow.rotation.set(0, d === 'out' ? Math.PI : 0, 0); o.arrow.position.x = d === 'out' ? -1 : 1;
+      o.shaft.material = o.head.material = d === 'out' ? arrowMatOut : arrowMatIn;
+    }
     // Kabel
     cableGrp.clear();
-    if (st.inCase && st.fp) { const f = deps.slotPos('fpanel'); if (f) tube([[FX - 0.3, 9, -16], [FX - 2, 4, -10], [f.x + 3, 1.6, f.z + 3], [f.x, 0.6, f.z]], 0.22); }
+    for (let i = pick.length - 1; i >= 0; i--) if (pick[i].userData.cable) pick.splice(i, 1);
+    const cab = (key, pts, r, mat = cableMat) => {
+      const m = tube(pts, r, mat); m.userData.cid = 'cable:' + key; m.userData.cable = true; pick.push(m);
+    };
+    const back = (key) => st.route[key] === 'back';
+    const viaGrommet = (start, c, r, key, mat) => {
+      const gz = Math.max(-15, Math.min(10, c.z));
+      cab(key, [start, [start[0], YT - 1.3, start[2]], [GX, YT - 1.3, gz], [GX, YT + 0.4, gz], [GX - 1.5, 1.6, gz], [c.x + 1, 2.4, c.z], [c.x, 2.2, c.z]], r, mat);
+    };
+    if (st.inCase && st.fp) {
+      const f = deps.slotPos('fpanel');
+      if (f) back('fp') ? viaGrommet([FX - 0.3, 9, -16], { x: f.x, z: f.z }, 0.22, 'fp') : cab('fp', [[FX - 0.3, 9, -16], [FX - 2, 4, -10], [f.x + 3, 1.6, f.z + 3], [f.x, 0.6, f.z]], 0.22);
+    }
     if (st.psu) {
       const a = deps.plugPos('atx24'), e = deps.plugPos('eps8');
-      if (a) tube([[RX + 12, 7, 17.5], [10, 4, 14], [a.x + 2.5, 3.2, a.z + 4], [a.x, 2.2, a.z]], 0.55);
-      if (e) tube([[RX + 2, 9, 17.5], [RX + 1.5, 9, 0], [e.x - 2, 4.5, e.z + 2], [e.x, 2.2, e.z]], 0.4);
+      if (a) back('atx24') ? viaGrommet([RX + 12, 7, 17.5], a, 0.55, 'atx24') : cab('atx24', [[RX + 12, 7, 17.5], [10, 4, 14], [a.x + 2.5, 3.2, a.z + 4], [a.x, 2.2, a.z]], 0.55);
+      if (e) back('eps8') ? cab('eps8', [[RX + 2, 7, 17.5], [RX + 2, YT - 1.3, 17.5], [RX + 4, YT - 1.3, TZ + 1.4], [RX + 4, YT + 0.4, TZ + 1.4], [e.x - 1, 3.5, e.z - 1.5], [e.x, 2.2, e.z]], 0.4)
+        : cab('eps8', [[RX + 2, 9, 17.5], [RX + 1.5, 9, 0], [e.x - 2, 4.5, e.z + 2], [e.x, 2.2, e.z]], 0.4);
+      const gp = st.gpuPower && deps.gpuPlug();
+      if (gp) {
+        if (back('pcie')) { const gz = Math.max(-15, Math.min(10, gp.z)); cab('pcie', [[RX + 10, 6, 17.5], [RX + 10, YT - 1.3, 17.5], [GX, YT - 1.3, gz], [GX, YT + 0.4, gz], [GX - 1, gp.y, gp.z + 1], [gp.x, gp.y + 0.8, gp.z]], 0.42); }
+        else cab('pcie', [[RX + 10, 6, 17.5], [gp.x + 1, gp.y + 3, gp.z + 4], [gp.x, gp.y + 0.8, gp.z]], 0.42);
+      }
     }
+    const fanList = Object.entries(st.fans).filter(([, d]) => d);
+    if (st.inCase && fanList.length) {
+      const hdr = deps.fanHeader();
+      for (const [k] of fanList) {
+        const p = FAN_SLOTS[k].pos, start = [p.x + (k === 'rear' ? 1.3 : k.startsWith('front') ? -1.3 : 0), p.y - 5.5, p.z + (k === 'top' ? 1.3 : 0)];
+        if (back('fan')) cab('fan', [start, [start[0], YT - 1.3, start[2]], [GX, YT - 1.3, hdr.z], [GX, YT + 0.4, hdr.z], [hdr.x, 1.2, hdr.z]], 0.16, fanCableMat);
+        else cab('fan', [start, [(start[0] + hdr.x) / 2, 6, (start[2] + hdr.z) / 2], [hdr.x, 1.2, hdr.z]], 0.16, fanCableMat);
+      }
+    }
+    // GPU-Stromanschluss: Klickpunkt
+    const gpp = deps.gpuPlug();
+    gpuRing.visible = !!gpp && st.inCase && st.psu && !st.gpuPower && !st.side; gpuHit.visible = !!gpp && st.inCase && st.psu && !st.side;
+    if (gpp) { gpuRing.position.set(gpp.x, gpp.y + 0.3, gpp.z); gpuHit.position.set(gpp.x, gpp.y + 0.3, gpp.z); }
+    buildAir();
   }
-
   // ---- Klick-Logik
+  const CABLE_NAME = { atx24: '24-Pin', eps8: '8-Pin CPU', pcie: 'PCIe zur Grafikkarte', fp: 'Front-Panel', fan: 'Lüfter' };
   const need = (cond, msg) => { if (!cond) { deps.toast(msg, 'warn'); return false; } return true; };
   function click(cid) {
     if (!st.on) return false;
@@ -237,6 +320,23 @@ export function createCase(scene, deps) {
       if (deps.gpuCovers().includes(i)) { deps.toast('Hier sitzt das Slotblech der Grafikkarte.', 'warn'); return true; }
       st.cover[i] = !st.cover[i]; sound('click');
       deps.act(`Slotblende ${i + 1} ${st.cover[i] ? 'eingesetzt' : 'entfernt'}`); sync(); deps.onChange(); return true;
+    }
+    if (kind === 'fan') {
+      const k = idxS, cur = st.fans[k], next = cur == null ? 'in' : cur === 'in' ? 'out' : null;
+      st.fans[k] = next; sound('click');
+      deps.act(next ? `Lüfter ${FAN_SLOTS[k].name}: ${next === 'in' ? 'saugt Luft ins Gehäuse (Zuluft)' : 'bläst Luft hinaus (Abluft)'}` : `Lüfter ${FAN_SLOTS[k].name} ausgebaut`);
+      sync(); deps.onChange(); return true;
+    }
+    if (kind === 'cable') {
+      const k = idxS; st.route[k] = st.route[k] === 'back' ? 'front' : 'back'; sound('click');
+      deps.act(`Kabel (${CABLE_NAME[k]}) ${st.route[k] === 'back' ? 'hinter den Mainboard-Träger verlegt' : 'direkt durchs Gehäuse verlegt'}`);
+      sync(); deps.onChange(); return true;
+    }
+    if (kind === 'gpupow') {
+      if (!need(st.psu, 'Erst das Netzteil einbauen.')) return true;
+      st.gpuPower = !st.gpuPower; sound('click');
+      deps.act(st.gpuPower ? 'PCIe-Stromkabel (8-Pin) an die Grafikkarte angeschlossen' : 'PCIe-Stromkabel von der Grafikkarte abgezogen');
+      sync(); deps.onChange(); return true;
     }
     if (kind === 'gscrew') {
       const s = gpuScrews.find(x => x.k === i); const on = !st.gscrew[i]; st.gscrew[i] = on; s.ring.visible = false;
@@ -282,13 +382,76 @@ export function createCase(scene, deps) {
     st.fp = on; sync(); deps.onChange(); deps.act(on ? 'Front-Panel-Kabel an F_PANEL angeschlossen' : 'Front-Panel-Kabel abgezogen');
   }
 
+
+  // ---- Luftstrom bewerten und darstellen
+  function cablesPresent() {
+    const out = [];
+    if (st.inCase && st.fp) out.push('fp');
+    if (st.psu && deps.plugPos('atx24')) out.push('atx24');
+    if (st.psu && deps.plugPos('eps8')) out.push('eps8');
+    if (st.psu && st.gpuPower && deps.gpuPlug()) out.push('pcie');
+    if (st.inCase && Object.values(st.fans).some(Boolean)) out.push('fan');
+    return out;
+  }
+  function airflow() {
+    const list = Object.entries(st.fans).filter(([, d]) => d);
+    const intake = list.filter(([, d]) => d === 'in'), exhaust = list.filter(([, d]) => d === 'out');
+    const wrong = list.filter(([k, d]) => (k.startsWith('front') && d === 'out') || ((k === 'rear' || k === 'top') && d === 'in'));
+    let level, text, dT;
+    if (!list.length) { level = 'schlecht'; dT = 20; text = 'Keine Gehäuselüfter: Die warme Luft staut sich im Gehäuse.'; }
+    else if (!intake.length) { level = 'mittel'; dT = 9; text = 'Nur Abluft (Unterdruck): Frische Luft kommt nur durch Ritzen nach – mit viel Staub.'; }
+    else if (!exhaust.length) { level = 'mittel'; dT = 9; text = 'Nur Zuluft (Überdruck): Die warme Luft kommt schlecht aus dem Gehäuse heraus.'; }
+    else if (wrong.length === list.length) { level = 'mittel'; dT = 7; text = 'Luftstrom verkehrt herum: Hinten wird die warme Abluft von Netzteil und Grafikkarte wieder angesaugt.'; }
+    else if (wrong.length) { level = 'schlecht'; dT = 12; text = 'Lüfter arbeiten gegeneinander: Ein Teil der Luft dreht im Kreis (Luft-Kurzschluss).'; }
+    else { level = 'gut'; dT = 0; text = 'Guter Luftstrom: vorne kühle Luft hinein, hinten bzw. oben warme Luft hinaus.'; }
+    const cables = cablesPresent(), messy = cables.filter(k => st.route[k] !== 'back');
+    const tidy = messy.length === 0;
+    if (!tidy) { dT += 2 + messy.length; text += ` ${messy.length} Kabel ${messy.length === 1 ? 'liegt' : 'liegen'} quer im Luftweg und ${messy.length === 1 ? 'bremst' : 'bremsen'} die Strömung.`; }
+    if (st.inCase && !st.side) text += ' Hinweis: Ohne Seitenteil gibt es keinen gerichteten Luftstrom.';
+    const cpu = 64 + dT, gpu = deps.gpuPlug() ? 68 + Math.round(dT * 1.2) : null;
+    return { level, text, dT, tidy, messy: messy.length, cables: cables.length, cpu, gpu, throttle: cpu >= 90 || (gpu != null && gpu >= 88), fans: list.length };
+  }
+  function buildAir() {
+    airMesh.visible = st.air && g.visible;
+    airPaths = [];
+    if (!st.air) return;
+    const list = Object.entries(st.fans).filter(([, d]) => d);
+    const ins = list.filter(([, d]) => d === 'in').map(([k]) => k), outs = list.filter(([, d]) => d === 'out').map(([k]) => k);
+    const hotSpot = new THREE.Vector3(-2, 8, -4), gpuSpot = new THREE.Vector3(0, 7, 6);
+    const P = (k, out) => FAN_SLOTS[k].pos.clone().addScaledVector(FAN_SLOTS[k].n, out ? -4 : 1.5);
+    const messy = !airflow().tidy;
+    const mk = (pts, heat, stall) => { const c = new THREE.CatmullRomCurve3(pts); airPaths.push({ curve: c, speed: 0.35 / Math.max(1, c.getLength() / 30), heat, stall }); };
+    if (ins.length && outs.length) for (const a of ins) for (const b of outs) {
+      const mid = (a.startsWith('front') && b === 'top') ? hotSpot : (FAN_SLOTS[a].pos.z > 0 ? gpuSpot : hotSpot);
+      const wob = messy ? new THREE.Vector3(0, 3, 0) : new THREE.Vector3();
+      mk([P(a, true), P(a, false), mid.clone().add(wob), P(b, false), P(b, true)], 1.2, false);
+    }
+    else if (ins.length) for (const a of ins) mk([P(a, true), P(a, false), hotSpot], 1.6, true);
+    else if (outs.length) for (const b of outs) mk([hotSpot, P(b, false), P(b, true)], 1.0, false);
+  }
+  function setAir(v) { st.air = v; sync(); }
+
   function update(dt) {
     for (let i = tweens.length - 1; i >= 0; i--) { const t = tweens[i]; t.t += dt; const k = Math.min(1, t.t / t.dur); t.upd(k); if (k >= 1) { tweens.splice(i, 1); t.done && t.done(); } }
-    if (g.visible && deps.isPowered()) rot.rotation.x += dt * 14;
+    if (g.visible && deps.isPowered()) for (const [k, o] of Object.entries(fanObjs)) if (st.fans[k]) o.rotor.rotation.x += dt * (st.fans[k] === 'in' ? 14 : -14);
+    if (airMesh.visible && airPaths.length) {
+      airT += dt * (deps.isPowered() ? 1 : 0.6);
+      const m4 = new THREE.Matrix4(), v = new THREE.Vector3(); let i = 0;
+      const per = Math.floor(AIR_N / airPaths.length);
+      for (const p of airPaths) for (let j = 0; j < per && i < AIR_N; j++, i++) {
+        let u = ((airT * p.speed + j / per) % 1);
+        if (p.stall) u = u * 0.75;
+        p.curve.getPointAt(u, v); m4.makeTranslation(v.x, v.y, v.z); airMesh.setMatrixAt(i, m4);
+        tmpC.copy(cold).lerp(hot, Math.min(1, u * p.heat)); airMesh.setColorAt(i, tmpC);
+      }
+      for (; i < AIR_N; i++) { m4.makeTranslation(0, -999, 0); airMesh.setMatrixAt(i, m4); }
+      airMesh.instanceMatrix.needsUpdate = true; airMesh.instanceColor.needsUpdate = true;
+    }
     pled.material.emissive.set(deps.isPowered() && st.fp ? 0x22ff55 : 0x000000); pled.material.emissiveIntensity = 2;
   }
   function reset(cfg = {}) {
-    Object.assign(st, { inCase: false, io: false, psu: false, psuScrews: 0, standoff: HOLES.map(() => false), bscrew: HOLES.map(() => false), cover: SLOT_PY.map(() => true), gscrew: {}, fp: false, side: false }, structuredClone(cfg));
+    const c = structuredClone(cfg); const f = FRESH();
+    Object.assign(st, f, c, { fans: { ...f.fans, ...(c.fans || {}) }, route: { ...f.route, ...(c.route || {}) } });
     g.position.copy(st.inCase ? new THREE.Vector3() : CASE_PARK); psu.userData.moving = false; sync();
   }
   function setOn(v) { st.on = v; g.visible = v; sync(); }
@@ -297,6 +460,7 @@ export function createCase(scene, deps) {
     standoffsOk: boardHoleIdx.every(i => st.standoff[i]), wrongStandoff: HOLES.some((h, i) => !h.board && st.standoff[i]),
     boardScrews: boardHoleIdx.filter(i => st.bscrew[i]).length, boardScrewsMax: boardHoleIdx.length,
     gpuScrewed: (() => { const c = deps.gpuCovers(); return c.length > 0 && c.every(k => st.gscrew[k]); })(), psuReady: st.psu && st.psuScrews === 4,
+    gpuPower: !!st.gpuPower, air: airflow(),
   });
-  return { group: g, pick, st, sync, click, update, reset, setOn, installPSU, screwPSU, setIO, setSide, setFP, info, sound, RX };
+  return { group: g, pick, st, sync, click, update, reset, setOn, installPSU, screwPSU, setIO, setSide, setFP, info, sound, RX, setAir, FAN_SLOTS, CABLE_NAME };
 }

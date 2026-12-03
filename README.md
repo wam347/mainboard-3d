@@ -210,9 +210,9 @@ In der Lehrer-Ansicht hat jede Klasse die Spalte **„Unterrichtsstand“**. Bis
 | 2 | 2.4.3 Prozessoren | CPU und Kühler ein-/ausbauen, Lexikon/Quiz CPU, Kühlung, Szenario Überhitzung |
 | 3 | 2.4.4 Arbeitsspeicher | RAM, Lexikon/Quiz RAM, RAM-Szenarien |
 | 4 | 2.4.5 Schnittstellen | Busse/Datenfluss, Grafikkarte, PCIe, Anschlüsse, passende Szenarien |
-| 5 | 2.4.6 Netzteile | 24-/8-Pin-Stecker, Stromversorgung, Netzteil-Szenarien |
+| 5 | 2.4.6 Netzteile | 24-/8-Pin-Stecker, Netzteil-Werkbank, Stromversorgung, Netzteil-Szenarien |
 | 6 | 2.4.7 Festplatten | NVMe/M.2, Massenspeicher, Grundaufbau, Bootlaufwerk |
-| 7 | 2.4.14 IT-Systeme | PC-Konfigurator, Gehäuse-Einbau |
+| 7 | 2.4.14 IT-Systeme | PC-Konfigurator, Gehäuse-Einbau, Luftstrom-/Kabel-Szenarien |
 | 8 | LF2 03 Betriebs-/Dateisysteme | Szenarien Windows 11, VM |
 | 9 | LF2 04 Bootprozess, BIOS/UEFI | BIOS-Setup, CMOS-Batterie, BIOS-Szenarien, Lexikon/Quiz Firmware, CMOS, Debug |
 | 10 | LF2 05 Betriebssysteme | Überraschungsfehler, Mix-Quiz – alles |
@@ -227,6 +227,19 @@ Die Zuordnung steht in `site/js/stages.js` und lässt sich dort leicht ändern.
 - **📊 Auswertung:** Quiz-Trefferquote je Thema, die schwierigsten Fragen mit der häufigsten falschen Antwort, am wenigsten erledigte Aufträge, Szenarien (Versuche, Lösungsquote, Ø Hinweise, Lösung angesehen, Ø Zeit, Ø Starts) und Überraschungsfehler nach Fehlerart.
 
 Die Aufträge stehen in `site/js/tasks.js`.
+
+## Netzteil-Werkbank (🔌 Netzteil)
+- **Multimeter:** 24-Pin ATX, 8-Pin EPS, 8-Pin PCIe und SATA-Strom mit Normfarben. Schwarze Spitze auf Masse, rote auf den Pin; Messbereiche V⎓, V~, Ω (Warnung bei Widerstandsmessung unter Spannung). Netzschalter und Büroklammer-Trick (PS_ON auf Masse). Toleranzen nach ATX (±5 %, −12 V ±10 %).
+- **Netzteiltester:** Stecker einstecken, alle Spannungen und die Power-Good-Zeit auf einen Blick, LL/HH bei Fehlern.
+- **Fehlersuche:** zufällige Prüflinge (in Ordnung, +12 V zu niedrig, 5VSB fehlt, Power Good fehlt, +3,3 V zu hoch) – messen und Diagnose stellen.
+- **Effizienz (80 PLUS):** Wirkungsgrad je Klasse und Auslastung (Diagramm, 230 V EU), Leistung aus der Steckdose, Abwärme, kWh und Kosten pro Jahr, Vergleich mit Bronze.
+
+## Gehäuse-Modus: Luftstrom und Kabel
+- **Lüfter:** vier Plätze (Front oben/unten, Heck, Deckel). Anklicken: einsetzen (Zuluft) → umdrehen (Abluft) → ausbauen. Pfeile zeigen die Richtung; „💨 Luftstrom anzeigen“ im Info-Fenster des Gehäuses zeigt den Luftweg (blau = kühl, rot = warm).
+- **Bewertung:** gut / mittel (nur Zu- oder Abluft, verkehrt herum) / schlecht (keine Lüfter, Lüfter gegeneinander). Daraus und aus losen Kabeln ergeben sich CPU- und GPU-Temperaturen unter Last; ab 90 °C bzw. 88 °C meldet der Start-Ablauf Thermal Throttling.
+- **Kabelmanagement:** Jedes Kabel (24-Pin, 8-Pin, PCIe, Front-Panel, Lüfter) anklicken → läuft hinter dem Mainboard-Träger durch die Gummitüllen statt quer durchs Gehäuse.
+- **PCIe-Zusatzstrom:** Die Grafikkarte braucht im Gehäuse das 8-Pin-PCIe-Kabel (grüner Ring oben an der Karte). Ohne: VGA-LED, kein Bild.
+- **Neue Szenarien:** „Der Gaming-PC wird zu heiß“ (Lüfter falsch, Kabelsalat) und „Neue Grafikkarte – Bildschirm bleibt schwarz“ (PCIe-Strom fehlt). Das Szenario „Umzug ins neue Gehäuse“ verlangt jetzt auch den PCIe-Strom.
 
 ## Als App auf iPad/iPhone
 In Safari: Teilen → „Zum Home-Bildschirm“. Die Seite startet dann mit eigenem Symbol im Vollbild (ohne Adressleiste).
