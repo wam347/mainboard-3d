@@ -77,6 +77,8 @@ function newCode() {
 }
 // ---- Erweiterungen (Lehrer-Konten, Wettkampf) – bestehende Datenbanken werden automatisch ergänzt
 const cols = (t) => qa(`PRAGMA table_info(${t})`).map(c => c.name);
+db.exec('CREATE TABLE IF NOT EXISTS teams (id INTEGER PRIMARY KEY, class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE, name TEXT NOT NULL, created INTEGER NOT NULL)');
+for (const [t, c, def] of [['users', 'team_id', 'INTEGER'], ['sessions', 'partners', "TEXT NOT NULL DEFAULT '[]'"], ['attempts', 'partner_of', 'INTEGER'], ['attempts', 'with_names', 'TEXT'], ['quiz_attempts', 'partner_of', 'INTEGER']]) if (!cols(t).includes(c)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${c} ${def}`);
 if (!cols('classes').includes('teacher_id')) db.exec('ALTER TABLE classes ADD COLUMN teacher_id INTEGER');
 if (!cols('attempts').includes('comp_id')) db.exec('ALTER TABLE attempts ADD COLUMN comp_id INTEGER');
 for (const [t, c, def] of [['attempts', 'log', "TEXT NOT NULL DEFAULT '[]'"], ['attempts', 'task_idx', 'INTEGER'], ['attempts', 'skipped', 'INTEGER NOT NULL DEFAULT 0']]) if (!cols(t).includes(c)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${c} ${def}`);
@@ -146,6 +148,11 @@ function makeSession(res, role, userId) {
   run('INSERT INTO sessions (token, user_id, role, expires) VALUES (?, ?, ?, ?)', tok, userId, role, now() + ttl);
   return `${role === 'admin' ? 'mb3d_admin' : 'mb3d'}=${tok}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${ttl / 1000}`;
 }
+function sessionPartners(req) {
+  const s = session(req, 'student'); if (!s) return [];
+  const ids = JSON.parse(s.partners || '[]');
+  return ids.length ? qa(`SELECT u.*, c.name AS class_name, c.year FROM users u JOIN classes c ON c.id = u.class_id WHERE u.id IN (${ids.map(() => '?').join(',')})`, ...ids) : [];
+}
 function currentUser(req) {
   const s = session(req, 'student'); if (!s) return null;
   return q1('SELECT u.*, c.name AS class_name, c.year FROM users u JOIN classes c ON c.id = u.class_id WHERE u.id = ?', s.user_id) || null;
@@ -156,17 +163,26 @@ function starsFor(a) { if (a.solution) return 0; if (a.hints === 0) return 3; if
 
 /** Punkte pro Schüler. where = SQL-Filter auf users/classes */
 function standings(where = '1=1', params = []) {
-  const users = qa(`SELECT u.id, u.first, u.last, c.name AS class_name, c.year, c.id AS class_id FROM users u JOIN classes c ON c.id = u.class_id WHERE ${where}`, ...params);
+  const users = qa(`SELECT u.id, u.first, u.last, u.team_id, t.name AS team_name, c.name AS class_name, c.year, c.id AS class_id FROM users u JOIN classes c ON c.id = u.class_id LEFT JOIN teams t ON t.id = u.team_id WHERE ${where}`, ...params);
   const ids = users.map(u => u.id); if (!ids.length) return [];
   const ph = ids.map(() => '?').join(',');
   const sc = qa(`SELECT user_id, scenario, MAX(stars) AS stars, MIN(CASE WHEN stars > 0 THEN duration END) AS best, COUNT(*) AS tries
     FROM attempts WHERE solved IS NOT NULL AND valid = 1 AND user_id IN (${ph}) GROUP BY user_id, scenario`, ...ids);
   const qz = qa(`SELECT user_id, topic, MAX(correct) AS best, MAX(total) AS total FROM quiz_attempts WHERE finished IS NOT NULL AND user_id IN (${ph}) GROUP BY user_id, topic`, ...ids);
-  const map = new Map(users.map(u => [u.id, { id: u.id, name: display(u), cls: u.class_name, year: u.year, classId: u.class_id, stars: 0, solved: 0, quizCorrect: 0, quizTopics: 0, scen: {}, quiz: {} }]));
+  const map = new Map(users.map(u => [u.id, { id: u.id, name: display(u), cls: u.class_name, year: u.year, classId: u.class_id, teamId: u.team_id || null, team: u.team_name || null, stars: 0, solved: 0, quizCorrect: 0, quizTopics: 0, scen: {}, quiz: {} }]));
   for (const r of sc) { const m = map.get(r.user_id); m.stars += r.stars || 0; if (r.stars > 0) m.solved++; m.scen[r.scenario] = { stars: r.stars, best: r.best }; }
   for (const r of qz) { const m = map.get(r.user_id); m.quizCorrect += r.best || 0; m.quizTopics++; m.quiz[r.topic] = { best: r.best, total: r.total }; }
   for (const m of map.values()) { m.scenPoints = m.stars * STAR_POINTS; m.quizPoints = m.quizCorrect * QUIZ_POINTS; m.total = m.scenPoints + m.quizPoints; m.badges = badgesFor(m.id); }
   return [...map.values()];
+}
+function teamStandings(st) {
+  const map = new Map();
+  for (const s of st) {
+    if (!s.teamId) continue;
+    const t = map.get(s.teamId) || { id: s.teamId, name: s.team, cls: s.cls, members: [], total: 0, stars: 0, quizCorrect: 0, solved: 0 };
+    t.members.push(s.name); t.total += s.total; t.stars += s.stars; t.quizCorrect += s.quizCorrect; t.solved += s.solved; map.set(s.teamId, t);
+  }
+  return [...map.values()].map(t => ({ ...t, avg: Math.round(t.total / t.members.length) })).sort((a, b) => b.avg - a.avg || b.total - a.total);
 }
 function scenarioRecords(where = '1=1', params = []) {
   const out = {};
@@ -228,8 +244,41 @@ route('POST', '/api/logout', (req, res) => {
 route('GET', '/api/me', (req, res) => {
   const u = currentUser(req); if (!u) return send(res, 200, { user: null });
   const st = standings('u.id = ?', [u.id])[0];
-  send(res, 200, { user: { id: u.id, name: display(u), cls: u.class_name, classId: u.class_id, year: u.year }, stats: st });
+  const team = u.team_id ? q1('SELECT id, name FROM teams WHERE id = ?', u.team_id) : null;
+  send(res, 200, { user: { id: u.id, name: display(u), cls: u.class_name, classId: u.class_id, year: u.year, team }, stats: st, partners: sessionPartners(req).map(p => ({ id: p.id, name: display(p) })) });
 });
+
+// --- Gemeinsam an einem PC (Partner im selben Browser)
+route('POST', '/api/partner/add', async (req, res, b) => {
+  const u = currentUser(req); if (!u) return err(res, 401, 'nicht angemeldet');
+  if (limited(req.socket.remoteAddress)) return err(res, 429, 'Zu viele Versuche. Bitte warte ein paar Minuten.');
+  const s = session(req, 'student'); const ids = JSON.parse(s.partners || '[]');
+  if (ids.length >= 2) return err(res, 400, 'Höchstens 3 Personen an einem PC.');
+  const first = cleanFirst(b.first), last = cleanLast(b.last);
+  const p = first && last && q1('SELECT * FROM users WHERE class_id = ? AND first = ? AND last = ?', u.class_id, first, last);
+  if (!p || !checkPw(String(b.password || ''), p.pw)) return err(res, 401, 'Name oder Passwort stimmen nicht (Partner muss in derselben Klasse sein).');
+  if (p.id === u.id || ids.includes(p.id)) return err(res, 400, 'Ist schon angemeldet.');
+  ids.push(p.id); run('UPDATE sessions SET partners = ? WHERE token = ?', JSON.stringify(ids), s.token);
+  run('UPDATE users SET last_login = ? WHERE id = ?', now(), p.id);
+  send(res, 200, { ok: true, name: display(p) });
+});
+route('POST', '/api/partner/remove', (req, res, b) => {
+  const s = session(req, 'student'); if (!s) return err(res, 401, 'nicht angemeldet');
+  const ids = JSON.parse(s.partners || '[]').filter(id => id !== +b.id);
+  run('UPDATE sessions SET partners = ? WHERE token = ?', JSON.stringify(ids), s.token); send(res, 200, { ok: true });
+});
+/** Gelösten Versuch für die Partner am selben PC übernehmen */
+function creditPartners(req, a, extra = {}) {
+  const ps = sessionPartners(req); if (!ps.length) return [];
+  const isExam = a.comp_id && q1('SELECT kind FROM competitions WHERE id = ?', a.comp_id)?.kind === 'exam'; if (isExam) return [];
+  const full = q1('SELECT * FROM attempts WHERE id = ?', a.id);
+  for (const p of ps) {
+    const r = run(`INSERT INTO attempts (user_id, scenario, actual, started, solved, stars, duration, valid, hints, boots, solution, log, comp_id, partner_of, with_names) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      p.id, full.scenario, full.actual, full.started, full.solved, full.stars, full.duration, full.valid, full.hints, full.boots, full.solution, full.log, full.comp_id, full.id, extra.names || null);
+    if (full.comp_id) { run('INSERT OR IGNORE INTO comp_entries (comp_id, user_id, joined) VALUES (?, ?, ?)', full.comp_id, p.id, now()); run('UPDATE comp_entries SET attempt_id = ? WHERE comp_id = ? AND user_id = ? AND attempt_id IS NULL', Number(r.lastInsertRowid), full.comp_id, p.id); }
+  }
+  return ps;
+}
 
 // --- Szenario-Versuche
 route('POST', '/api/attempt/start', (req, res, b) => {
@@ -277,7 +326,10 @@ route('POST', '/api/attempt/solve', (req, res, b) => {
   const prevBest = q1('SELECT MAX(stars) AS s, MIN(CASE WHEN stars > 0 THEN duration END) AS d FROM attempts WHERE user_id = ? AND scenario = ? AND solved IS NOT NULL AND valid = 1', u.id, a.scenario);
   const firstClass = stars > 0 && valid && !q1('SELECT 1 FROM attempts x JOIN users y ON y.id = x.user_id WHERE x.scenario = ? AND x.solved IS NOT NULL AND x.stars > 0 AND x.valid = 1 AND y.class_id = ?', a.scenario, u.class_id);
   const firstAll = stars > 0 && valid && !q1('SELECT 1 FROM attempts x JOIN users y ON y.id = x.user_id JOIN classes c ON c.id = y.class_id WHERE x.scenario = ? AND x.solved IS NOT NULL AND x.stars > 0 AND x.valid = 1 AND c.year = ?', a.scenario, u.year);
-  run('UPDATE attempts SET solved = ?, stars = ?, duration = ?, valid = ? WHERE id = ?', t, stars, dur, valid, a.id);
+  const partnerList = sessionPartners(req);
+  const allNames = [display(u), ...partnerList.map(display)].join(', ');
+  run('UPDATE attempts SET solved = ?, stars = ?, duration = ?, valid = ?, with_names = ? WHERE id = ?', t, stars, dur, valid, partnerList.length ? allNames : null, a.id);
+  const credited = creditPartners(req, a, { names: allNames });
   // Platz nach Zeit in der Klasse
   const faster = stars > 0 ? q1(`SELECT COUNT(*) AS n FROM (SELECT x.user_id, MIN(x.duration) AS d FROM attempts x JOIN users y ON y.id = x.user_id
     WHERE x.scenario = ? AND x.stars > 0 AND x.valid = 1 AND y.class_id = ? GROUP BY x.user_id) WHERE d < ?`, a.scenario, u.class_id, dur).n : null;
@@ -294,6 +346,7 @@ route('POST', '/api/attempt/solve', (req, res, b) => {
     comp, stars, duration: dur, valid: !!valid, hints: a.hints, boots: a.boots, solutionViewed: !!a.solution,
     newBestStars: stars > (prevBest?.s ?? -1), newBestTime: stars > 0 && (prevBest?.d == null || dur < prevBest.d),
     firstInClass: !!firstClass, firstOverall: !!firstAll, rankClass: faster != null ? faster + 1 : null, points: stars * STAR_POINTS,
+    partners: credited.map(display),
   });
 });
 
@@ -330,6 +383,7 @@ route('POST', '/api/quiz/finish', (req, res, b) => {
   const t = now();
   const prev = a.user_id ? q1('SELECT MAX(correct) AS c FROM quiz_attempts WHERE user_id = ? AND topic = ? AND finished IS NOT NULL', a.user_id, a.topic) : null;
   run('UPDATE quiz_attempts SET finished = ?, correct = ?, total = ?, duration = ? WHERE id = ?', t, correct, ids.length, t - a.started, a.id);
+  if (a.user_id) for (const p of sessionPartners(req)) run('INSERT INTO quiz_attempts (user_id, topic, questions, answers, started, finished, correct, total, duration, partner_of) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)', p.id, a.topic, a.questions, a.answers, a.started, t, correct, ids.length, t - a.started, a.id);
   send(res, 200, { correct, total: ids.length, duration: t - a.started, points: correct * QUIZ_POINTS, counted: !!a.user_id, newBest: a.user_id ? correct > (prev?.c ?? -1) : false });
 });
 
@@ -337,8 +391,9 @@ route('POST', '/api/quiz/finish', (req, res, b) => {
 route('GET', '/api/leaderboard', (req, res, b, query) => {
   const u = currentUser(req);
   const [w, p] = scopeWhere(query, u);
-  const list = standings(w, p).filter(s => s.total > 0 || query.all);
-  send(res, 200, { standings: list, records: scenarioRecords(w, p), starPoints: STAR_POINTS, quizPoints: QUIZ_POINTS, me: u?.id ?? null });
+  const all = standings(w, p);
+  const list = all.filter(s => s.total > 0 || query.all);
+  send(res, 200, { standings: list, teams: teamStandings(all), records: scenarioRecords(w, p), starPoints: STAR_POINTS, quizPoints: QUIZ_POINTS, me: u?.id ?? null });
 });
 
 // --- Wettkampf: Hilfen
@@ -351,16 +406,28 @@ function refreshComp(c) {
   return c;
 }
 function compBoard(c) {
-  const rows = qa(`SELECT e.user_id, e.joined, u.first, u.last, cl.name AS cls, a.solved, a.stars, a.hints, a.boots, a.started
-    FROM comp_entries e JOIN users u ON u.id = e.user_id JOIN classes cl ON cl.id = u.class_id LEFT JOIN attempts a ON a.id = e.attempt_id WHERE e.comp_id = ?`, c.id);
+  const rows = qa(`SELECT e.user_id, e.joined, u.first, u.last, u.team_id, tm.name AS team, cl.name AS cls, a.solved, a.stars, a.hints, a.boots, a.started
+    FROM comp_entries e JOIN users u ON u.id = e.user_id JOIN classes cl ON cl.id = u.class_id LEFT JOIN teams tm ON tm.id = u.team_id LEFT JOIN attempts a ON a.id = e.attempt_id WHERE e.comp_id = ?`, c.id);
   const limitEnd = c.time_limit > 0 && c.started ? c.started + c.time_limit * 60e3 : Infinity;
   const list = rows.map(r => {
     const solved = r.solved && r.solved <= limitEnd && r.stars > 0;
-    return { userId: r.user_id, name: display(r), cls: r.cls, joined: r.joined, solved: !!solved, late: !!r.solved && !solved,
+    return { userId: r.user_id, name: display(r), cls: r.cls, teamId: r.team_id || null, team: r.team || null, joined: r.joined, solved: !!solved, late: !!r.solved && !solved,
       time: r.solved && c.started ? r.solved - c.started : null, stars: r.stars ?? null, hints: r.hints ?? 0, boots: r.boots ?? 0, playing: !!r.started && !r.solved };
   });
   list.sort((x, y) => (y.solved - x.solved) || (x.solved ? x.time - y.time || y.stars - x.stars : y.boots - x.boots) || x.name.localeCompare(y.name));
   let rank = 0; list.forEach(x => { if (x.solved) x.rank = ++rank; else x.rank = null; });
+  return list;
+}
+/** Team-Wertung im Wettkampf: Anteil gelöst, dann Durchschnittszeit */
+function compTeamBoard(board) {
+  const map = new Map();
+  for (const r of board) {
+    const k = r.teamId || 'none'; const t = map.get(k) || { name: r.team || 'ohne Team', cls: r.cls, n: 0, solved: 0, times: [] };
+    t.n++; if (r.solved) { t.solved++; t.times.push(r.time); } map.set(k, t);
+  }
+  const list = [...map.entries()].filter(([k]) => k !== 'none').map(([id, t]) => ({ id, name: t.name, cls: t.cls, members: t.n, solved: t.solved, ratio: t.solved / t.n, avgTime: t.times.length ? Math.round(t.times.reduce((a, b) => a + b, 0) / t.times.length) : null }));
+  list.sort((a, b) => b.ratio - a.ratio || (a.avgTime ?? 1e12) - (b.avgTime ?? 1e12));
+  list.forEach((t, i) => t.rank = t.solved ? i + 1 : null);
   return list;
 }
 function compPublic(c, withScenario) {
@@ -418,8 +485,10 @@ route('GET', '/api/comp/current', (req, res) => {
       count: q1('SELECT COUNT(*) AS n FROM comp_entries WHERE comp_id = ?', c.id).n });
   }
   const board = compBoard(c);
+  const opt = JSON.parse(c.options || '{}');
+  const tb = opt.teams ? compTeamBoard(board) : null;
   send(res, 200, { comp: compPublic(c, c.status !== 'lobby'), now: now(), joined: !!entry, me: board.find(x => x.userId === u.id) || null,
-    count: board.length, top: board.slice(0, 5).map(({ userId, ...r }) => r) });
+    count: board.length, top: board.slice(0, 5).map(({ userId, ...r }) => r), teams: tb ? tb.slice(0, 5) : null, myTeam: tb && u.team_id ? tb.find(t => t.id === u.team_id) || null : null });
 });
 route('POST', '/api/comp/join', (req, res, b) => {
   const u = currentUser(req); if (!u) return err(res, 401, 'nicht angemeldet');
@@ -524,6 +593,43 @@ route('GET', '/api/admin/students', (req, res, b, q) => {
   const extra = new Map(qa(`SELECT u.id, u.created, u.last_login FROM users u JOIN classes c ON c.id = u.class_id WHERE ${where}`, ...p).map(r => [r.id, r]));
   send(res, 200, st.map(s => ({ ...s, created: extra.get(s.id)?.created, lastLogin: extra.get(s.id)?.last_login })));
 }, 'admin');
+// --- Teams (Lehrkraft)
+route('GET', '/api/admin/teams', (req, res, b, q) => {
+  const ids = ownClassIds(req.teacher).filter(id => !q.classId || id === +q.classId);
+  send(res, 200, qa(`SELECT t.id, t.name, t.class_id AS classId, (SELECT COUNT(*) FROM users u WHERE u.team_id = t.id) AS n FROM teams t WHERE t.class_id IN (${inList(ids)}) ORDER BY t.name`, ...ids));
+}, 'admin');
+route('POST', '/api/admin/teams', (req, res, b) => {
+  if (!ownsClass(req.teacher, b.classId)) return err(res, 403, 'kein Zugriff');
+  const name = String(b.name || '').trim().slice(0, 30); if (!name) return err(res, 400, 'Bitte einen Namen eingeben.');
+  const r = run('INSERT INTO teams (class_id, name, created) VALUES (?, ?, ?)', +b.classId, name, now()); send(res, 200, { ok: true, id: Number(r.lastInsertRowid) });
+}, 'admin');
+route('PATCH', '/api/admin/teams/:id', (req, res, b, q, m) => {
+  const t = q1('SELECT * FROM teams WHERE id = ?', +m.id); if (!t || !ownsClass(req.teacher, t.class_id)) return err(res, 403, 'kein Zugriff');
+  const name = String(b.name || '').trim().slice(0, 30); if (name) run('UPDATE teams SET name = ? WHERE id = ?', name, t.id); send(res, 200, { ok: true });
+}, 'admin');
+route('DELETE', '/api/admin/teams/:id', (req, res, b, q, m) => {
+  const t = q1('SELECT * FROM teams WHERE id = ?', +m.id); if (!t || !ownsClass(req.teacher, t.class_id)) return err(res, 403, 'kein Zugriff');
+  run('UPDATE users SET team_id = NULL WHERE team_id = ?', t.id); run('DELETE FROM teams WHERE id = ?', t.id); send(res, 200, { ok: true });
+}, 'admin');
+route('POST', '/api/admin/students/:id/team', (req, res, b, q, m) => {
+  const u = q1('SELECT * FROM users WHERE id = ?', +m.id); if (!u || !ownsClass(req.teacher, u.class_id)) return err(res, 403, 'kein Zugriff');
+  const t = b.teamId ? q1('SELECT * FROM teams WHERE id = ? AND class_id = ?', +b.teamId, u.class_id) : null;
+  if (b.teamId && !t) return err(res, 400, 'Team gehört nicht zur Klasse.');
+  run('UPDATE users SET team_id = ? WHERE id = ?', t ? t.id : null, u.id); send(res, 200, { ok: true });
+}, 'admin');
+route('POST', '/api/admin/teams/random', (req, res, b) => {
+  if (!ownsClass(req.teacher, b.classId)) return err(res, 403, 'kein Zugriff');
+  const size = Math.max(2, Math.min(6, Math.round(+b.size || 3)));
+  const users = shuffle(qa('SELECT id FROM users WHERE class_id = ?', +b.classId)); if (!users.length) return err(res, 400, 'Die Klasse hat noch keine Schüler.');
+  const n = Math.max(1, Math.round(users.length / size));
+  const old = qa('SELECT id FROM teams WHERE class_id = ?', +b.classId).map(r => r.id);
+  run('UPDATE users SET team_id = NULL WHERE class_id = ?', +b.classId); if (old.length) run(`DELETE FROM teams WHERE id IN (${inList(old)})`, ...old);
+  const NAMES = ['Team CPU', 'Team RAM', 'Team SSD', 'Team GPU', 'Team BIOS', 'Team Chipsatz', 'Team Netzteil', 'Team PCIe', 'Team USB', 'Team LAN', 'Team Kühler', 'Team Takt'];
+  const tids = Array.from({ length: n }, (_, i) => Number(run('INSERT INTO teams (class_id, name, created) VALUES (?, ?, ?)', +b.classId, NAMES[i] || 'Team ' + (i + 1), now()).lastInsertRowid));
+  users.forEach((u, i) => run('UPDATE users SET team_id = ? WHERE id = ?', tids[i % n], u.id));
+  send(res, 200, { ok: true, teams: n });
+}, 'admin');
+
 route('GET', '/api/admin/students/:id/attempts', (req, res, b, q, m) => {
   if (!ownsStudent(req.teacher, m.id)) return err(res, 403, 'kein Zugriff');
   send(res, 200, {
@@ -751,7 +857,7 @@ route('POST', '/api/admin/comps', (req, res, b) => {
   const busy = qa("SELECT * FROM competitions WHERE status IN ('lobby', 'running')").map(refreshComp).filter(c => ['lobby', 'running'].includes(c.status) && compClasses(c).some(id => classIds.includes(id)));
   if (busy.length) return err(res, 409, `Für diese Klasse läuft schon ein Wettkampf („${busy[0].title}“). Bitte erst beenden.`);
   const actual = kind === 'comp' && b.scenario === 'mystery' ? pool[crypto.randomInt(pool.length)] : null;
-  const options = { lexikon: !!b.lexikon, solvePts: Math.max(0, Math.min(50, Math.round(+b.solvePts || 4))), reportPts: Math.max(0, Math.min(50, Math.round(+b.reportPts || 6))) };
+  const options = { teams: kind === 'comp' && !!b.teams, lexikon: !!b.lexikon, solvePts: Math.max(0, Math.min(50, Math.round(+b.solvePts || 4))), reportPts: Math.max(0, Math.min(50, Math.round(+b.reportPts || 6))) };
   const limit = Math.max(0, Math.min(180, Math.round(+b.timeLimit || 0)));
   const title = String(b.title || '').trim().slice(0, 60) || 'Wettkampf';
   const r = run("INSERT INTO competitions (teacher_id, title, class_ids, scenario, actual, time_limit, hints, status, created, kind, tasks, options) VALUES (?, ?, ?, ?, ?, ?, ?, 'lobby', ?, ?, ?, ?)",
@@ -763,7 +869,7 @@ route('GET', '/api/admin/comps/:id', (req, res, b, q, m) => {
   if (!ownsComp(req.teacher, c)) return err(res, 404, 'nicht gefunden');
   const names = new Map(qa('SELECT id, name FROM classes').map(x => [x.id, x.name]));
   send(res, 200, { comp: { ...compPublic(c, true), classes: compClasses(c).map(id => names.get(id) || '?'), taskList: c.kind === 'exam' ? JSON.parse(c.tasks) : null },
-    board: c.kind === 'exam' ? examBoard(c) : compBoard(c), now: now() });
+    board: c.kind === 'exam' ? examBoard(c) : compBoard(c), teams: c.kind !== 'exam' && JSON.parse(c.options || '{}').teams ? compTeamBoard(compBoard(c)) : null, now: now() });
 }, 'admin');
 for (const [action, from, to] of [['start', ['lobby'], 'running'], ['end', ['running', 'lobby'], 'finished'], ['cancel', ['lobby', 'running'], 'cancelled']]) {
   route('POST', `/api/admin/comps/:id/${action}`, (req, res, b, q, m) => {

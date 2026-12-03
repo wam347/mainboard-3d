@@ -10,6 +10,8 @@ Alles läuft offline im Schulnetz. Ein einziger Container: Node.js liefert die S
 - **23 Lernszenarien** mit neutralen Titeln (Grundaufbau, defekter RAM, CMOS leer, BIOS-Update, Netzteil, Front-Panel, Kurzschluss, Sockel-Pins, CPU-Lüfter, Bootreihenfolge, Clear CMOS, Windows 11, VT-x, XMP, Lüfterkurve, CSM/Legacy, Überraschungsfehler …)
 - **BIOS-Setup-Simulation:** UEFI-Menü mit Tastatur (← → ↑ ↓, Enter, +/−, F7, F10, Esc), erreichbar mit **Entf** beim Start
 - **Gehäuse-Modus:** ATX-Gehäuse mit Abstandsbolzen, I/O-Blende, Netzteil, Slotblenden, Schrauben (Board, Netzteil, Grafikkarte, M.2), Front-Panel-Kabel und Glas-Seitenteil
+- **Teams:** gemeinsam an einem PC (Partner-Anmeldung), Team-Bestenliste, Team-Wertung im Wettkampf
+- **Zweisprachig:** Deutsch bleibt stehen, darunter klein Englisch, Ukrainisch oder Türkisch (🌐 oben links)
 - **Abzeichen:** 17 Abzeichen für Schüler (z. B. Fehlerjäger, BIOS-Kenner, Gehäuse-Profi, Quiz-Ass, IT-Berater)
 - **Handbuch-Knopf:** öffnet das Original-Handbuch (lokale PDF oder GIGABYTE-Webseite)
 - **PC-Konfigurator:** Kundenaufträge mit Budget, Teilekatalog mit Richtpreisen, Kompatibilitätsprüfung, Varianten A/B/C, gewichtete Entscheidungsmatrix, Abgabe mit Begründung, Bewertung durch die Lehrkraft, Aufbau im 3D-Modell
@@ -115,6 +117,22 @@ die Uhr läuft aber ab dem gemeinsamen Start.
 - **M.2-SSDs** stecken nach dem Einsetzen schräg und werden erst erkannt, wenn sie festgeschraubt sind (in M2A_CPU hält auch der M.2-Kühlkörper die SSD).
   Das gilt auch außerhalb des Gehäuse-Modus.
 - Die Stromkabel (24-Pin, 8-Pin) kommen im Gehäuse-Modus vom eingebauten Netzteil.
+
+## Teams
+- **Gemeinsam an einem PC:** Nach der Anmeldung auf **👥** klicken – bis zu zwei Partner aus derselben Klasse melden sich mit ihrem eigenen
+  Passwort dazu. Gelöste Szenarien und Quiz zählen dann für alle (auch im Wettkampf, nicht in Prüfungen). In der Lehrer-Ansicht sieht man bei
+  den Versuchen, wer zusammengearbeitet hat.
+- **Team-Bestenliste:** In der Lehrer-Ansicht unter **👥 Teams** Teams anlegen oder **zufällig einteilen** (Größe 2–5). Zuordnung auch in der
+  Schülerliste (Spalte „Team“). In der Bestenliste gibt es den Reiter **Teams** – sortiert nach Durchschnittspunkten pro Kopf.
+- **Team-Wettkampf:** Beim Wettkampf **„Team-Wertung“** anhaken. Gewertet wird: Anteil der Teammitglieder, die es geschafft haben, danach die
+  Durchschnittszeit. Live-Ansicht, Beamer und das Wettkampf-Banner der Schüler zeigen die Team-Platzierung.
+
+## Zweisprachige Anzeige
+- Oben links unter dem Titel: **🌐 Nur Deutsch / Deutsch + English / Deutsch + Українська / Deutsch + Türkçe** (wird im Browser gespeichert).
+- Deutsch bleibt immer sichtbar, die Übersetzung steht klein und blau darunter bzw. dahinter – so lernen die Schüler die deutschen Fachbegriffe mit.
+- Übersetzt sind Oberfläche, Szenarien (Geschichte, Aufgaben, Hinweise, Lösung), Start-Ablauf, Datenwege, Bauteil-Infos, Quiz, Meldungen,
+  Gehäuse-Modus und Kundenaufträge (ca. 1 100 Texte). Noch nur Deutsch: Lexikon-Seiten und die Hilfetexte im BIOS-Setup.
+- Die Übersetzungen stehen in `site/data/i18n.json` (Schlüssel = deutscher Text). Korrekturen durch Muttersprachler einfach dort eintragen.
 
 ## Abzeichen
 Werden automatisch vergeben und sind sofort sichtbar (Knopf 🎖 neben dem Namen, kleine Symbole in der Bestenliste, Spalte in der Lehrer-Ansicht):

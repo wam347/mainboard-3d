@@ -1,7 +1,7 @@
 // Statisches Mainboard: Platine + fest verlötete Bauteile + Steckplätze
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/RoundedBoxGeometry.js';
-import { BOARD, L, R, SX, SZ, M, box, cyl, texTopBox, texFaceBox, rng } from './layout.js';
+import { BOARD, L, R, SX, SZ, M, box, cyl, texTopBox, texFaceBox, rng , HOLE_PX } from './layout.js';
 import { pcbTexture, chipTexture, heatsinkTexture, lgaTexture, portFaceTexture, socketHolesTexture } from './textures.js';
 
 // Bauteil-Grundflächen (Layout-Pixel) – für Siebdruck & damit keine Zufallsbauteile darauf landen
@@ -28,7 +28,7 @@ export function buildBoard(scene) {
   const r = rng(42);
 
   // ---------------- Siebdruck-Daten
-  const silk = { holes: [[64, 44], [291, 339], [757, 500], [60, 484], [64, 821], [612, 520]], outlines: [], texts: [] };
+  const silk = { holes: HOLE_PX, outlines: [], texts: [] };
   const T = (text, x, y, size = 9, extra = {}) => silk.texts.push({ text, x, y, size, ...extra });
   const V = -Math.PI / 2;
   Object.values(FP).forEach(f => silk.outlines.push([f[0] - 2, f[1] - 2, f[2] + 2, f[3] + 2]));
@@ -66,11 +66,16 @@ export function buildBoard(scene) {
   const pcb = new THREE.Mesh(new THREE.BoxGeometry(BOARD.w, BOARD.t, BOARD.h), [edge, edge, top, edge, edge, edge]);
   pcb.position.y = -BOARD.t / 2; pcb.receiveShadow = true; pcb.castShadow = true;
   root.add(reg(pcb, 'board'));
-  // Abstandsbolzen unter den Montagelöchern
+  // Montagelöcher: durchkontaktierte Bohrung (Abstandsbolzen gehören zum Gehäuse)
+  const ringMat = new THREE.MeshStandardMaterial({ color: 0xd9c38a, metalness: 0.9, roughness: 0.3, side: THREE.DoubleSide });
+  const holeMat = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide });
   for (const [x, y] of silk.holes) {
     const p = L(x, y);
-    const s = cyl(0.3, 1.04, M.brass, 6); s.position.set(p.x, -BOARD.t - 0.52, p.z); root.add(s);
-    const scr = cyl(0.32, 0.12, M.steelDark, 16); scr.position.set(p.x, 0.06, p.z); root.add(scr);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.42, 32), ringMat); ring.rotation.x = -Math.PI / 2; ring.position.set(p.x, 0.004, p.z); root.add(ring);
+    const hole = new THREE.Mesh(new THREE.CircleGeometry(0.2, 24), holeMat); hole.rotation.x = -Math.PI / 2; hole.position.set(p.x, 0.005, p.z); root.add(hole);
+    const wall = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, BOARD.t + 0.01, 24, 1, true), ringMat); wall.position.set(p.x, -BOARD.t / 2, p.z); root.add(wall);
+    const ringB = ring.clone(); ringB.position.y = -BOARD.t - 0.004; root.add(ringB);
+    const silkC = new THREE.Mesh(new THREE.RingGeometry(0.52, 0.57, 40), new THREE.MeshBasicMaterial({ color: 0xe8e8e8 })); silkC.rotation.x = -Math.PI / 2; silkC.position.set(p.x, 0.003, p.z); root.add(silkC);
   }
 
   // ---------------- VRM (Spannungswandler) mit Kühlkörpern

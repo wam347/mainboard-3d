@@ -512,3 +512,18 @@ body.in-exam #scen-list { display: none !important; }
 .bdg > span { grid-row: 1 / 3; font-size: 32px; display: grid; place-items: center; } .bdg b { font-size: 15px; } .bdg small { color: var(--text2); font-size: 12.5px; line-height: 1.3; }
 .bdg-mini i { font-style: normal; font-size: 13px; margin-left: 1px; }
 
+
+/* ================= Zweisprachig ================= */
+.top-links { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.lang-l { font-size: 13px; color: var(--text2); display: inline-flex; align-items: center; gap: 4px; }
+.lang-sel { background: #141c2a; color: var(--text); border: 1px solid var(--border); border-radius: 7px; padding: 3px 6px; font-size: 13px; }
+.tl { display: block; font-size: .84em; line-height: 1.3; color: #7dd3fc; font-style: italic; font-weight: 400; margin-top: 2px; text-transform: none; letter-spacing: 0; }
+.tl.in { display: inline; margin: 0 0 0 .45em; }
+.tl.in::before { content: '/ '; opacity: .6; }
+.tl.tiny { display: block; margin: 0; font-size: .74em; }
+.tl.tiny::before { content: none; }
+.tl:lang(uk) { font-style: normal; }
+.toast .tl { color: #bae6fd; }
+@media print { .tl { color: #1d4ed8; } }
+x-tl { display: inline; } x-tlw { display: block; min-width: 0; }
+x-tl.tl:not(.in):not(.tiny) { display: block; }

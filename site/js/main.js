@@ -10,6 +10,7 @@ import { createFlow, BUSES, BUS_TYPES } from './flow.js';
 import { bootSteps, ROUTES, SCENARIOS, DEFAULT_LAYOUT } from './sim.js';
 import { PAGES, PAGE_OF } from './details.js';
 import { initKonfig } from './konfig.js';
+import { initI18n } from './i18n.js';
 import { createCase, CASE_PARK } from './case.js';
 import { createBios, CMOS_DEFAULTS, memInfo, FAN_RPM } from './bios.js';
 import { api, initOnline, isOnline, currentUser, scenarioStart, scenarioEvent, scenarioSolved, attemptStarted, bestFor, resultHTML, fmtTime, activeComp, openReport, examSkip, currentAttempt, pollNow } from './online.js';
@@ -1360,4 +1361,5 @@ const MANUAL_WEB = 'https://download.gigabyte.com/FileList/Manual/mb_manual_b760
 let manualUrl = MANUAL_WEB;
 fetch('handbuch/handbuch.pdf', { method: 'HEAD' }).then(r => { if (r.ok && (r.headers.get('content-type') || '').includes('pdf')) manualUrl = 'handbuch/handbuch.pdf'; }).catch(() => { });
 $('#btn-manual').onclick = () => window.open(manualUrl, '_blank', 'noopener');
+initI18n();
 window.__app = { konfig, caseObj, boardFly, screwM2, setCaseMode, get caseMode() { return caseMode; }, get cmos() { return cmos; }, bios, requestSetup, openDetail, parts: partById, slots: S, select, toggle, powerOn, camera, controls, startScenario, SCENARIOS, player, flow, faults, state };

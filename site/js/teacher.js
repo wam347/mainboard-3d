@@ -35,6 +35,7 @@ async function boot() {
   await loadClasses();
   await loadBadgeDefs();
   await loadStudents();
+  await loadTeams();
   await initKonfigAdmin();
   await loadComps();
 }
@@ -103,10 +104,13 @@ async function loadStudents() {
   const cid = $('#st-class').value;
   $('#csv').href = 'api/admin/export.csv' + (cid ? '?classId=' + cid : '');
   const list = (await api('admin/students' + (cid ? '?classId=' + cid : ''))).sort((a, b) => b.total - a.total);
-  $('#students').innerHTML = list.length ? `<table class="t"><thead><tr><th>Name</th><th>Klasse</th><th>Sterne</th><th>gelöst</th><th>Quiz richtig</th><th>Punkte</th><th>Abzeichen</th><th>letzte Anmeldung</th><th></th></tr></thead><tbody>
-    ${list.map(s => `<tr><td><b>${esc(s.name)}</b></td><td>${esc(s.cls)}</td><td>★ ${s.stars}</td><td>${s.solved} / ${SCENARIOS.length}</td><td>${s.quizCorrect}</td><td><b>${s.total}</b></td><td>${(s.badges || []).map(id => badgeIcon(id)).filter(Boolean).map(b => `<span title="${esc(b.name)}: ${esc(b.desc)}">${b.icon}</span>`).join('') || '<span class="muted">–</span>'}</td><td class="muted">${dt(s.lastLogin)}</td>
+  const allTeams = await api('admin/teams');
+  $('#students').innerHTML = list.length ? `<table class="t"><thead><tr><th>Name</th><th>Klasse</th><th>Sterne</th><th>gelöst</th><th>Quiz richtig</th><th>Punkte</th><th>Abzeichen</th><th>Team</th><th>letzte Anmeldung</th><th></th></tr></thead><tbody>
+    ${list.map(s => `<tr><td><b>${esc(s.name)}</b></td><td>${esc(s.cls)}</td><td>★ ${s.stars}</td><td>${s.solved} / ${SCENARIOS.length}</td><td>${s.quizCorrect}</td><td><b>${s.total}</b></td><td>${(s.badges || []).map(id => badgeIcon(id)).filter(Boolean).map(b => `<span title="${esc(b.name)}: ${esc(b.desc)}">${b.icon}</span>`).join('') || '<span class="muted">–</span>'}</td>
+      <td><select class="t-sel sm" data-team="${s.id}"><option value="">–</option>${allTeams.filter(t => t.classId === s.classId).map(t => `<option value="${t.id}" ${t.id === s.teamId ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></td><td class="muted">${dt(s.lastLogin)}</td>
       <td><button class="t-btn sm" data-act="det" data-id="${s.id}">Ergebnisse</button> <button class="t-btn sm" data-act="pw" data-id="${s.id}">Passwort</button> <button class="t-btn sm warn" data-act="del" data-id="${s.id}">Löschen</button></td></tr>`).join('')}
     </tbody></table>` : '<p class="muted">Noch niemand registriert.</p>';
+  $('#students').querySelectorAll('[data-team]').forEach(sel => sel.onchange = async () => { try { await api(`admin/students/${sel.dataset.team}/team`, { teamId: sel.value ? +sel.value : null }); toast('Team gespeichert.'); loadTeams(); } catch (e) { toast(e.message, 'warn'); } });
   $('#students').querySelectorAll('button').forEach(b => b.onclick = async () => {
     const s = list.find(x => x.id === +b.dataset.id);
     try {
@@ -148,7 +152,7 @@ $('#f-comp').onsubmit = async (e) => {
   const classIds = [...document.querySelectorAll('#comp-classes input:checked')].map(i => +i.value);
   const kind = f.kind.value;
   try {
-    const r = await api('admin/comps', { kind, title: f.title.value, scenario: f.scenario.value, tasks: examPick, timeLimit: +f.limit.value, hints: f.hints.checked, lexikon: f.lexikon.checked, solvePts: +f.solvePts.value, reportPts: +f.reportPts.value, classIds });
+    const r = await api('admin/comps', { kind, title: f.title.value, scenario: f.scenario.value, tasks: examPick, timeLimit: +f.limit.value, hints: f.hints.checked, teams: f.teams.checked, lexikon: f.lexikon.checked, solvePts: +f.solvePts.value, reportPts: +f.reportPts.value, classIds });
     toast(kind === 'exam' ? 'Warteraum der Prüfung ist offen.' : 'Warteraum ist offen. Die Schüler sehen den Wettkampf jetzt im 3D-Modell.');
     liveId = r.id; await loadComps(); openLive();
   } catch (er) { toast(er.message, 'warn'); }
@@ -205,6 +209,7 @@ function renderLive() {
       ${['lobby', 'running'].includes(c.status) ? '<button class="t-btn" id="lv-end">■ Beenden</button><button class="t-btn warn" id="lv-cancel">Abbrechen</button>' : ''}
       <button class="t-btn" id="lv-beam">📽 Auf den Beamer</button>
     </div>
+    ${live.teams?.length ? `<h4 style="margin:4px 0 6px">👥 Team-Wertung</h4><table class="t" style="margin-bottom:12px"><thead><tr><th>Platz</th><th>Team</th><th>geschafft</th><th>Ø Zeit</th></tr></thead><tbody>${live.teams.map(t => `<tr><td>${t.rank ? (['🥇', '🥈', '🥉'][t.rank - 1] || t.rank + '.') : ''}</td><td><b>${esc(t.name)}</b> <span class="muted">${esc(t.cls)}</span></td><td>${t.solved} / ${t.members}</td><td>${t.avgTime != null ? fmtClock(t.avgTime) : '–'}</td></tr>`).join('')}</tbody></table>` : ''}
     ${b.length ? `<table class="t"><thead><tr><th>Platz</th><th>Name</th><th>Klasse</th><th>Ergebnis</th><th>Hinweise</th></tr></thead><tbody>${b.map(r => `<tr><td>${r.rank ? (['🥇', '🥈', '🥉'][r.rank - 1] || r.rank + '.') : ''}</td><td><b>${esc(r.name)}</b></td><td>${esc(r.cls)}</td><td>${rowStatus(r, c)}</td><td>${r.hints}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Noch niemand im Warteraum. Die Schüler müssen im 3D-Modell angemeldet sein.</p>'}</div>`;
   $('#lv-start') && ($('#lv-start').onclick = () => compAction('start'));
   $('#lv-end') && ($('#lv-end').onclick = () => { if (confirm('Wettkampf jetzt beenden?')) compAction('end'); });
@@ -240,7 +245,8 @@ function renderBeam() {
   const ranked = b.filter(r => r.solved);
   const podium = ['finished'].includes(c.status) && ranked.length ? `<div class="podium">${[ranked[1], ranked[0], ranked[2]].map((r, i) => r ? `<div class="p${[2, 1, 3][i]}"><i>${['🥈', '🥇', '🥉'][i]}</i><b>${esc(r.name)}</b><span>${fmtClock(r.time)} · ${'★'.repeat(r.stars)}</span></div>` : '').join('')}</div>` : '';
   if (c.status === 'cancelled') { body.innerHTML = '<div class="cb-wait">Der Wettkampf wurde abgebrochen.</div>'; return; }
-  body.innerHTML = podium + `<table class="cb"><tbody>${b.slice(0, 14).map(r => `<tr class="${r.solved ? 'done' : 'play'}"><td class="rk">${r.rank ? (['🥇', '🥈', '🥉'][r.rank - 1] || r.rank + '.') : ''}</td><td>${esc(r.name)}</td><td>${esc(r.cls)}</td><td>${rowStatus(r, c)}</td></tr>`).join('')}</tbody></table>`;
+  const tb = live.teams?.length ? `<div class="cb-teams">${live.teams.slice(0, 8).map(t => `<div class="${t.rank === 1 ? 'lead' : ''}"><i>${t.rank ? (['🥇', '🥈', '🥉'][t.rank - 1] || t.rank + '.') : '·'}</i><b>${esc(t.name)}</b><span>${t.solved}/${t.members}${t.avgTime != null ? ' · Ø ' + fmtClock(t.avgTime) : ''}</span></div>`).join('')}</div>` : '';
+  body.innerHTML = tb + podium + `<table class="cb"><tbody>${b.slice(0, 14).map(r => `<tr class="${r.solved ? 'done' : 'play'}"><td class="rk">${r.rank ? (['🥇', '🥈', '🥉'][r.rank - 1] || r.rank + '.') : ''}</td><td>${esc(r.name)}</td><td>${esc(r.cls)}</td><td>${rowStatus(r, c)}</td></tr>`).join('')}</tbody></table>`;
 }
 
 // ---------------------------------------------------------------- Ranglisten-Beamer
@@ -407,3 +413,20 @@ $('#cat-json').onclick = () => {
     try { await api('admin/catalog', d, 'PUT'); kcat = await api('catalog'); renderCatalog(); $('#detail-modal').hidden = true; toast('Katalog gespeichert.'); } catch (e) { $('#cat-ta-msg').textContent = e.message; }
   };
 };
+
+
+// ================================================================ Teams
+async function loadTeams() {
+  const sel = $('#tm-class');
+  if (!sel.options.length) { sel.innerHTML = classes.map(c => `<option value="${c.id}">${esc(c.name)} (${esc(c.year)})</option>`).join(''); sel.onchange = loadTeams; }
+  const cid = +sel.value; if (!cid) { $('#tm-body').innerHTML = '<p class="muted">Erst eine Klasse anlegen.</p>'; return; }
+  const [teams, studs] = await Promise.all([api('admin/teams?classId=' + cid), api('admin/students?classId=' + cid)]);
+  const free = studs.filter(s => !s.teamId);
+  $('#tm-body').innerHTML = `<div class="tm-grid">${teams.map(t => `<div class="tm-card"><h4><span>${esc(t.name)}</span><button class="t-btn sm" data-ren="${t.id}" title="Umbenennen">✎</button><button class="t-btn sm warn" data-del="${t.id}" title="Team löschen">✕</button></h4>
+      <ul>${studs.filter(s => s.teamId === t.id).map(s => `<li>${esc(s.name)} <span class="muted">${s.total} P.</span></li>`).join('') || '<li class="muted">noch leer</li>'}</ul></div>`).join('')}
+    ${free.length ? `<div class="tm-card free"><h4>Ohne Team</h4><ul>${free.map(s => `<li>${esc(s.name)}</li>`).join('')}</ul></div>` : ''}</div>`;
+  $('#tm-body').querySelectorAll('[data-ren]').forEach(b => b.onclick = async () => { const n = prompt('Neuer Teamname:'); if (!n) return; await api('admin/teams/' + b.dataset.ren, { name: n }, 'PATCH'); loadTeams(); loadStudents(); });
+  $('#tm-body').querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { if (!confirm('Team löschen? Die Mitglieder sind danach ohne Team.')) return; await api('admin/teams/' + b.dataset.del, null, 'DELETE'); loadTeams(); loadStudents(); });
+}
+$('#tm-new').onclick = async () => { const cid = +$('#tm-class').value; if (!cid) return; const n = prompt('Name des neuen Teams:', 'Team ' + ($('#tm-body').querySelectorAll('.tm-card:not(.free)').length + 1)); if (!n) return; try { await api('admin/teams', { classId: cid, name: n }); loadTeams(); loadStudents(); } catch (e) { toast(e.message, 'warn'); } };
+$('#tm-random').onclick = async () => { const cid = +$('#tm-class').value; if (!cid) return; if (!confirm('Alle Schüler der Klasse zufällig neu einteilen? Bestehende Teams werden ersetzt.')) return; const r = await api('admin/teams/random', { classId: cid, size: +$('#tm-size').value }); toast(`${r.teams} Teams gebildet.`); loadTeams(); loadStudents(); };

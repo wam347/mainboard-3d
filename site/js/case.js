@@ -2,14 +2,13 @@
 // Slotblenden, Schrauben, Front-Panel-Kabel und Seitenteil.
 // Koordinaten des Gehäuses = Koordinaten des Boards, wenn das Board eingebaut ist.
 import * as THREE from 'three';
-import { L, M, box, cyl } from './layout.js';
+import { L, M, box, cyl, HOLE_PX } from './layout.js';
 
 export const CASE_PARK = new THREE.Vector3(-54, 0, 0);
 const RX = -12.95, FX = 15.4, TZ = -20.2, BZ = 26.6, YT = -0.82, YH = 17.2;
 // Montagelöcher des Boards (Layout-Pixel) und Gewinde für andere Formate (Fallen!)
 export const HOLES = [
-  { px: [64, 44], board: true }, { px: [291, 339], board: true }, { px: [757, 500], board: true },
-  { px: [60, 484], board: true }, { px: [64, 821], board: true }, { px: [612, 520], board: true },
+  ...HOLE_PX.map(px => ({ px, board: true })),
   { px: [392, 705], board: false }, { px: [470, 250], board: false }, { px: [700, 860], board: false },
 ];
 const SLOT_PY = [498, 559, 620, 680, 741, 802, 862];   // 7 Slotblenden, Index 1 = PCIEX16

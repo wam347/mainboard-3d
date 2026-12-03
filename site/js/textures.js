@@ -102,9 +102,7 @@ export function pcbTexture(footprints, silk) {
   // Montagelöcher
   for (const [x, y] of silk.holes) {
     const [cx, cy] = C(x, y);
-    g.fillStyle = '#b8bcc2'; g.beginPath(); g.arc(cx, cy, 26, 0, 7); g.fill();
-    g.fillStyle = '#d7d9dc'; for (let a = 0; a < 8; a++) { g.beginPath(); g.arc(cx + Math.cos(a * Math.PI / 4) * 20, cy + Math.sin(a * Math.PI / 4) * 20, 3, 0, 7); g.fill(); }
-    g.fillStyle = '#070708'; g.beginPath(); g.arc(cx, cy, 13, 0, 7); g.fill();
+    g.fillStyle = '#111316'; g.beginPath(); g.arc(cx, cy, 34, 0, 7); g.fill();
   }
 
   // Siebdruck: Umrisse

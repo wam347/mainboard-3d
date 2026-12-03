@@ -36,6 +36,10 @@
     .kfa-iss { list-style: none; font-size: 12.5px; margin-top: 6px; } .kfa-iss li { padding: 2px 0; } .kfa-iss .err { color: #fca5a5; } .kfa-iss .warn { color: #fde68a; } .kfa-iss .ok { color: #86efac; }
     .kfa-reason { white-space: pre-wrap; background: #0b1220; border-radius: 8px; padding: 10px; line-height: 1.45; }
     #dm-body h4 { margin: 12px 0 6px; }
+    .tm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; } .tm-card { border: 1px solid #334155; border-radius: 10px; padding: 9px 11px; } .tm-card.free { border-style: dashed; }
+    .tm-card h4 { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; } .tm-card h4 span { flex: 1; } .tm-card ul { list-style: none; font-size: 14px; line-height: 1.6; }
+    select.t-sel.sm { padding: 3px 6px; font-size: 13px; }
+    .cb-teams { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 0 0 18px; } .cb-teams div { padding: 10px 16px; border-radius: 12px; background: #ffffff10; display: flex; gap: 10px; align-items: baseline; font-size: 22px; } .cb-teams div.lead { background: #facc1530; } .cb-teams span { font-size: 16px; opacity: .8; }
     .cat-grp { margin-bottom: 8px; border: 1px solid #1f2937; border-radius: 10px; padding: 8px 10px; } .cat-grp summary { cursor: pointer; font-weight: 600; }
     .cat-grp input[type=number] { padding: 5px 7px; border-radius: 6px; border: 1px solid #334155; background: #0b1220; color: #fff; }
     #beamer { position: fixed; inset: 0; z-index: 50; background: #0b0f18; padding: 28px 40px; overflow: auto; }
@@ -110,6 +114,7 @@
           <label class="only-comp">Szenario<select name="scenario" id="comp-scen"></select></label>
           <label>Zeitlimit<select name="limit"><option value="0">ohne</option><option value="5">5 min</option><option value="10" selected>10 min</option><option value="15">15 min</option><option value="20">20 min</option><option value="30">30 min</option></select></label>
           <label class="chk"><span>Hinweise</span><span><input type="checkbox" name="hints"> erlaubt</span></label>
+          <label class="chk only-comp"><span>Team-Wertung</span><span><input type="checkbox" name="teams"> Teams vergleichen</span></label>
           <label class="chk only-exam"><span>Lexikon</span><span><input type="checkbox" name="lexikon"> erlaubt</span></label>
           <label class="only-exam">Punkte Lösung<input name="solvePts" type="number" min="0" max="50" value="4" style="width:80px"></label>
           <label class="only-exam">Punkte Bericht (max.)<input name="reportPts" type="number" min="0" max="50" value="6" style="width:80px"></label>
@@ -120,6 +125,14 @@
         <p class="muted only-exam" style="margin-top:8px">In der Prüfung: keine Lösung, kein Quiz, keine Bestenliste. Nach jeder Aufgabe schreiben die Schüler einen Reparaturbericht (Symptom, Diagnose, Maßnahme, Test). Aufgaben können übersprungen werden. Die Punkte für den Bericht vergibst du beim Bewerten.</p>
         <div id="comp-live"></div>
         <div id="comp-list"></div>
+      </section>
+
+      <section class="t-card" id="teams-card">
+        <h2>👥 Teams <select id="tm-class" class="t-sel"></select><span class="sp"></span>
+          <label class="muted" style="font-weight:400">Größe <select id="tm-size" class="t-sel"><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label>
+          <button id="tm-random" class="t-btn">🎲 Zufällig einteilen</button><button id="tm-new" class="t-btn pri">+ Team</button></h2>
+        <p class="muted">Teams gelten für die Team-Bestenliste und die Team-Wertung im Wettkampf. Zuordnen kannst du hier oder in der Schülerliste (Spalte „Team“). Unabhängig davon können sich 2–3 Schüler im 3D-Modell gemeinsam an einem PC anmelden (👥) – dann zählt eine Lösung für alle.</p>
+        <div id="tm-body"></div>
       </section>
 
       <section class="t-card" id="konfig-card">

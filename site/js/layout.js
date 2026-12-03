@@ -85,3 +85,6 @@ export function rng(seed = 1) {
   let s = seed >>> 0;
   return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
 }
+
+// Montagelöcher des Mainboards (Layout-Pixel) – gemeinsam für Board und Gehäuse
+export const HOLE_PX = [[110, 43], [291, 413], [757, 500], [60, 484], [64, 806], [612, 520]];

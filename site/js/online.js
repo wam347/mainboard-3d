@@ -33,7 +33,7 @@ export const isOnline = () => online;
 export const currentUser = () => me;
 export const myStats = () => stats;
 
-let badgeDefs = [], myBadges = null;
+let badgeDefs = [], myBadges = null, partners = [];
 export const badgeIcon = (id) => badgeDefs.find(b => b.id === id);
 export async function loadBadgeDefs() { try { badgeDefs = (await api('badges')).all; } catch { } }
 async function checkBadges() {
@@ -48,7 +48,7 @@ async function checkBadges() {
 document.addEventListener('mb3d-check-badges', () => checkBadges().then(renderAccount));
 async function refreshMe() {
   const was = me?.id;
-  try { const r = await api('me'); me = r.user; stats = r.stats; } catch { me = null; stats = null; }
+  try { const r = await api('me'); me = r.user; stats = r.stats; partners = r.partners || []; } catch { me = null; stats = null; partners = []; }
   if (me?.id !== was) myBadges = null;
   await checkBadges();
   renderAccount();
@@ -58,14 +58,33 @@ function renderAccount() {
   const el = $('#account');
   if (!online) { el.innerHTML = `<span class="acc-guest" title="Ohne Server (Docker) werden keine Ergebnisse gespeichert.">Gastmodus</span>`; return; }
   if (!me) { el.innerHTML = `<button id="acc-login" class="acc-btn">👤 Anmelden / Registrieren</button>`; $('#acc-login').onclick = () => openAuth('login'); return; }
-  el.innerHTML = `<div class="acc-chip"><b>${esc(me.name)}</b><span>${esc(me.cls)} · ${esc(me.year)}</span></div>
+  el.innerHTML = `<div class="acc-chip"><b>${esc(me.name)}${partners.map(p => ` + ${esc(p.name)}`).join('')}</b><span>${esc(me.cls)} · ${esc(me.year)}${me.team ? ' · 👥 ' + esc(me.team.name) : ''}</span></div>
     <div class="acc-pts"><span title="Sterne aus Szenarien">★ ${stats?.stars ?? 0}</span><span title="Gesamtpunkte">${stats?.total ?? 0} P.</span></div>
+ <button id="acc-partner" class="acc-btn small" title="Gemeinsam an einem PC: Partner anmelden – gelöste Aufgaben zählen für alle">👥 ${partners.length ? partners.length + 1 : '+'}</button>
     <button id="acc-badges" class="acc-btn small" title="Meine Abzeichen">🎖 ${myBadges?.length ?? 0}/${badgeDefs.length}</button>
     <button id="acc-out" class="acc-btn small" title="Abmelden">Abmelden</button>`;
   $('#acc-badges').onclick = openBadges;
+  $('#acc-partner').onclick = openPartner;
   $('#acc-out').onclick = async () => { await api('logout', {}); await refreshMe(); toast('Abgemeldet.', 'info'); };
 }
 
+function openPartner() {
+  let m = $('#partner');
+  if (!m) { m = document.createElement('section'); m.id = 'partner'; m.className = 'modal'; document.body.appendChild(m); m.onclick = (e) => { if (e.target === m) m.hidden = true; }; }
+  m.innerHTML = `<div class="modal-box glass" style="max-width:520px"><div class="modal-head"><h2>👥 Gemeinsam an einem PC</h2><button class="close-btn" id="pt-close">✕</button></div>
+    <p class="q-info">Ihr arbeitet zu zweit oder zu dritt an diesem PC? Dann meldet sich hier der Partner mit seinem eigenen Passwort an. Gelöste Szenarien und Quiz zählen dann für alle (nicht in Prüfungen).</p>
+    <ul class="pt-list"><li><b>${esc(me.name)}</b> <small>angemeldet</small></li>${partners.map(p => `<li><b>${esc(p.name)}</b> <button class="acc-btn small" data-rm="${p.id}">entfernen</button></li>`).join('')}</ul>
+    ${partners.length < 2 ? `<form id="pt-form" class="auth-form"><div class="row2"><label>Vorname<input name="first" required maxlength="30"></label><label>1. Buchstabe Nachname<input name="last" required maxlength="2" placeholder="M"></label></div>
+      <label>Passwort des Partners<input name="pw" type="password" required autocomplete="off"></label><div class="auth-err" id="pt-err"></div><button class="acc-btn primary">Partner hinzufügen</button></form>` : '<p class="q-info">Mehr als 3 Personen an einem PC geht nicht.</p>'}</div>`;
+  m.hidden = false; $('#pt-close').onclick = () => m.hidden = true;
+  m.querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => { await api('partner/remove', { id: +b.dataset.rm }); await refreshMe(); openPartner(); });
+  const f = $('#pt-form');
+  if (f) f.onsubmit = async (e) => {
+    e.preventDefault();
+    try { const r = await api('partner/add', { first: f.first.value, last: f.last.value, password: f.pw.value }); toast(`${r.name} arbeitet jetzt mit.`, 'info'); await refreshMe(); openPartner(); }
+    catch (er) { $('#pt-err').textContent = er.message; }
+  };
+}
 function openBadges() {
   let m = $('#badges');
   if (!m) { m = document.createElement('section'); m.id = 'badges'; m.className = 'modal'; document.body.appendChild(m); m.onclick = (e) => { if (e.target === m) m.hidden = true; }; }
@@ -139,6 +158,7 @@ export function resultHTML(r) {
   else if (r.firstInClass) badges.push('🥇 Als Erste/r in deiner Klasse gelöst!');
   if (r.rankClass) badges.push(`⏱ Platz ${r.rankClass} nach Zeit in deiner Klasse`);
   if (r.newBestTime && !r.firstInClass) badges.push('Neue persönliche Bestzeit!');
+  if (r.partners?.length) badges.push('👥 Zählt auch für: ' + r.partners.map(esc).join(', '));
   return `<div class="result"><div class="res-stars">${starStr(r.stars)}</div>
     <div class="res-line">Zeit: <b>${fmtTime(r.duration)}</b> · Starts: ${r.boots} · Hinweise: ${r.hints} · <b>+${r.points} Punkte</b></div>
     ${r.solutionViewed ? '<div class="res-note">Die Lösung wurde angesehen – dafür gibt es keine Sterne.</div>' : ''}
@@ -277,6 +297,12 @@ function renderScores() {
   document.querySelectorAll('#scores .sc-tab').forEach(b => b.classList.toggle('active', b.dataset.t === sb.tab));
   if (!lastBoard) return;
   const b = lastBoard;
+  if (sb.tab === 'teams') {
+    const t = b.teams || [];
+    $('#scores-body').innerHTML = '<p class="q-info">Teams werden von der Lehrkraft eingeteilt. Sortiert nach Durchschnittspunkten pro Mitglied (damit große und kleine Teams fair verglichen werden).</p>' + (t.length ? `<table class="sc-table"><thead><tr><th>Platz</th><th>Team</th>${sb.scope === 'all' ? '<th>Klasse</th>' : ''}<th>Mitglieder</th><th>Sterne</th><th>Punkte gesamt</th><th>Ø pro Kopf</th></tr></thead><tbody>
+      ${t.map((x, i) => `<tr class="${me?.team?.id === x.id ? 'me' : ''}"><td class="rk">${['🥇', '🥈', '🥉'][i] || (i + 1) + '.'}</td><td><b>${esc(x.name)}</b></td>${sb.scope === 'all' ? `<td>${esc(x.cls)}</td>` : ''}<td><small>${x.members.map(esc).join(', ')}</small></td><td>★ ${x.stars}</td><td>${x.total}</td><td><b>${x.avg}</b></td></tr>`).join('')}</tbody></table>` : '<p class="q-info">Noch keine Teams eingeteilt.</p>');
+    return;
+  }
   const info = { total: `Gesamt = Szenario-Punkte (1 Stern = ${b.starPoints} P.) + Quiz-Punkte (1 richtige Antwort = ${b.quizPoints} P.). Es zählt jeweils das beste Ergebnis.`, scen: '3 Sterne = ohne Hinweis, 2 = mit 1–2 Hinweisen, 1 = mit allen Hinweisen, 0 = Lösung angesehen.', quiz: 'Gezählt wird die beste Anzahl richtiger Antworten je Thema.', rec: 'Wer hat ein Szenario als Erstes gelöst – und wer am schnellsten?' }[sb.tab];
   $('#scores-body').innerHTML = `<p class="q-info">${info}</p>` + (sb.tab === 'rec' ? recordsHTML(b) : boardTable(b, sb.tab));
 }
@@ -352,9 +378,11 @@ function renderComp() {
   box.classList.remove('exam');
   let body = '';
   if (comp.status === 'lobby') body = `<div class="cmp-big">Warte auf den Start …</div><div class="cmp-small">${last.count} im Warteraum · ${comp.timeLimit ? comp.timeLimit + ' Minuten' : 'ohne Zeitlimit'} · Hinweise ${comp.hints ? 'erlaubt' : 'nicht erlaubt'}</div>`;
-  else if (comp.status === 'running') body = `<div class="cmp-big" id="cmp-clock"></div><div class="cmp-small">${meR?.solved ? `✓ Geschafft in ${clk(meR.time)} – <b>Platz ${meR.rank}</b>` : 'Finde den Fehler und repariere den PC!'} · ${top.filter(r => r.solved).length} von ${last.count} fertig</div>
+  const tm = last.myTeam ? `<div class="cmp-small">👥 ${esc(last.myTeam.name)}: ${last.myTeam.solved}/${last.myTeam.members} geschafft${last.myTeam.rank ? ` · <b>Team-Platz ${last.myTeam.rank}</b>` : ''}</div>` : '';
+  if (comp.status === 'lobby') { }
+  else if (comp.status === 'running') body = tm + `<div class="cmp-big" id="cmp-clock"></div><div class="cmp-small">${meR?.solved ? `✓ Geschafft in ${clk(meR.time)} – <b>Platz ${meR.rank}</b>` : 'Finde den Fehler und repariere den PC!'} · ${top.filter(r => r.solved).length} von ${last.count} fertig</div>
     ${top.some(r => r.solved) ? `<div class="cmp-top">${top.filter(r => r.solved).slice(0, 3).map(r => `<span>${medal(r.rank)} ${esc(r.name)} <b>${clk(r.time)}</b></span>`).join('')}</div>` : ''}`;
-  else if (comp.status === 'finished') body = `<div class="cmp-big">Ergebnis</div><div class="cmp-top">${top.filter(r => r.solved).slice(0, 3).map(r => `<span>${medal(r.rank)} ${esc(r.name)} <b>${clk(r.time)}</b></span>`).join('') || '<span>Niemand hat es geschafft.</span>'}</div>
+  else if (comp.status === 'finished') body = tm + `<div class="cmp-big">Ergebnis</div><div class="cmp-top">${top.filter(r => r.solved).slice(0, 3).map(r => `<span>${medal(r.rank)} ${esc(r.name)} <b>${clk(r.time)}</b></span>`).join('') || '<span>Niemand hat es geschafft.</span>'}</div>
     <div class="cmp-small">${meR?.solved ? `Du: <b>Platz ${meR.rank}</b> in ${clk(meR.time)}` : 'Du hast es diesmal nicht geschafft – beim nächsten Mal!'}</div>`;
   else body = '<div class="cmp-small">Der Wettkampf wurde abgebrochen.</div>';
   box.innerHTML = `<div class="cmp-head"><span>🏁 WETTKAMPF</span><b>${esc(comp.title)}</b>${['finished', 'cancelled'].includes(comp.status) ? '<button class="cmp-x" title="Schließen">✕</button>' : ''}</div>${body}`;
