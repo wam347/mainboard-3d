@@ -81,6 +81,7 @@ db.exec('CREATE TABLE IF NOT EXISTS class_teachers (class_id INTEGER NOT NULL RE
 db.exec('CREATE TABLE IF NOT EXISTS teams (id INTEGER PRIMARY KEY, class_id INTEGER NOT NULL REFERENCES classes(id) ON DELETE CASCADE, name TEXT NOT NULL, created INTEGER NOT NULL)');
 for (const [t, c, def] of [['users', 'team_id', 'INTEGER'], ['sessions', 'partners', "TEXT NOT NULL DEFAULT '[]'"], ['attempts', 'partner_of', 'INTEGER'], ['attempts', 'with_names', 'TEXT'], ['quiz_attempts', 'partner_of', 'INTEGER']]) if (!cols(t).includes(c)) db.exec(`ALTER TABLE ${t} ADD COLUMN ${c} ${def}`);
 if (!cols('classes').includes('teacher_id')) db.exec('ALTER TABLE classes ADD COLUMN teacher_id INTEGER');
+db.exec('CREATE TABLE IF NOT EXISTS os_installs (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, os TEXT NOT NULL, target TEXT NOT NULL, order_id TEXT, data TEXT NOT NULL, score INTEGER NOT NULL, max INTEGER NOT NULL, created INTEGER NOT NULL)');
 db.exec('CREATE TABLE IF NOT EXISTS task_done (user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, task_id TEXT NOT NULL, done INTEGER NOT NULL, PRIMARY KEY (user_id, task_id))');
 if (!cols('classes').includes('stage')) db.exec('ALTER TABLE classes ADD COLUMN stage INTEGER NOT NULL DEFAULT 99'); // Unterrichtsstand, 99 = alles frei
 if (!cols('attempts').includes('comp_id')) db.exec('ALTER TABLE attempts ADD COLUMN comp_id INTEGER');
@@ -460,6 +461,25 @@ route('GET', '/api/admin/analysis', (req, res, b, q) => {
   const mystery = qa(`SELECT actual, COUNT(*) AS tries, SUM(solved IS NOT NULL) AS solved, AVG(hints) AS hints FROM attempts WHERE scenario = 'mystery' AND actual IS NOT NULL AND partner_of IS NULL AND user_id IN (${ul}) GROUP BY actual`, ...users)
     .map(r => ({ ...r, rate: r.solved / r.tries })).sort((a, b2) => a.rate - b2.rate);
   send(res, 200, { students: users.length, quiz, topics, scenarios, mystery });
+}, 'admin');
+
+// --- Installationsprotokolle (LF2 05)
+route('POST', '/api/osinstall/submit', (req, res, b) => {
+  const u = currentUser(req); if (!u) return send(res, 200, { offline: true });
+  const data = JSON.stringify(b).slice(0, 60000);
+  const os = b.os === 'win' ? 'win' : 'ubu', target = b.target === 'vm' ? 'vm' : 'pc';
+  for (const p of [u, ...sessionPartners(req)]) run('INSERT INTO os_installs (user_id, os, target, order_id, data, score, max, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', p.id, os, target, String(b.order || '').slice(0, 30), data, Math.max(0, +b.score || 0), Math.max(0, +b.max || 0), now());
+  send(res, 200, { ok: true });
+});
+route('GET', '/api/admin/osinstalls', (req, res, b, q) => {
+  const [where, p] = teacherWhere(req.teacher, q);
+  const rows = qa(`SELECT o.id, o.os, o.target, o.order_id, o.score, o.max, o.created, u.first, u.last, c.name AS cls FROM os_installs o JOIN users u ON u.id = o.user_id JOIN classes c ON c.id = u.class_id WHERE ${where} ORDER BY o.created DESC LIMIT 500`, ...p);
+  send(res, 200, rows.map(r => ({ id: r.id, name: display(r), cls: r.cls, os: r.os, target: r.target, order: r.order_id, score: r.score, max: r.max, created: r.created })));
+}, 'admin');
+route('GET', '/api/admin/osinstalls/:id', (req, res, b, q, prm) => {
+  const r = q1('SELECT o.*, u.class_id FROM os_installs o JOIN users u ON u.id = o.user_id WHERE o.id = ?', +prm.id);
+  if (!r || !ownClassIds(req.teacher).includes(r.class_id)) return err(res, 404, 'nicht gefunden');
+  send(res, 200, JSON.parse(r.data));
 }, 'admin');
 
 // --- Datensicherung (nur Administratoren): alle Tabellen als JSON

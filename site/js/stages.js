@@ -24,7 +24,7 @@ const SCEN = {
   cmos: 9, bios: 9, fan: 9, bootorder: 9, clrcmos: 9, xmp: 9, noise: 9, legacy: 9, mystery: 10,
 };
 // Funktionen → Stufe
-const FEAT = { flow: 4, routes: 4, psu: 5, konfig: 7, case: 7, bios: 9 };
+const FEAT = { flow: 4, routes: 4, psu: 5, konfig: 7, case: 7, bios: 9, os: 10 };
 
 let stage = ALL, bypass = false;
 export const setStage = (s) => { stage = s == null ? ALL : +s; };

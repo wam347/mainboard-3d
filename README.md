@@ -215,7 +215,7 @@ In der Lehrer-Ansicht hat jede Klasse die Spalte **„Unterrichtsstand“**. Bis
 | 7 | 2.4.14 IT-Systeme | PC-Konfigurator, Gehäuse-Einbau, Luftstrom-/Kabel-Szenarien |
 | 8 | LF2 03 Betriebs-/Dateisysteme | Szenarien Windows 11, VM |
 | 9 | LF2 04 Bootprozess, BIOS/UEFI | BIOS-Setup, CMOS-Batterie, BIOS-Szenarien, Lexikon/Quiz Firmware, CMOS, Debug |
-| 10 | LF2 05 Betriebssysteme | Überraschungsfehler, Mix-Quiz – alles |
+| 10 | LF2 05 Betriebssysteme | 💿 Installation (Windows 11, Ubuntu Server, VirtualBox), Überraschungsfehler, Mix-Quiz – alles |
 
 Die Zuordnung steht in `site/js/stages.js` und lässt sich dort leicht ändern.
 
@@ -240,6 +240,14 @@ Die Aufträge stehen in `site/js/tasks.js`.
 - **Kabelmanagement:** Jedes Kabel (24-Pin, 8-Pin, PCIe, Front-Panel, Lüfter) anklicken → läuft hinter dem Mainboard-Träger durch die Gummitüllen statt quer durchs Gehäuse.
 - **PCIe-Zusatzstrom:** Die Grafikkarte braucht im Gehäuse das 8-Pin-PCIe-Kabel (grüner Ring oben an der Karte). Ohne: VGA-LED, kein Bild.
 - **Neue Szenarien:** „Der Gaming-PC wird zu heiß“ (Lüfter falsch, Kabelsalat) und „Neue Grafikkarte – Bildschirm bleibt schwarz“ (PCIe-Strom fehlt). Das Szenario „Umzug ins neue Gehäuse“ verlangt jetzt auch den PCIe-Strom.
+
+## Betriebssysteme installieren (💿 Installation, LF2 05)
+Aufträge: **Kassen-PC für Marios Pizza** (Windows 11 auf diesem PC), **Bestellserver** (Ubuntu Server 24.04 in VirtualBox) und freie Installationen (Windows/Ubuntu auf dem PC oder in der VM).
+- **VirtualBox:** neue VM mit RAM, CPUs, VDI-Größe, Netzwerk (NAT, Netzwerkbrücke, internes Netz, Host-only), EFI/TPM/Secure Boot. Braucht VT-x im BIOS; Plausibilitätsprüfung gegen den Wirt.
+- **Windows 11:** Sprache, Product Key/Edition, Prüfung der Systemanforderungen (TPM/PTT, Secure Boot, UEFI aus dem BIOS bzw. den VM-Einstellungen), Installationsart, Partitionierung (Löschen/Formatieren/Neu; die zweite SSD enthält Kundendaten!), Installation, PC-Name (NetBIOS-Regeln), Kontoart (Microsoft, lokal, Domäne nur Pro), Datenschutz, Geräte-Manager mit fehlenden Treibern (LAN zuerst, dann Windows Update).
+- **Ubuntu Server:** Sprache, Tastatur, Installationsart, Netzwerk (DHCP oder statisch mit Subnetz/Gateway/DNS-Prüfung), Speicher (ganze Platte, LVM, ext4/xfs/btrfs), Profil (Hostname- und Benutzernamen-Regeln), OpenSSH, Snaps, Installation, danach **Konsole** mit echten Befehlsausgaben: `ip a`, `ip r`, `hostnamectl`, `lsblk`, `df -h`, `free -h`, `cat /etc/netplan/…`, `systemctl status ssh`, `ping`, `sudo apt update/upgrade`, `sudo vgs/lvs`. Ausgaben passen zu den gewählten Einstellungen (z. B. kein Internet bei falschem Gateway oder NAT statt Brücke).
+- **Installationsprotokoll:** wird automatisch aus allen Schritten erstellt, mit Prüfung gegen den Auftrag (Punkte), eigenen Bemerkungen, Druck/PDF und Abgabe an die Lehrkraft. In der Lehrer-Ansicht: Karte „💿 Installationsprotokolle“.
+- Nach einer Installation auf diesem PC bootet das Modell von der neuen SSD (Boot-Reihenfolge im BIOS).
 
 ## Als App auf iPad/iPhone
 In Safari: Teilen → „Zum Home-Bildschirm“. Die Seite startet dann mit eigenem Symbol im Vollbild (ohne Adressleiste).

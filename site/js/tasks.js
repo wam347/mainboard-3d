@@ -56,6 +56,10 @@ export const TASKS = [
   { id: '9-order', stage: 9, title: 'Bootreihenfolge', text: 'Löse das Szenario „Windows ist verschwunden“.', on: 'scen', test: e => e.id === 'bootorder' },
   { id: '9-cmos', stage: 9, title: 'CMOS-Batterie', text: 'Löse das Szenario „Uhrzeit und Einstellungen sind weg“.', on: 'scen', test: e => e.id === 'cmos' },
   // 10 Abschluss
+  { id: '10-win', stage: 10, title: 'Windows 11 installieren', text: 'Installiere über „💿 Installation“ Windows 11 auf diesem PC (Auftrag Kassen-PC). Tipp: Vorher im BIOS Secure Boot und TPM prüfen.', on: 'os-done', test: e => e.os === 'win' },
+  { id: '10-vm', stage: 10, title: 'Ubuntu Server in VirtualBox', text: 'Lege eine VM an und installiere Ubuntu Server (Auftrag Bestellserver). VirtualBox braucht VT-x im BIOS.', on: 'os-done', test: e => e.os === 'ubu' && e.target === 'vm' },
+  { id: '10-check', stage: 10, title: 'Server prüfen', text: 'Prüfe den Server in der Konsole mit „ip a“, „lsblk“ und „systemctl status ssh“.', on: 'os-cmd', test: e => e.cmd === 'systemctl status ssh' },
+  { id: '10-doc', stage: 10, title: 'Installation dokumentieren', text: 'Gib ein Installationsprotokoll mit mindestens 80 % der Punkte bei der Lehrkraft ab.', on: 'os-submit', test: e => e.max && e.score / e.max >= 0.8 },
   { id: '10-mystery', stage: 10, title: 'Überraschungsfehler', text: 'Löse das Szenario „Überraschungsfehler“.', on: 'scen', test: e => e.id === 'mystery' },
   { id: '10-mix', stage: 10, title: 'Gemischtes Quiz', text: 'Löse das gemischte Quiz mit mindestens 10 richtigen Antworten.', on: 'quiz', test: e => e.topic === 'mix' && e.correct >= 10 },
 ];

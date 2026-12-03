@@ -15,6 +15,7 @@ import { initMobile } from './mobile.js';
 import { locked, setStage, setBypass, ALL as STAGE_ALL } from './stages.js';
 import { taskEvent, createTasks } from './tasks.js';
 import { createPsuBench } from './psubench.js';
+import { createOsInstall } from './osinstall.js';
 import { createAR, createCardboard } from './xr.js';
 import { createQuestXR } from './questxr.js';
 import { createCase, CASE_PARK } from './case.js';
@@ -1330,9 +1331,10 @@ addEventListener('resize', () => {
 });
 const timer = new THREE.Timer();
 const tmpV = new THREE.Vector3();
-let cardboard = null, questXR = null;
+let cardboard = null, questXR = null, osUI = null;
 function loop() {
   timer.update(); const dt = Math.min(timer.getDelta(), 0.05);
+  if (osUI && !osUI.hidden) return;   // Installation läuft im Vollbild – 3D-Szene pausieren
   for (let i = tweens.length - 1; i >= 0; i--) {
     const tw = tweens[i]; tw.t += dt; const k = Math.min(1, tw.t / tw.dur); tw.update(k);
     if (k >= 1) { tweens.splice(i, 1); tw.done && tw.done(); }
@@ -1425,6 +1427,24 @@ function startCustomBuild(c) {
 
 const psuBench = createPsuBench({ toast, getLoad: () => Math.round((parseInt(DATA.cpuModels[cpuModelKey]?.mtp) || 120) + (partById.gpu.slot ? 170 : 0) + 45) });
 $('#btn-psu').onclick = () => psuBench.open();
+// ---------------- LF2 05: Betriebssysteme installieren
+const OS_DISKS = {
+  nvme1: () => ({ id: 'nvme1', label: `NVMe-SSD 1 TB (${S[partById.nvme1.slot].name})`, size: 931.5, parts: [{ type: 'System', label: 'EFI', size: 0.1 }, { type: 'MSR (reserviert)', label: '', size: 0.016 }, { type: 'Primär', label: 'altes Windows (C:)', size: 930.6 }, { type: 'Wiederherstellung', label: '', size: 0.8 }] }),
+  nvme2: () => ({ id: 'nvme2', label: `NVMe-SSD 512 GB (${S[partById.nvme2.slot].name})`, size: 476.9, parts: [{ type: 'Primär', label: 'Daten (D:) – Marios Speisekarten & Fotos', size: 476.9, data: true }] }),
+};
+osUI = null;
+const osInstall = createOsInstall({
+  getEnv: () => ({
+    disks: ['nvme1', 'nvme2'].filter(id => partById[id].slot && secured(partById[id])).map(id => OS_DISKS[id]()),
+    ramGB: state().ram.length * 16, threads: DATA.cpuModels[cpuModelKey]?.threads || 16, cpuName: 'Intel Core ' + (DATA.cpuModels[cpuModelKey]?.name || cpuModelKey),
+    tpm: !!cmos.ptt, secureBoot: !!cmos.secureBoot, csm: !!cmos.csm, vtx: !!cmos.vtx,
+  }),
+  onInstalled: ({ os, diskId, name, label }) => { diskInfo[diskId] = { name: `${name} (${label})`, os: true }; refresh(); },
+  toast,
+  submit: (d) => isOnline() && currentUser() ? api('osinstall/submit', d) : Promise.resolve({ offline: true }),
+});
+osUI = document.getElementById('osui');
+$('#btn-os').onclick = () => { if (powered) return toast('Erst den PC ausschalten – die Installation startet vom USB-Stick.', 'warn'); if (!state().ram.length || !S.socket.occupant) return toast('Der PC ist nicht vollständig bestückt (CPU, RAM).', 'warn'); osInstall.open(); };
 $('#btn-case').onclick = () => {
   if (scenario?.def.caseMode) return toast('Im Szenario „Einbau ins Gehäuse“ bleibt das Gehäuse da.', 'warn');
   if (activeComp()?.kind === 'exam') return toast('Während der Prüfung nicht verfügbar.', 'warn');
@@ -1510,6 +1530,7 @@ function applyLocks() {
   mark($('#btn-konfig'), locked('feat', 'konfig'));
   mark($('#btn-case'), locked('feat', 'case'));
   mark($('#btn-psu'), locked('feat', 'psu'));
+  mark($('#btn-os'), locked('feat', 'os'));
   mark(document.querySelector('.tab[data-tab="flow"]'), locked('feat', 'routes'));
   mark($('#btn-allbus'), locked('feat', 'flow'));
   document.querySelectorAll('#d-nav button[data-p]').forEach(b => mark(b, locked('topic', b.dataset.p)));

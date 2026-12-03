@@ -2,6 +2,7 @@
 import { SCENARIOS } from './sim.js';
 import { STAGES, ALL as STAGE_ALL } from './stages.js';
 import { TASKS } from './tasks.js';
+import { protoHTML, OS_ORDERS } from './osinstall.js';
 import { boardTable, recordsHTML, fmtTime, loadBadgeDefs, badgeIcon } from './online.js';
 import { evaluate, SLOTS, specLine } from './konfig-rules.js';
 
@@ -35,7 +36,7 @@ async function boot() {
   renderTaskPicker();
   if (me.isAdmin) { await loadTeachers(); loadBackups(); }
   await loadClasses();
-  loadPath(); loadAnalysis();
+  loadPath(); loadAnalysis(); loadOs();
   await loadBadgeDefs();
   await loadStudents();
   await loadTeams();
@@ -147,7 +148,7 @@ async function loadClasses() {
 }
 
 // ---------------------------------------------------------------- Schüler
-$('#st-class').onchange = () => { loadStudents(); loadPath(); loadAnalysis(); };
+$('#st-class').onchange = () => { loadStudents(); loadPath(); loadAnalysis(); loadOs(); };
 async function loadStudents() {
   const cid = $('#st-class').value;
   $('#csv').href = 'api/admin/export.csv' + (cid ? '?classId=' + cid : '');
@@ -547,4 +548,18 @@ async function loadAnalysis() {
     ${a.scenarios.map(r => `<tr><td><b>${esc(scenTitle(r.scenario))}</b></td><td>${r.students}</td><td>${r.tries}</td><td class="${r.rate < 0.5 ? 'bad' : ''}">${pct(r.rate)} %</td><td>${(r.hints || 0).toFixed(1).replace('.', ',')}</td><td>${r.solution || 0}×</td><td>${fmtD(r.dur)}</td><td>${(r.boots || 0).toFixed(1).replace('.', ',')}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Noch keine Szenario-Versuche.</p>'}
   ${a.mystery.length ? `<h3 style="margin:18px 0 8px;font-size:15px">Überraschungsfehler nach Fehlerart</h3><table class="t sm"><thead><tr><th>Fehler</th><th>Versuche</th><th>gelöst</th><th>Ø Hinweise</th></tr></thead><tbody>${a.mystery.map(r => `<tr><td>${esc(scenTitle(r.actual))}</td><td>${r.tries}</td><td class="${r.rate < 0.5 ? 'bad' : ''}">${pct(r.rate)} %</td><td>${(r.hints || 0).toFixed(1).replace('.', ',')}</td></tr>`).join('')}</tbody></table>` : ''}
   <p class="muted" style="margin-top:8px">Grundlage: ${a.students} Schüler${cid ? ' der gewählten Klasse' : ' in deinen Klassen'}. Rot = unter 50 %.</p>`;
+}
+
+// ---------------- Installationsprotokolle
+async function loadOs() {
+  const cid = $('#st-class').value;
+  let list; try { list = await api('admin/osinstalls' + (cid ? '?classId=' + cid : '')); } catch (e) { $('#osi').textContent = e.message; return; }
+  if (!list.length) { $('#osi').innerHTML = '<p class="muted">Noch keine abgegebenen Protokolle.</p>'; return; }
+  const ot = (id) => OS_ORDERS.find(o => o.id === id)?.title || id;
+  $('#osi').innerHTML = `<table class="t sm"><thead><tr><th>Name</th>${!cid ? '<th>Klasse</th>' : ''}<th>System</th><th>Auftrag</th><th>Punkte</th><th>abgegeben</th><th></th></tr></thead><tbody>
+    ${list.map(r => `<tr><td><b>${esc(r.name)}</b></td>${!cid ? `<td>${esc(r.cls)}</td>` : ''}<td>${r.os === 'win' ? '🪟 Windows 11' : '🐧 Ubuntu Server'}${r.target === 'vm' ? ' (VM)' : ''}</td><td>${esc(ot(r.order))}</td><td class="${r.max && r.score / r.max < 0.5 ? 'bad' : ''}">${r.score} / ${r.max}</td><td>${new Date(r.created).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</td><td><button class="t-btn sm" data-osi="${r.id}">Protokoll</button></td></tr>`).join('')}</tbody></table>`;
+  $('#osi').querySelectorAll('[data-osi]').forEach(b => b.onclick = async () => {
+    const d = await api('admin/osinstalls/' + b.dataset.osi); const r = list.find(x => x.id === +b.dataset.osi);
+    $('#dm-title').textContent = `Installationsprotokoll – ${r.name}`; $('#dm-body').innerHTML = protoHTML(d); $('#detail-modal').hidden = false;
+  });
 }
