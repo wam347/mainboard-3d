@@ -848,9 +848,23 @@ body.ui-compact .controls { top: calc(10px + var(--sat)); bottom: calc(10px + va
 body.ui-phone .top { top: calc(6px + var(--sat)); left: calc(6px + var(--sal)); }
 body.ui-phone .controls { top: calc(6px + var(--sat)); bottom: calc(6px + var(--sab)); right: calc(6px + var(--sar)); }
 /* Handy hochkant: Kopfkasten etwas tiefer und genauso breit wie die Tab-Leiste */
-body.ui-phone.ui-portrait .top { top: calc(14px + var(--sat)); left: calc(10px + var(--sal)); right: calc(6px + var(--sar)); max-width: none; justify-content: space-between; }
+body.ui-phone.ui-portrait .top { top: calc(14px + var(--sat)); left: calc(10px + var(--sal)); right: calc(6px + var(--sar)); max-width: none; }
+body.ui-phone.ui-portrait .top h1 { flex: 1 1 calc(100% - 24px); }   /* Zeile 1: Punkt + Boardname, Zeile 2: Anmelden + Sprache */
+body.ui-phone.ui-portrait .top-links { margin-left: auto; }
+body.ui-phone.ui-portrait .lang-sel { max-width: 118px; }
+body.ui-phone.ui-portrait .acc-btn { padding: 4px 7px; }
+/* Handy: Start-Ablauf nur mit Schritt-Überschriften; Antippen der Überschrift blendet die Erklärung ein */
+body.ui-phone #seq-banner:not(.more) #seq-desc, body.ui-phone #seq-banner:not(.more) #seq-buses { display: none; }
+body.ui-phone #seq-title { cursor: pointer; margin: 2px 0; }
+body.ui-phone #seq-title::after { content: ' ⓘ'; font-size: 13px; color: var(--text2); }
+body.ui-phone #seq-banner.more #seq-title::after { content: ' ▴'; }
+
 body.ui-compact #bottom-dock { bottom: calc(10px + var(--sab)); }
 /* Tabs: links beginnen, mittig nur wenn Platz ist (auto-Ränder statt „safe center“ – Safari) */
 #areas { justify-content: flex-start; }
 #areas > :first-child { margin-left: auto; }
 #areas > :last-child { margin-right: auto; }
+body.ui-phone .seq-ctrl { gap: 5px; }
+body.ui-phone .seq-ctrl button { padding: 5px 8px; white-space: nowrap; }
+body.ui-phone #seq-speed { min-width: 56px; padding: 4px 2px; font-size: 13px; }
+body.ui-phone #seq-off .sq-l { display: none; }

@@ -132,12 +132,12 @@ function textSprite() {
   return sp;
 }
 
-export function createCardboard({ renderer, scene, camera, controls, labelEl, pick, nameOf, act, toast }) {
+export function createCardboard({ renderer, scene, camera, controls, labelEl, pick, priority, nameOf, act, toast }) {
   // Eigene Stereo-Darstellung: Bildabstand (Mitte links ↔ Mitte rechts) passend zu den Linsen, Augenabstand einstellbar
   const stereo = new THREE.StereoCamera();
   const load = (k, d) => { try { const v = parseFloat(localStorage.getItem(k)); return isFinite(v) ? v : d; } catch { return d; } };
   const PX_PER_MM = 6.0;                                     // CSS-Pixel je mm (iPhone/Android ca. 6)
-  let lensMM = load('mb3d-vr-lens2', 60), depth = load('mb3d-vr-depth2', 0.6), dist = load('mb3d-vr-dist', 1.5);
+  let lensMM = load('mb3d-vr-lens2', 60), depth = load('mb3d-vr-depth2', 0.6), dist = load('mb3d-vr-dist2', 1.7);
   const vsize = new THREE.Vector2();
   function stereoRender() {
     renderer.getSize(vsize); const W = vsize.x, H = vsize.y;
@@ -155,7 +155,7 @@ export function createCardboard({ renderer, scene, camera, controls, labelEl, pi
   }
   function adj(kind, d) {
     if (kind === 'lens') { lensMM = Math.max(50, Math.min(75, lensMM + d)); try { localStorage.setItem('mb3d-vr-lens2', lensMM); } catch { } }
-    else if (kind === 'dist') { dist = Math.max(0.8, Math.min(3, +(dist + d).toFixed(1))); try { localStorage.setItem('mb3d-vr-dist', dist); } catch { } if (on) placeCam(); }
+    else if (kind === 'dist') { dist = Math.max(0.8, Math.min(3, +(dist + d).toFixed(1))); try { localStorage.setItem('mb3d-vr-dist2', dist); } catch { } if (on) placeCam(); }
     else { depth = Math.max(0.2, Math.min(2, +(depth + d).toFixed(1))); try { localStorage.setItem('mb3d-vr-depth2', depth); } catch { } }
     const el = document.getElementById('vr-val'); if (el) el.textContent = `Bildabstand ${lensMM} mm · 3D ${Math.round(depth * 100)} % · Abstand ${Math.round(dist * 100)} %`;
   }
@@ -251,8 +251,9 @@ export function createCardboard({ renderer, scene, camera, controls, labelEl, pi
     }
     camera.updateMatrixWorld();
     ray.setFromCamera(center, camera);
-    const hit = ray.intersectObjects(pick(), false)[0];
-    const g = hit ? (hit.object.userData.part ? 'part:' + hit.object.userData.part : 'id:' + hit.object.userData.id) : null;
+    const pri = priority?.() || [];
+    const hit = (pri.length && ray.intersectObjects(pri, false)[0]) || ray.intersectObjects(pick(), false)[0];
+    const g = hit ? hit.object.userData.cid ? 'cid:' + hit.object.userData.cid : (hit.object.userData.part ? 'part:' + hit.object.userData.part : 'id:' + hit.object.userData.id) : null;
     if (g !== gaze) {
       gaze = g; gazeT = 0; setProgress(0);
       const n = g ? nameOf(g) : ''; label.set(n, n ? tr(n) || '' : '');

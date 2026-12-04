@@ -345,3 +345,10 @@ site/data/components.json  Texte und technische Daten der Bauteile
 - Handy hochkant: Der Kopfkasten (Board, Anmelden, Sprache) sitzt etwas tiefer und ist so breit wie die Tab-Leiste.
 - Cardboard startet mit Bildabstand 60 mm und 3D 60 %. Die Kamera steht anderthalbmal so weit vom Board weg wie bisher.
 - Neue Knöpfe „näher“ und „weiter weg“ (80–300 %). Der Wert bleibt gespeichert; die Bildschärfe-Ebene (Konvergenz) wandert mit.
+
+## iPhone-Feinschliff und Cardboard-Schrauben (v32)
+- iPhone hochkant: Zeile 1 enthält Status-Punkt und Boardname, Zeile 2 „Anmelden“ und Sprache.
+- Start-Ablauf auf dem Handy: Es stehen nur noch die Schritt-Überschriften da. Ein Tipp auf die Überschrift (ⓘ) blendet die Erklärung ein. „Ausschalten“ ist nur noch als ⏻ zu sehen.
+- Cardboard startet mit einem Abstand von 170 %.
+- Cardboard: Wer auf das Schraubenende der NVMe schaut, zieht die M.2-Schraube fest oder löst sie. Die Schraube hat Vorrang vor der SSD, mit größerer Trefferfläche.
+- Kühler ohne CPU: Statt „Kein freier Steckplatz“ erscheint jetzt der echte Grund: „Erst die CPU einsetzen (und Wärmeleitpaste auftragen)“. Das gilt im Cardboard und am PC.

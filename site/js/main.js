@@ -290,10 +290,15 @@ function insertPart(p, slotKey) {
   refresh();
   return true;
 }
+// Warum kein Steckplatz frei ist (z. B. Kühler ohne CPU) – statt pauschal „Kein freier Steckplatz“
+function whyNoSlot(p) {
+  const k = compatibleSlots(p).find(k => !S[k].occupant);
+  return (k && canInsert(p, k)) || 'Kein freier Steckplatz.';
+}
 function toggle(p) {
   if (p.slot) return removePart(p);
   const free = bestSlot(p);
-  if (!free) { toast('Kein freier Steckplatz.', 'warn'); return false; }
+  if (!free) { toast(whyNoSlot(p), 'warn'); return false; }
   return insertPart(p, free);
 }
 function ramHint() {
@@ -373,14 +378,17 @@ for (const k of ['m2a', 'm2p']) {
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.09, 8, 28), new THREE.MeshBasicMaterial({ color: 0x22c55e, depthTest: false, transparent: true }));
   ring.rotation.x = Math.PI / 2; ring.position.copy(pos); ring.renderOrder = 10; ring.visible = false; scene.add(ring);
   const hit = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 0.8, 12), new THREE.MeshBasicMaterial({ visible: false })); hit.position.copy(pos); hit.visible = false; scene.add(hit);
-  hit.userData.cid = 'm2screw:' + k; m2Hot[k] = { ring, hit, home: pos };
+  hit.userData.cid = 'm2screw:' + k;
+  // größere Trefferfläche nur für die Blicksteuerung (Cardboard)
+  const vr = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 1.2, 12), new THREE.MeshBasicMaterial({ visible: false })); vr.position.copy(pos); vr.userData.cid = 'm2screw:' + k; scene.add(vr);
+  m2Hot[k] = { ring, hit, vr, home: pos };
 }
 function syncM2() {
   for (const k of ['m2a', 'm2p']) {
     const p = S[k].occupant ? partById[S[k].occupant] : null;
     const show = !!p && !p.moving && !secured(p) && !powered;
     m2Hot[k].ring.visible = show; m2Hot[k].hit.visible = !!p && !p.moving && !hsOn(k);
-    m2Hot[k].ring.position.copy(m2Hot[k].home).add(asm); m2Hot[k].hit.position.copy(m2Hot[k].home).add(asm);
+    m2Hot[k].ring.position.copy(m2Hot[k].home).add(asm); m2Hot[k].hit.position.copy(m2Hot[k].home).add(asm); m2Hot[k].vr.position.copy(m2Hot[k].hit.position);
   }
   for (const id of ['nvme1', 'nvme2']) {
     const p = partById[id];
@@ -1834,13 +1842,21 @@ const ar = createAR({ getRoots: () => [board.root, ...parts.filter(p => p.slot).
 cardboard = createCardboard({
   renderer, scene, camera, controls, labelEl: labelRenderer.domElement,
   pick: () => [...pickParts, ...board.pick],
-  nameOf: g => g.startsWith('part:') ? titleOf(partById[g.slice(5)]?.info) : titleOf(g.slice(3)),
+  // M.2-Schrauben haben Vorrang: wer auf das Schraubenende schaut, schraubt – und baut die SSD nicht versehentlich aus
+  priority: () => ['m2a', 'm2p'].filter(k => m2Hot[k].hit.visible).map(k => m2Hot[k].vr),
+  nameOf: g => g.startsWith('cid:m2screw:') ? `M.2-Schraube (${S[g.split(':')[2]].name})` : g.startsWith('part:') ? titleOf(partById[g.slice(5)]?.info) : titleOf(g.slice(3)),
   act: g => {
+    if (g.startsWith('cid:m2screw:')) {
+      const k = g.split(':')[2], p = S[k].occupant ? partById[S[k].occupant] : null; if (!p) return null;
+      if (powered) return { t: 'Erst den PC ausschalten!', s: '' };
+      screwM2(k); return { t: `M.2-Schraube (${S[k].name})`, s: p.screwed ? '🪛 festgezogen' : '🪛 gelöst' };
+    }
     if (!g.startsWith('part:')) { const t = titleOf(g.slice(3)); return t ? { t, s: DATA.items[g.slice(3)]?.subtitle || '' } : null; }
     const p = partById[g.slice(5)]; if (!p || p.moving) return null;
     if (powered) return { t: 'Erst den PC ausschalten!', s: '' };
     const was = !!p.slot; const why = was ? canRemove(p) : null;
     if (why) return { t: titleOf(p.info), s: why };
+    if (!was) { const k = bestSlot(p), why = k ? canInsert(p, k) : whyNoSlot(p); if (why) return { t: titleOf(p.info), s: why }; }
     if (toggle(p) === false) return { t: titleOf(p.info), s: 'Kein freier Steckplatz' };
     return { t: titleOf(p.info), s: was ? '⬆ ausgebaut' : '⬇ eingebaut' };
   },
@@ -1951,4 +1967,6 @@ initI18n();
   addEventListener('offline', () => { status(); toast('Offline – die App läuft weiter. Anmelden, Bestenliste und Ergebnisse speichern gehen erst wieder mit Netz.', 'warn'); });
   status();
 }
+// Handy: Erklärung im Start-Ablauf nur auf Antippen der Überschrift
+$('#seq-title').addEventListener('click', () => { if (document.body.classList.contains('ui-phone')) $('#seq-banner').classList.toggle('more'); });
 window.__app = { showTargets, placeInto, get target() { return target; }, goTo, renderCaseGuide, renderer, get xrHands() { return questXR.hands; }, questXR, ar, cardboard, konfig, caseObj, boardFly, screwM2, setCaseMode, get caseMode() { return caseMode; }, get cmos() { return cmos; }, bios, requestSetup, openDetail, parts: partById, slots: S, select, toggle, powerOn, camera, controls, startScenario, SCENARIOS, player, flow, faults, state };
