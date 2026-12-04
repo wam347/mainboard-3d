@@ -760,3 +760,10 @@ body.xr-on header.top, body.xr-on .controls, body.xr-on #side, body.xr-on #inspe
 .d-manual a:hover { background: #334155; }
 .d-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 @media print { .d-manual { background: none; } .d-manual a { color: #000; } .d-actions { display: none; } }
+
+/* Vergleichsboard B550 */
+body.board-b550 .dbg-row::after { content: 'keine am B550 – nur Pieptöne'; font-size: 11px; color: var(--text2); }
+body.board-b550 .dbg-row i { display: none; }
+body.board-b550 #btn-case, body.board-b550 #btn-os, body.board-b550 #btn-konfig { opacity: .45; }
+#btn-board { font-weight: 700; }
+.d-b550 { margin: 8px 0; }

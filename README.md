@@ -249,6 +249,13 @@ Aufträge: **Kassen-PC für Marios Pizza** (Windows 11 auf diesem PC), **Bestell
 - **Installationsprotokoll:** wird automatisch aus allen Schritten erstellt, mit Prüfung gegen den Auftrag (Punkte), eigenen Bemerkungen, Druck/PDF und Abgabe an die Lehrkraft. In der Lehrer-Ansicht: Karte „💿 Installationsprotokolle“.
 - Nach einer Installation auf diesem PC bootet das Modell von der neuen SSD (Boot-Reihenfolge im BIOS).
 
+## Vergleichsboard GIGABYTE B550 GAMING X V2 (v23)
+- Oben in der Leiste: **„🔁 Board“** wechselt zwischen B760 DS3H GEN5 (Intel, LGA1700, DDR5) und B550 GAMING X V2 (AMD, AM4, DDR4). Die Wahl wird im Browser gespeichert; ein Link mit `?board=b550` oder `?board=b760` öffnet direkt das gewünschte Board.
+- B550: eigenes 3D-Modell nach dem Layoutplan des Handbuchs (AM4-Sockel mit Hebel, DDR4, PCIEX16 + PCIEX2 + 3 × x1, M2A_CPU/M2B_SB ohne Kühlkörper, DVI-D/HDMI, Q-Flash-Plus-Taster hinten, keine Debug-LEDs). Alle Bauteile mit eigenen Infotexten und Sprungmarken ins B550-Handbuch.
+- CPUs: Ryzen 5 5600G (mit Grafik, nur PCIe 3.0), Ryzen 5 5600X, Ryzen 7 5700X, Ryzen 7 5800X3D, Ryzen 5 3600. Die Datenraten auf den Bussen hängen von der CPU ab.
+- Start-Ablauf und Datenfluss laufen auch auf dem B550 (Texte an AMD angepasst). Szenarien, BIOS-Simulation, Konfigurator, Gehäuse-Modus und Installation bleiben beim B760.
+- Neue Lexikon-Seite „Vergleich: B760 und B550“. Das B550-Handbuch liegt in `handbuch/GIGABYTE_B550_GAMING_X_V2.pdf`.
+
 ## Lexikon: neue Seiten und Sprungmarken ins Handbuch (v22)
 - Neue Lexikon-Seiten **„Einbau ins Gehäuse“** (Stufe 7), **„Netzteil-Werkbank“** (Stufe 5) und **„Betriebssysteme installieren“** (Stufe 10, mit Befehlsreferenz) – jeweils mit „Was kann ich in der App machen?“, Knöpfen zum direkten Öffnen und Kontrollfragen. Passende Quiz-Themen sind dazugekommen.
 - Jede Lexikon-Seite zeigt oben **„📖 Im Handbuch“** mit Links direkt auf die passende Seite im GEN5-Handbuch (`handbuch.pdf#page=N`). Im Info-Fenster eines Bauteils gibt es zusätzlich „📘 Handbuch S. N“.

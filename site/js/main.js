@@ -3,12 +3,15 @@ import { OrbitControls } from 'three/addons/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/CSS2DRenderer.js';
 import { RoomEnvironment } from 'three/addons/RoomEnvironment.js';
 import { buildBoard } from './board.js';
+import { buildBoardB550, BUSES_B550 } from './board-b550.js';
+import { BOARDS, BOARD_ID, IS_B550, BD, switchBoard, B760_ONLY } from './boardsel.js';
 import { buildCPU, buildCooler, buildRAM, buildGPU, buildNVMe, buildM2Heatsink, buildBattery, buildATXPlug, buildEPSPlug } from './parts.js';
 import { setAniso } from './textures.js';
 import { L, M } from './layout.js';
-import { createFlow, BUSES, BUS_TYPES } from './flow.js';
+import { createFlow, BUSES as BUSES_B760, BUS_TYPES } from './flow.js';
 import { bootSteps, ROUTES, SCENARIOS, DEFAULT_LAYOUT } from './sim.js';
-import { PAGES, PAGE_OF, MANUAL } from './details.js';
+import { PAGES, PAGE_OF, MANUAL as MANUAL_B760, MANUAL_B550, PAGE_MANUAL_B550 } from './details.js';
+const MANUAL = IS_B550 ? MANUAL_B550 : MANUAL_B760;
 import { initKonfig } from './konfig.js';
 import { initI18n } from './i18n.js';
 import { initMobile } from './mobile.js';
@@ -23,6 +26,16 @@ import { createBios, CMOS_DEFAULTS, memInfo, FAN_RPM } from './bios.js';
 import { api, initOnline, isOnline, currentUser, scenarioStart, scenarioEvent, scenarioSolved, attemptStarted, bestFor, resultHTML, fmtTime, activeComp, openReport, examSkip, currentAttempt, pollNow } from './online.js';
 
 const DATA = await (await fetch('data/components.json')).json();
+if (IS_B550) {
+  const o = await (await fetch('data/components-b550.json')).json();
+  DATA.cpuModels = o.cpuModels; DATA.defaultCpu = o.default;
+  for (const [k, v] of Object.entries(o.items)) DATA.items[k] = { ...DATA.items[k], ...v };
+}
+const BUSES = IS_B550 ? BUSES_B550 : BUSES_B760;
+const DEF_CPU = IS_B550 ? DATA.defaultCpu : 'i5-13400';
+document.body.classList.add('board-' + BOARD_ID);
+document.title = 'Mainboard 3D – ' + BD.name;
+{ const h = document.querySelector('header h1, #app-title, h1'); if (h) h.textContent = BD.name; }
 const $ = (s) => document.querySelector(s);
 const esc = (t) => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -87,22 +100,22 @@ const fill = new THREE.DirectionalLight(0x9fc0ff, 0.5); fill.position.set(30, 20
   const abl = new CSS2DObject(ab); abl.position.set(31.5, -1.1, -16.5); scene.add(abl);
 }
 
-const board = buildBoard(scene);
-const flow = createFlow(scene);
+const board = IS_B550 ? buildBoardB550(scene) : buildBoard(scene);
+const flow = createFlow(scene, BUSES);
 const flowRoot = scene.getObjectByName('flow');
 const asm = new THREE.Vector3();   // Versatz des ganzen Boards (beim Einsetzen ins Gehäuse)
 
 // ================================================================ Teile
 const TRAY_DX = 4.5;
 const T = (x, y, z, rx = 0, ry = 0) => ({ pos: new THREE.Vector3(x + TRAY_DX, y, z), quat: new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, 0, 'YXZ')) });
-let cpuModelKey = 'i5-13400';
+let cpuModelKey = DEF_CPU;
 const parts = [
   { id: 'cooler', info: 'cooler', type: 'cooler', build: buildCooler, tray: T(19.5, -1.2, -11), label: 'CPU-Kühler', lpos: [0, 5.4, 0], off: 11 },
   { id: 'cpu', info: 'cpu', type: 'cpu', build: () => buildCPU(DATA.cpuModels[cpuModelKey]), tray: T(17, -1.2, -3.6), label: 'Prozessor (CPU)', lpos: [0, 1.2, 0], off: 5.5 },
-  { id: 'ram1', info: 'ram', type: 'ram', build: () => buildRAM(0), tray: T(21.5, -1.2, 10.4, 0, Math.PI / 2), label: 'RAM 1', lpos: [0, 3.8, -4], off: 5 },
-  { id: 'ram2', info: 'ram', type: 'ram', build: () => buildRAM(1), tray: T(21.5, -1.2, 11.7, 0, Math.PI / 2), label: 'RAM 2', lpos: [0, 3.8, -4], off: 5 },
-  { id: 'ram3', info: 'ram', type: 'ram', build: () => buildRAM(2), tray: T(21.5, -1.2, 13.0, 0, Math.PI / 2), label: 'RAM 3', lpos: [0, 3.8, -4], off: 5 },
-  { id: 'ram4', info: 'ram', type: 'ram', build: () => buildRAM(3), tray: T(21.5, -1.2, 14.3, 0, Math.PI / 2), label: 'RAM 4', lpos: [0, 3.8, -4], off: 5 },
+  { id: 'ram1', info: 'ram', type: 'ram', build: () => buildRAM(0, IS_B550), tray: T(21.5, -1.2, 10.4, 0, Math.PI / 2), label: 'RAM 1', lpos: [0, 3.8, -4], off: 5 },
+  { id: 'ram2', info: 'ram', type: 'ram', build: () => buildRAM(1, IS_B550), tray: T(21.5, -1.2, 11.7, 0, Math.PI / 2), label: 'RAM 2', lpos: [0, 3.8, -4], off: 5 },
+  { id: 'ram3', info: 'ram', type: 'ram', build: () => buildRAM(2, IS_B550), tray: T(21.5, -1.2, 13.0, 0, Math.PI / 2), label: 'RAM 3', lpos: [0, 3.8, -4], off: 5 },
+  { id: 'ram4', info: 'ram', type: 'ram', build: () => buildRAM(3, IS_B550), tray: T(21.5, -1.2, 14.3, 0, Math.PI / 2), label: 'RAM 4', lpos: [0, 3.8, -4], off: 5 },
   { id: 'gpu', info: 'gpu', type: 'gpu', build: buildGPU, tray: T(39.5, -0.89, 0.2, -Math.PI / 2, Math.PI / 2), label: 'Grafikkarte', lpos: [2.7, 13.2, 1.5], off: 4 },
   { id: 'm2hs', info: 'm2hs', type: 'm2hs', build: buildM2Heatsink, tray: T(24.6, -1.64, 6.2), label: 'M.2-Kühler', lpos: [-4, 1.6, 0], off: 6 },
   { id: 'nvme1', info: 'nvme', type: 'nvme', build: () => buildNVMe(1), tray: T(24, -1.15, 0.2), label: 'NVMe-SSD', lpos: [-4, 0.8, 0], off: 3 },
@@ -113,10 +126,12 @@ const parts = [
 ];
 const S = board.slots;
 const partById = {};
+const noPart = (p) => IS_B550 && p.type === 'm2hs';
 const pickParts = [];
 for (const p of parts) {
   p.obj = p.build();
-  p.obj.traverse(o => { if (o.isMesh || o.isInstancedMesh) { o.castShadow = true; o.receiveShadow = true; o.userData.part = p.id; o.userData.id = p.info; pickParts.push(o); } });
+  if (noPart(p)) p.obj.visible = false;
+  p.obj.traverse(o => { if (!noPart(p) && (o.isMesh || o.isInstancedMesh)) { o.castShadow = true; o.receiveShadow = true; o.userData.part = p.id; o.userData.id = p.info; pickParts.push(o); } });
   if (p.type === 'atx24') p.tray = { pos: S.atx24.pos.clone().add(new THREE.Vector3(3.2, 2.4, 0)), quat: new THREE.Quaternion() };
   if (p.type === 'eps8') p.tray = { pos: S.eps8.pos.clone().add(new THREE.Vector3(0, 2.4, -3.4)), quat: new THREE.Quaternion() };
   p.slot = null;
@@ -124,7 +139,7 @@ for (const p of parts) {
   scene.add(p.obj);
   partById[p.id] = p;
   const el = makePin(p.label, DATA.items[p.info].cat, p.info);
-  const lo = new CSS2DObject(el); lo.position.set(...p.lpos); p.obj.add(lo); p.labelEl = el;
+  const lo = new CSS2DObject(el); lo.position.set(...p.lpos); p.obj.add(lo); p.labelEl = el; if (noPart(p)) el.hidden = true;
 }
 for (const l of board.labels) {
   const o = new CSS2DObject(makePin(l.text, l.cat, l.id)); o.position.copy(l.pos); scene.add(o);
@@ -192,7 +207,7 @@ function onInserted(p) {
     if (cmosChanged()) clearCMOS('Batterie entfernt'); else cmos.dateOk = false;
   }
   if (p.type === 'ram') ramHint();
-  if (p.type === 'gpu' && p.slot !== 'pcie16') toast('Achtung: Dieser Steckplatz hat nur PCIe 3.0 x1 – die Grafikkarte wäre stark ausgebremst.', 'warn');
+  if (p.type === 'gpu' && p.slot !== 'pcie16') toast(`Achtung: Dieser Steckplatz hat nur ${S[p.slot].lanes} – die Grafikkarte wäre stark ausgebremst.`, 'warn');
   if ((p.type === 'atx24' || p.type === 'eps8') && scenario?.def.id === 'build') {
     const missing = ['cpu', 'cooler', 'ram1', 'nvme1'].some(id => !partById[id].slot) || !partById.ram2.slot && !partById.ram3.slot;
     if (missing) toast('Tipp: Die Stromstecker kommen erst ganz zum Schluss!', 'warn');
@@ -264,7 +279,7 @@ function toggle(p) {
 function ramHint() {
   const used = ['A1', 'A2', 'B1', 'B2'].filter(n => S['dimm' + n].occupant);
   if (used.length === 2 && !(used.includes('A2') && used.includes('B2')))
-    toast('Tipp: Zwei Module gehören laut Handbuch in DDR5_A2 und DDR5_B2.', 'info');
+    toast(`Tipp: Zwei Module gehören laut Handbuch in ${S.dimmA2.name} und ${S.dimmB2.name}.`, 'info');
 }
 /** Bestückung sofort setzen (für Szenarien und Reset) */
 function applyLayout(layout) {
@@ -275,7 +290,7 @@ function applyLayout(layout) {
   }
   for (const k of Object.keys(S)) S[k].occupant = null;
   for (const p of parts) {
-    const sl = layout[p.id] ?? null;
+    const sl = layout[p.id] && S[layout[p.id]] ? layout[p.id] : null;
     p.slot = sl; p.moving = false;
     if (sl) { S[sl].occupant = p.id; p.base.pos.copy(S[sl].pos); p.base.quat.identity(); }
     else { p.base.pos.copy(p.tray.pos); p.base.quat.copy(p.tray.quat); }
@@ -330,7 +345,7 @@ const caseObj = createCase(scene, {
   fanHeader: () => L(738, 430),
 });
 const tilt = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -0.16));
-const secured = (p) => p.screwed || (p.slot === 'm2a' && !!S.m2hs.occupant);
+const secured = (p) => p.screwed || (p.slot === 'm2a' && !!S.m2hs?.occupant);
 // Klickpunkte für die M.2-Schrauben
 const m2Hot = {};
 for (const k of ['m2a', 'm2p']) {
@@ -344,7 +359,7 @@ function syncM2() {
   for (const k of ['m2a', 'm2p']) {
     const p = S[k].occupant ? partById[S[k].occupant] : null;
     const show = !!p && !p.moving && !secured(p) && !powered;
-    m2Hot[k].ring.visible = show; m2Hot[k].hit.visible = !!p && !p.moving && !(k === 'm2a' && S.m2hs.occupant);
+    m2Hot[k].ring.visible = show; m2Hot[k].hit.visible = !!p && !p.moving && !(k === 'm2a' && S.m2hs?.occupant);
     m2Hot[k].ring.position.copy(m2Hot[k].home).add(asm); m2Hot[k].hit.position.copy(m2Hot[k].home).add(asm);
   }
   for (const id of ['nvme1', 'nvme2']) {
@@ -357,7 +372,7 @@ function screwM2(slotKey) {
   const p = S[slotKey].occupant ? partById[S[slotKey].occupant] : null; if (!p) return;
   if (powered) return toast('Erst den PC ausschalten!', 'warn');
   if (caseMode && caseObj.st.side) return toast('Erst das Seitenteil abnehmen.', 'warn');
-  if (slotKey === 'm2a' && S.m2hs.occupant) return toast('Der M.2-Kühlkörper hält die SSD fest – erst den Kühlkörper abnehmen.', 'warn');
+  if (slotKey === 'm2a' && S.m2hs?.occupant) return toast('Der M.2-Kühlkörper hält die SSD fest – erst den Kühlkörper abnehmen.', 'warn');
   p.screwed = !p.screwed;
   const sc = p.obj.userData.screw; if (sc) { sc.visible = true; const y0 = 0.1; tween(0.6, k => { const e = p.screwed ? k : 1 - k; sc.position.y = y0 + (1 - e) * 0.5; sc.rotation.y = e * Math.PI * 6; }, () => { sc.position.y = y0; syncM2(); }); }
   caseObj.sound('screw');
@@ -481,12 +496,12 @@ function select(id, focus = true) {
     const m = DATA.cpuModels[cpuModelKey];
     specs = [
       ['Modell', `${m.family} ${m.name}`], ['Generation', m.code],
-      ['Kerne', m.eCores ? `${m.pCores + m.eCores} (${m.pCores} P-Cores + ${m.eCores} E-Cores)` : `${m.pCores} P-Cores`],
-      ['Threads', m.threads], ['Takt P-Cores', `${m.pBase} GHz Basis / bis ${m.pTurbo} GHz Turbo`],
-      ['Takt E-Cores', m.eCores ? `${m.eBase} GHz Basis / bis ${m.eTurbo} GHz Turbo` : '–'],
-      ['L1-Cache', 'je P-Core 80 KB, je E-Core 96 KB'], ['L2-Cache', m.l2], ['L3-Cache', `${m.l3} (gemeinsam)`],
-      ['Leistung (Basis / max.)', `${m.pbp} / ${m.mtp}`], ['Integrierte Grafik', m.igpu || 'keine (F-Modell)'],
-      ['RAM offiziell', m.mem], ['Sockel', 'LGA1700'],
+      ['Kerne', m.socket === 'AM4' ? `${m.pCores} Kerne (alle gleich, mit SMT)` : m.eCores ? `${m.pCores + m.eCores} (${m.pCores} P-Cores + ${m.eCores} E-Cores)` : `${m.pCores} P-Cores`],
+      ['Threads', m.threads], [m.socket === 'AM4' ? 'Takt' : 'Takt P-Cores', `${m.pBase} GHz Basis / bis ${m.pTurbo} GHz Turbo`],
+      ...(m.socket === 'AM4' ? [] : [['Takt E-Cores', m.eCores ? `${m.eBase} GHz Basis / bis ${m.eTurbo} GHz Turbo` : '–']]),
+      ['L1-Cache', m.socket === 'AM4' ? 'je Kern 64 KB' : 'je P-Core 80 KB, je E-Core 96 KB'], ['L2-Cache', m.l2], ['L3-Cache', `${m.l3} (gemeinsam)`],
+      [m.socket === 'AM4' ? 'TDP / PPT (max.)' : 'Leistung (Basis / max.)', `${m.pbp} / ${m.mtp}`], ['Integrierte Grafik', m.igpu || (m.socket === 'AM4' ? 'keine – Grafikkarte nötig' : 'keine (F-Modell)')],
+      ['RAM offiziell', m.mem], ['Sockel', m.socket || 'LGA1700'], ...(m.pcie ? [['PCIe der CPU', `PCIe ${m.pcie} (x16-Slot und M2A_CPU)`]] : []),
     ];
     if (!scenario || scenario.def.id === 'build') {
       const sel = document.createElement('select');
@@ -705,7 +720,7 @@ function state() {
     ram, ramDefect, m: DATA.cpuModels[cpuModelKey], gpuSlot: partById.gpu.slot,
     boot: ['m2a', 'm2p'].filter(k => S[k].occupant && secured(partById[S[k].occupant])),
     atx: !!S.atx24.occupant, eps: !!S.eps8.occupant, cpu: !!S.socket.occupant, cooler: !!S.cooler.occupant,
-    bat: !!S.bat.occupant, hs: !!S.m2hs.occupant, cmosEmpty: faults.cmosEmpty, biosOld: faults.biosOld,
+    bat: !!S.bat.occupant, hs: !!S.m2hs?.occupant, cmosEmpty: faults.cmosEmpty, biosOld: faults.biosOld,
     psuBad: faults.psuBad, fpanel: faults.fpanelWrong || (caseMode && !caseObj.st.fp), short: faults.shortBolt || (caseMode && caseObj.st.inCase && caseObj.info().wrongStandoff), bent: faults.bentPins, fan: faults.fanUnplugged,
     bypass, ...bootInfo(), b: cmos, caseMode, case: { ...caseObj.st, ...caseObj.info() },
     looseM2: ['nvme1', 'nvme2'].filter(id => partById[id].slot && !secured(partById[id])).length, use: useCase, temp: cpuTemp(), memMT: memInfo(cmos).mt, memFail: memInfo(cmos).fail,
@@ -741,12 +756,12 @@ function checks() {
   }
   out.push(['Arbeitsspeicher', ramS, ramT]);
   let vS = 'ok', vT = '';
-  if (s.gpuSlot) { vT = 'Grafikkarte in ' + S[s.gpuSlot].name; if (s.gpuSlot !== 'pcie16') { vS = 'warn'; vT += ' (nur x1!)'; } }
+  if (s.gpuSlot) { vT = 'Grafikkarte in ' + S[s.gpuSlot].name; if (s.gpuSlot !== 'pcie16') { vS = 'warn'; vT += IS_B550 ? ' (nur x2!)' : ' (nur x1!)'; } }
   else if (s.cpu && s.m.igpu) vT = 'integrierte Grafik (' + s.m.igpu + ')';
-  else { vS = 'err'; vT = s.cpu ? 'keine – F-CPU ohne Grafik' : 'keine Grafikausgabe'; }
+  else { vS = 'err'; vT = s.cpu ? (IS_B550 ? 'keine – CPU ohne integrierte Grafik' : 'keine – F-CPU ohne Grafik') : 'keine Grafikausgabe'; }
   out.push(['Grafikausgabe', vS, vT]);
   let bS = s.boot.length ? 'ok' : 'err', bT = s.boot.length ? s.boot.map(k => S[k].name).join(' + ') : 'kein Startlaufwerk';
-  if (s.boot.includes('m2a') && !s.hs) { bS = 'warn'; bT += ' – ohne Kühler (Drosselung)'; }
+  if (s.boot.includes('m2a') && !s.hs && !IS_B550) { bS = 'warn'; bT += ' – ohne Kühler (Drosselung)'; }
   out.push(['Startlaufwerk', bS, bT]);
   out.push(['CMOS-Batterie', s.bat ? 'ok' : 'warn', s.bat ? 'eingesetzt' : 'fehlt – Uhrzeit und Einstellungen gehen verloren']);
   return out;
@@ -759,6 +774,7 @@ function busRates() {
     b.speed = gb > 0 ? Math.max(0.06, 0.1 * Math.pow(gb, 0.4)) : 0.015;   // sichtbar langsamer bei geringer Bandbreite
     b.bw = text; const sp = b.labelEl.querySelector('span'); if (sp) sp.textContent = text;
   };
+  if (IS_B550) return busRatesB550(set);
   const mem = memInfo(cmos), ch = mem.mt * 8 / 1000;
   const mods = c => ['1', '2'].filter(n => S['dimm' + c + n]?.occupant).length;
   const dual = mods('A') && mods('B');
@@ -787,6 +803,42 @@ function refresh() {
   renderScenario();
 }
 
+// B550: Datenraten hängen zusätzlich von der CPU ab (G-CPU = PCIe 3.0)
+function busRatesB550(set) {
+  const m = DATA.cpuModels[cpuModelKey] || {}, g4 = m.pcie === '4.0' && !!S.socket.occupant;
+  const ch = 3200 * 8 / 1000;
+  const mods = c => ['1', '2'].filter(n => S['dimm' + c + n]?.occupant).length;
+  const dual = mods('A') && mods('B');
+  for (const c of ['A', 'B']) { const n = mods(c); set('ddr' + c, n ? ch : 0, n ? `ca. ${GB(ch)} GB/s · DDR4-3200${dual ? ' · Dual-Channel' : ' · Single-Channel'}` : 'leer – kein Modul in Kanal ' + c); }
+  const gpu = partById.gpu, x16 = g4 ? 32 : 16;
+  if (gpu.slot === 'pcie16') set('pcie16', x16, `ca. ${x16} GB/s · PCIe ${g4 ? '4.0' : '3.0'} x16${g4 ? '' : ' (G-CPU: nur PCIe 3.0)'}`);
+  else set('pcie16', x16, `ca. ${x16} GB/s (PCIe ${g4 ? '4.0' : '3.0'} x16) · kein Gerät`);
+  set('pcie1', gpu.slot === 'pcie1_4' ? 2 : 1, gpu.slot === 'pcie1_4' ? 'ca. 2 GB/s · Grafikkarte in PCIEX2: stark ausgebremst!' : 'ca. 1 GB/s (x1) bzw. 2 GB/s (PCIEX2)');
+  const nv = k => S[k]?.occupant, ma = g4 ? 7 : 3.5;
+  set('m2a', nv('m2a') ? ma : (g4 ? 8 : 4), nv('m2a') ? `ca. ${GB(ma)} GB/s lesen · PCIe ${g4 ? '4.0' : '3.0'} x4 direkt an der CPU${g4 ? '' : ' (G-CPU)'}` : `ca. ${g4 ? 8 : 4} GB/s (PCIe ${g4 ? '4.0' : '3.0'} x4) · kein Gerät`);
+  set('m2p', nv('m2p') ? 3.5 : 4, nv('m2p') ? 'ca. 3,5 GB/s lesen · PCIe 3.0 x4 über den Chipsatz' : 'ca. 4 GB/s (PCIe 3.0 x4) · kein Gerät');
+  set('dmi', 4, nv('m2p') ? 'ca. 4 GB/s · geteilt: SSD 2, USB, LAN, SATA …' : 'ca. 4 GB/s (PCIe 3.0 x4)');
+  set('sata', 0.55, 'ca. 0,55 GB/s (SATA 6 Gb/s)');
+  set('spi', 0.05, 'ca. 50 MB/s');
+  set('usb', 1.2, '0,48–10 Gbit/s (bis ca. 1,2 GB/s)');
+  set('lan', 0.125, '1 Gbit/s ≈ 0,125 GB/s');
+}
+// B550: Texte der Startsimulation an AMD/AM4 anpassen (keine Debug-LEDs, kein DMI, Takt und SPI an der CPU)
+function adaptSteps(steps) {
+  if (!IS_B550) return steps;
+  const tx = (t) => t && t
+    .replace(/(CPU|DRAM|VGA|BOOT)-LED bleibt an: /g, 'Keine Debug-LEDs auf diesem Board. ')
+    .replace('Die 8+2+1 Phasen arbeiten abwechselnd', 'Die 10+3 Phasen arbeiten abwechselnd')
+    .replace('Der Chipsatz erzeugt daraus den Basistakt BCLK = 100 MHz.', 'Daraus entsteht der Referenztakt von 100 MHz (bei AMD im SoC der CPU).')
+    .replace('100 MHz × 46 = 4,6 GHz', '100 MHz × 44 = 4,4 GHz')
+    .replace('über den Chipsatz und den DMI-Link', 'direkt über SPI an der CPU')
+    .replace('Der Super-I/O-Chip liest', 'Der Super-I/O-Chip (iTE) liest')
+    .replace('Grafik, SSDs, SATA', 'Grafik, SSDs (M2A_CPU, M2B_SB), SATA')
+    .replace('Es wurde keine Grafikausgabe gefunden.', 'Es wurde keine Grafikausgabe gefunden – die CPU hat keine integrierte Grafik und es steckt keine Grafikkarte.')
+    .replace('in einem x1-Steckplatz am Chipsatz – sie läuft nur mit ca. 1 GB/s statt 64 GB/s', 'in PCIEX2 am Chipsatz – sie läuft nur mit ca. 2 GB/s statt bis zu 32 GB/s');
+  return steps.map(st => ({ ...st, desc: tx(st.desc), err: tx(st.err), warn: st.id === 'boot' && /Kühlkörper/.test(st.warn || '') ? null : tx(st.warn), note: tx(st.note), led: undefined, title: st.id === 'firmware' ? 'CPU holt die Firmware aus dem BIOS-Chip (SPI)' : st.title,
+    buses: (st.buses || []).filter(b => !(st.id === 'firmware' && b === 'dmi')) }));
+}
 // ================================================================ Debug-LEDs
 const LEDS = board.debugLeds;
 function led(name, on, color = 0xff2a2a) {
@@ -923,7 +975,7 @@ function powerOn(opts = {}) {
   powered = true; stats.boots++; if (scenario && !scenario.solved) scenarioEvent('boot');
   setStatus('START LÄUFT …', 'busy');
   $('#btn-power').textContent = '⏻ PC ausschalten';
-  playSeq('boot', bootSteps(state()));
+  playSeq('boot', adaptSteps(bootSteps(state())));
   refresh();
 }
 function bootFailed(f) {
@@ -966,6 +1018,7 @@ const bios = createBios({
   },
 });
 function requestSetup(restart) {
+  if (IS_B550) return toast('Die BIOS-Simulation gibt es nur für das B760. Beim B550: Entf drückt man genauso, das Menü heißt aber z. B. „SVM Mode“ statt „Intel Virtualization Technology“ und „AMD CPU fTPM“ statt „Intel PTT“ (Handbuch S. 24 und 30).', 'warn');
   { const lk = locked('feat', 'bios'); if (lk) return toast(lk.msg, 'warn'); }
   if (player.kind === 'boot' && !player.stopped && powered) {
     const bi = player.frames.findIndex(x => x.id === 'boot');
@@ -1044,6 +1097,7 @@ renderLegend();
 // ================================================================ Lernszenarien
 let scenario = null; // { def, shown hints }
 function startScenario(def, mystery = false, comp = null) {
+  if (IS_B550) { toast(B760_ONLY, 'warn'); return; }
   if (!comp && activeComp()?.kind === 'exam') { toast('Während der Prüfung kannst du keine anderen Szenarien starten.', 'warn'); return; }
   if (!comp && activeComp() && scenario?.comp && !scenario.solved) { toast('Gerade läuft ein Wettkampf – erst den Fehler finden!', 'warn'); return; }
   powerOff();
@@ -1057,7 +1111,7 @@ function startScenario(def, mystery = false, comp = null) {
   setBadBolt(faults.shortBolt);
   scenario = { def, mystery, hints: 0, solved: false, showSolution: false, result: null, tracked: false, comp };
   (def.local ? Promise.resolve(null) : scenarioStart(mystery ? 'mystery' : def.id, mystery ? def.id : null, comp?.id)).then(a => { if (scenario && scenario.def === def) { scenario.tracked = !!a; renderScenario(); } });
-  setCPU(def.cpu || 'i5-13400');
+  setCPU(def.cpu || DEF_CPU);
   applyLayout(def.layout);
   deselect(); if (def.caseMode) flyTo(new THREE.Vector3(-22, 64, 58), new THREE.Vector3(-18, 0, 6), 1.2); else flyTo(HOME.pos, HOME.target, 1);
   setTab('scen');
@@ -1134,6 +1188,7 @@ function renderScenario() {
   $('#sc-end').onclick = endScenario;
 }
 function renderScenList() {
+  if (IS_B550) { $('#scen-list').innerHTML = '<p class="mini-note">Die Fehler-Szenarien gibt es nur für das B760 DS3H GEN5. Mit „🔁 Board“ oben wechselst du zurück. Beim B550 kannst du frei bauen, starten und den Datenfluss vergleichen.</p>'; return; }
   $('#scen-list').innerHTML = SCENARIOS.map(d => {
     const best = bestFor(d.id);
     const lk = locked('scen', d.id);
@@ -1169,7 +1224,8 @@ function openDetail(pid, fromId) {
     <div class="d-cat">${esc(DATA.categories[pg.cat]?.name || '')}</div>
     <h1>${esc(pg.title)}</h1>
     <p class="d-lead">${pg.lead}</p>
-    ${pg.manual?.length ? `<div class="d-manual"><b>📖 Im Handbuch:</b> ${pg.manual.map(([n, t]) => `<a href="${manualLink(n)}" target="_blank" rel="noopener">S. ${n} – ${esc(t)}</a>`).join('')}</div>` : ''}
+    ${IS_B550 && pg.id !== 'compare' ? `<div class="note warn d-b550">Du arbeitest gerade mit dem <b>B550 GAMING X V2</b>. Die Texte auf dieser Seite beschreiben das B760 – die Unterschiede stehen auf der Seite <a href="#" data-goto="compare">„Vergleich: B760 und B550“</a>. Die Handbuch-Links führen ins B550-Handbuch.</div>` : ''}
+    ${(IS_B550 ? PAGE_MANUAL_B550[pg.id] : pg.manual)?.length ? `<div class="d-manual"><b>📖 Im Handbuch${IS_B550 ? ' (B550)' : ''}:</b> ${(IS_B550 ? PAGE_MANUAL_B550[pg.id] : pg.manual).map(([n, t]) => `<a href="${manualLink(n)}" target="_blank" rel="noopener">S. ${n} – ${esc(t)}</a>`).join('')}</div>` : ''}
     <div class="d-toc">${pg.sections.map((s, i) => `<a href="#" data-s="${i}" class="${s.expert ? 'expert' : ''}">${esc(s.h)}</a>`).join('')}<a href="#" data-s="quiz">Kontrollfragen</a></div>
     ${pg.sections.map((s, i) => `<section id="d-s${i}" class="${s.expert ? 'expert' : ''}"><h2>${esc(s.h)}${s.expert ? ' <span class="xp">Experte</span>' : ''}</h2>${s.html}</section>`).join('')}
     <section id="d-squiz" class="quiz"><h2>Kontrollfragen</h2>${pg.quiz.map((q, i) => `<details><summary><b>${i + 1}.</b> ${esc(q[0])}</summary><p>${esc(q[1])}</p></details>`).join('')}</section>
@@ -1181,8 +1237,10 @@ function openDetail(pid, fromId) {
   art.querySelectorAll('.d-toc a').forEach(a => a.onclick = (e) => { e.preventDefault(); art.querySelector('#d-s' + a.dataset.s)?.scrollIntoView({ behavior: 'smooth' }); });
   $('#d-show3d').hidden = !pg.items.length;
   $('#d-show3d').onclick = () => { closeDetail(); const id = detailFrom && PAGE_OF[detailFrom] === pg.id ? detailFrom : pg.items[0]; if (id === 'case' || id === 'psu' || id === 'ioshield' || id === 'slotcover' || id === 'badbolt') { if (!caseMode) $('#btn-case').click(); } else select(id); };
+  art.querySelectorAll('[data-goto]').forEach(a => a.onclick = (e) => { e.preventDefault(); openDetail(a.dataset.goto); });
   art.querySelectorAll('[data-open]').forEach(b => b.onclick = () => {
     const [what, tab] = b.dataset.open.split(':');
+    if (what === 'board') { if (tab !== BOARD_ID) switchBoard(tab); else closeDetail(); return; }
     closeDetail();
     if (what === 'bench') { if (locked('feat', 'psu')) return toast(locked('feat', 'psu').msg, 'warn'); psuBench.open(tab || 'meter'); }
     else if (what === 'os') $('#btn-os').click();
@@ -1407,7 +1465,7 @@ initOnline({
 { const hdr = document.querySelector('header.top'); const fit = () => { $('#side').style.top = (hdr.getBoundingClientRect().bottom + 8) + 'px'; }; new ResizeObserver(fit).observe(hdr); addEventListener('resize', fit); fit(); }
 // ================================================================ PC-Konfigurator
 const konfig = initKonfig({ api, getUser: () => currentUser(), toast, onBuild3D: startCustomBuild });
-$('#btn-konfig').onclick = () => { if (activeComp()?.kind === 'exam') return toast('Während der Prüfung nicht verfügbar.', 'warn'); konfig.open(); };
+$('#btn-konfig').onclick = () => { if (IS_B550) return toast(B760_ONLY, 'warn'); if (activeComp()?.kind === 'exam') return toast('Während der Prüfung nicht verfügbar.', 'warn'); konfig.open(); };
 function startCustomBuild(c) {
   const ramSlots = { 1: ['A2'], 2: ['A2', 'B2'], 3: ['A1', 'A2', 'B2'], 4: ['A1', 'A2', 'B1', 'B2'] }[c.ram] || ['A2', 'B2'];
   const has = (n) => ramSlots.every(x => n.includes(x)) && n.length === ramSlots.length;
@@ -1453,17 +1511,24 @@ const osInstall = createOsInstall({
   submit: (d) => isOnline() && currentUser() ? api('osinstall/submit', d) : Promise.resolve({ offline: true }),
 });
 osUI = document.getElementById('osui');
-$('#btn-os').onclick = () => { if (powered) return toast('Erst den PC ausschalten – die Installation startet vom USB-Stick.', 'warn'); if (!state().ram.length || !S.socket.occupant) return toast('Der PC ist nicht vollständig bestückt (CPU, RAM).', 'warn'); osInstall.open(); };
+$('#btn-os').onclick = () => { if (IS_B550) return toast(B760_ONLY, 'warn'); if (powered) return toast('Erst den PC ausschalten – die Installation startet vom USB-Stick.', 'warn'); if (!state().ram.length || !S.socket.occupant) return toast('Der PC ist nicht vollständig bestückt (CPU, RAM).', 'warn'); osInstall.open(); };
 $('#btn-case').onclick = () => {
+  if (IS_B550) return toast(B760_ONLY, 'warn');
   if (scenario?.def.caseMode) return toast('Im Szenario „Einbau ins Gehäuse“ bleibt das Gehäuse da.', 'warn');
   if (activeComp()?.kind === 'exam') return toast('Während der Prüfung nicht verfügbar.', 'warn');
   setCaseMode(!caseMode);
 };
 // Handbuch: lokale PDF (Docker), sonst das offizielle Handbuch bei GIGABYTE
 const MANUAL_WEB = 'https://download.gigabyte.com/FileList/Manual/mb_manual_b760-ds3h-wifi6e-gen5_1002_e.pdf';
-let manualUrl = MANUAL_WEB;
-fetch('handbuch/handbuch.pdf', { method: 'HEAD' }).then(r => { if (r.ok && (r.headers.get('content-type') || '').includes('pdf')) manualUrl = 'handbuch/handbuch.pdf'; }).catch(() => { });
+let manualUrl = IS_B550 ? 'https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-v2_e_1301.pdf' : MANUAL_WEB;
+fetch(BD.manual, { method: 'HEAD' }).then(r => { if (r.ok && (r.headers.get('content-type') || '').includes('pdf')) manualUrl = BD.manual; }).catch(() => { });
 $('#btn-manual').onclick = () => window.open(manualUrl, '_blank', 'noopener');
+{
+  const b = document.createElement('button'); b.id = 'btn-board'; b.title = 'Board wechseln: B760 DS3H GEN5 (Intel) oder B550 GAMING X V2 (AMD)';
+  b.textContent = '🔁 Board: ' + BD.short; $('#btn-manual').after(b);
+  b.onclick = () => { if (activeComp()) return toast('Während eines Wettkampfs oder einer Prüfung nicht möglich.', 'warn'); const to = IS_B550 ? 'b760' : 'b550'; toast('Wechsle zu ' + BOARDS[to].name + ' …', 'info'); setTimeout(() => switchBoard(to), 300); };
+  if (IS_B550) setTimeout(() => toast('Vergleichsboard B550 GAMING X V2 (AMD AM4, DDR4). Szenarien, BIOS, Konfigurator, Gehäuse und Installation gibt es nur beim B760.', 'info'), 1500);
+}
 function manualLink(page) { return manualUrl + '#page=' + page; }
 if (location.hash.startsWith('#lexikon-')) openDetail(location.hash.slice(9));
 

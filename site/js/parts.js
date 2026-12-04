@@ -2,10 +2,11 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/RoundedBoxGeometry.js';
 import { M, box, cyl, texTopBox, texFaceBox } from './layout.js';
-import { chipTexture, ihsTexture, ramPcbTexture, labelTexture, goldFingerTexture, heatsinkTexture, portFaceTexture, gpuShroudTexture } from './textures.js';
+import { chipTexture, ihsTexture, ramPcbTexture, labelTexture, goldFingerTexture, heatsinkTexture, portFaceTexture, gpuShroudTexture, amdIhsTexture } from './textures.js';
 
 // ---------------------------------------------------------------- CPU
 export function buildCPU(model) {
+  if (model.socket === 'AM4') return buildCPUAM4(model);
   const g = new THREE.Group();
   const sub = box(3.75, 0.12, 4.5, M.greenPcb); sub.position.y = 0.06; g.add(sub);
   // goldene Ecke + Kerben
@@ -20,6 +21,25 @@ export function buildCPU(model) {
   const ihs = new THREE.Mesh(ihsGeo, [ihsMat, ihsMat, ihsTop, ihsMat, ihsMat, ihsMat]);
   ihs.position.y = 0.12 + 0.15; ihs.castShadow = ihs.receiveShadow = true; g.add(ihs);
   g.userData.setModel = (m) => { ihsTop.map.dispose(); ihsTop.map = ihsTexture(m); ihsTop.needsUpdate = true; };
+  return g;
+}
+
+// AMD Ryzen für AM4: PGA – 1331 Pins an der Unterseite der CPU, quadratisch 4 × 4 cm
+function buildCPUAM4(model) {
+  const g = new THREE.Group();
+  const sub = box(4.0, 0.12, 4.0, M.greenPcb); sub.position.y = 0.06; g.add(sub);
+  // Pins nach unten
+  const n = 30, pinGeo = new THREE.CylinderGeometry(0.018, 0.018, 0.2, 5);
+  const im = new THREE.InstancedMesh(pinGeo, M.gold, n * n); let k = 0; const m = new THREE.Matrix4();
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { if (i > 10 && i < 19 && j > 10 && j < 19) continue; m.makeTranslation(-1.85 + i * 3.7 / (n - 1), -0.1, -1.85 + j * 3.7 / (n - 1)); im.setMatrixAt(k++, m); }
+  im.count = k; g.add(im);
+  const tri = new THREE.Mesh(new THREE.CircleGeometry(0.25, 3), M.gold); tri.rotation.x = -Math.PI / 2; tri.position.set(-1.75, 0.125, 1.75); g.add(tri);
+  const ihsGeo = new RoundedBoxGeometry(3.5, 0.3, 3.5, 2, 0.1);
+  const ihsMat = new THREE.MeshStandardMaterial({ color: 0xc8ccd1, metalness: 1, roughness: 0.32 });
+  const ihsTop = new THREE.MeshStandardMaterial({ map: amdIhsTexture(model), metalness: 0.85, roughness: 0.35 });
+  const ihs = new THREE.Mesh(ihsGeo, [ihsMat, ihsMat, ihsTop, ihsMat, ihsMat, ihsMat]);
+  ihs.position.y = 0.12 + 0.15; ihs.castShadow = ihs.receiveShadow = true; g.add(ihs);
+  g.userData.setModel = (mm) => { ihsTop.map.dispose(); ihsTop.map = amdIhsTexture(mm); ihsTop.needsUpdate = true; };
   return g;
 }
 
@@ -69,7 +89,7 @@ export function buildCooler() {
 }
 
 // ---------------------------------------------------------------- DDR5-Modul
-export function buildRAM(idx = 0) {
+export function buildRAM(idx = 0, ddr4 = false) {
   const g = new THREE.Group();
   const Lz = 13.33, H = 3.1, T = 0.12;
   const pcbTex = ramPcbTexture();
@@ -79,16 +99,16 @@ export function buildRAM(idx = 0) {
   // Kerbe (Notch) – leicht außermittig
   const notch = box(T + 0.02, 0.4, 0.25, new THREE.MeshStandardMaterial({ color: 0x0a0a0a })); notch.position.set(0, 0.1, 0.55); notch.visible = false; g.add(notch);
   // 8 DRAM-Chips (1Rx8) + PMIC + SPD-Hub
-  const dramTex = chipTexture(['DDR5', '16Gb', 'x8'], { dot: true });
+  const dramTex = chipTexture(ddr4 ? ['DDR4', '8Gb', 'x8'] : ['DDR5', '16Gb', 'x8'], { dot: true });
   for (let i = 0; i < 8; i++) {
     const z = (i < 4 ? -5.6 : 1.35) + (i % 4) * 1.42;
     const c = texFaceBox(0.1, 1.1, 1.0, M.chip, dramTex, 0, { metalness: 0.1, roughness: 0.5 });
     c.position.set(T / 2 + 0.05, 1.55, z); g.add(c);
   }
-  const pmic = texFaceBox(0.08, 0.5, 0.5, M.chip, chipTexture(['PMIC'], { dot: true }), 0); pmic.position.set(T / 2 + 0.04, 1.6, -0.4); g.add(pmic);
+  if (!ddr4) { const pmic = texFaceBox(0.08, 0.5, 0.5, M.chip, chipTexture(['PMIC'], { dot: true }), 0); pmic.position.set(T / 2 + 0.04, 1.6, -0.4); g.add(pmic); }
   const spd = texFaceBox(0.06, 0.25, 0.3, M.chip, chipTexture(['SPD'], { dot: false }), 0); spd.position.set(T / 2 + 0.03, 2.7, 0.2); g.add(spd);
   // Aufkleber auf der Rückseite
-  const lbl = texFaceBox(0.02, 1.1, 5.5, M.plasticWhite, labelTexture(['16GB 1Rx8 PC5-5600', 'DDR5-5600 CL40 1.1V', 'Modul #' + (idx + 1)], { w: 768, h: 160, barcode: true }), 1, { metalness: 0 });
+  const lbl = texFaceBox(0.02, 1.1, 5.5, M.plasticWhite, labelTexture(ddr4 ? ['16GB 2Rx8 PC4-25600', 'DDR4-3200 CL16 1.2V', 'Modul #' + (idx + 1)] : ['16GB 1Rx8 PC5-5600', 'DDR5-5600 CL40 1.1V', 'Modul #' + (idx + 1)], { w: 768, h: 160, barcode: true }), 1, { metalness: 0 });
   lbl.position.set(-T / 2 - 0.01, 1.7, 0); g.add(lbl);
   return g;
 }

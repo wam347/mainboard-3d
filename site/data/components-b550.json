@@ -1,0 +1,691 @@
+{
+ "cpuModels": {
+  "r5-5600g": {
+   "family": "AMD Ryzen",
+   "name": "5 5600G",
+   "code": "5000 G-Serie (Cezanne, Zen 3)",
+   "pCores": 6,
+   "eCores": 0,
+   "threads": 12,
+   "pBase": "3,9",
+   "pTurbo": "4,4",
+   "eBase": "–",
+   "eTurbo": "–",
+   "l2": "3 MB",
+   "l3": "16 MB",
+   "pbp": "65 W",
+   "mtp": "88 W",
+   "igpu": "AMD Radeon Graphics (7 CUs)",
+   "mem": "DDR4-3200",
+   "unlocked": true,
+   "l2p": "512 KB",
+   "l2e": "–",
+   "socket": "AM4",
+   "pcie": "3.0"
+  },
+  "r5-5600x": {
+   "family": "AMD Ryzen",
+   "name": "5 5600X",
+   "code": "5000-Serie (Vermeer, Zen 3)",
+   "pCores": 6,
+   "eCores": 0,
+   "threads": 12,
+   "pBase": "3,7",
+   "pTurbo": "4,6",
+   "eBase": "–",
+   "eTurbo": "–",
+   "l2": "3 MB",
+   "l3": "32 MB",
+   "pbp": "65 W",
+   "mtp": "88 W",
+   "igpu": null,
+   "mem": "DDR4-3200",
+   "unlocked": true,
+   "l2p": "512 KB",
+   "l2e": "–",
+   "socket": "AM4",
+   "pcie": "4.0"
+  },
+  "r7-5700x": {
+   "family": "AMD Ryzen",
+   "name": "7 5700X",
+   "code": "5000-Serie (Vermeer, Zen 3)",
+   "pCores": 8,
+   "eCores": 0,
+   "threads": 16,
+   "pBase": "3,4",
+   "pTurbo": "4,6",
+   "eBase": "–",
+   "eTurbo": "–",
+   "l2": "4 MB",
+   "l3": "32 MB",
+   "pbp": "65 W",
+   "mtp": "88 W",
+   "igpu": null,
+   "mem": "DDR4-3200",
+   "unlocked": true,
+   "l2p": "512 KB",
+   "l2e": "–",
+   "socket": "AM4",
+   "pcie": "4.0"
+  },
+  "r7-5800x3d": {
+   "family": "AMD Ryzen",
+   "name": "7 5800X3D",
+   "code": "5000-Serie (Vermeer, Zen 3, 3D V-Cache)",
+   "pCores": 8,
+   "eCores": 0,
+   "threads": 16,
+   "pBase": "3,4",
+   "pTurbo": "4,5",
+   "eBase": "–",
+   "eTurbo": "–",
+   "l2": "4 MB",
+   "l3": "96 MB",
+   "pbp": "105 W",
+   "mtp": "142 W",
+   "igpu": null,
+   "mem": "DDR4-3200",
+   "unlocked": false,
+   "l2p": "512 KB",
+   "l2e": "–",
+   "socket": "AM4",
+   "pcie": "4.0"
+  },
+  "r5-3600": {
+   "family": "AMD Ryzen",
+   "name": "5 3600",
+   "code": "3000-Serie (Matisse, Zen 2)",
+   "pCores": 6,
+   "eCores": 0,
+   "threads": 12,
+   "pBase": "3,6",
+   "pTurbo": "4,2",
+   "eBase": "–",
+   "eTurbo": "–",
+   "l2": "3 MB",
+   "l3": "32 MB",
+   "pbp": "65 W",
+   "mtp": "88 W",
+   "igpu": null,
+   "mem": "DDR4-3200",
+   "unlocked": true,
+   "l2p": "512 KB",
+   "l2e": "–",
+   "socket": "AM4",
+   "pcie": "4.0"
+  }
+ },
+ "items": {
+  "board": {
+   "title": "Mainboard GIGABYTE B550 GAMING X V2",
+   "subtitle": "Hauptplatine im ATX-Format (Vergleichsboard)",
+   "desc": "Das B550 GAMING X V2 ist ein Mainboard für AMD-Prozessoren mit Sockel AM4. Es macht dieselben Aufgaben wie das B760: Strom verteilen, Daten zwischen CPU, RAM, Grafikkarte und Laufwerken leiten und mit der Firmware (UEFI) den PC starten. Vergleiche es mit dem B760: Sockel, RAM-Typ, Anschlüsse und PCIe-Generationen sind anders.",
+   "specs": [
+    [
+     "Formfaktor",
+     "ATX, 30,5 × 24,4 cm"
+    ],
+    [
+     "Chipsatz",
+     "AMD B550"
+    ],
+    [
+     "CPU-Sockel",
+     "AM4 (AMD Ryzen 3000, 4000G, 5000, 5000G)"
+    ],
+    [
+     "Arbeitsspeicher",
+     "4 × DDR4, max. 128 GB, Dual-Channel"
+    ],
+    [
+     "Steckplätze",
+     "1 × PCIe 4.0 x16 (CPU), 1 × PCIe 3.0 x2 (x16-Bauform), 3 × PCIe 3.0 x1"
+    ],
+    [
+     "Laufwerke",
+     "M2A_CPU (PCIe 4.0 x4), M2B_SB (PCIe 3.0 x4), 4 × SATA 6 Gb/s"
+    ],
+    [
+     "Spannungswandler",
+     "10+3 Phasen"
+    ],
+    [
+     "BIOS",
+     "128 Mbit Flash, AMI UEFI"
+    ]
+   ],
+   "tip": "Handbuch: Layout auf S. 4, technische Daten auf S. 6–8."
+  },
+  "socket": {
+   "title": "CPU-Sockel AM4",
+   "subtitle": "Fassung für AMD-Prozessoren (PGA)",
+   "desc": "Beim AM4-Sockel sitzen die 1331 Pins an der CPU, der Sockel hat nur Löcher (PGA = Pin Grid Array). Beim LGA1700 des B760 ist es umgekehrt: Dort sind die Federkontakte im Sockel. Zum Einsetzen wird der Hebel ganz hochgeklappt, die CPU ohne Druck eingelegt und der Hebel wieder geschlossen.",
+   "specs": [
+    [
+     "Kontakte",
+     "1331 Pins an der CPU, Löcher im Sockel (PGA)"
+    ],
+    [
+     "Passende CPUs",
+     "AMD Ryzen 3000, 4000G, 5000, 5000G"
+    ],
+    [
+     "CPU-Größe",
+     "40 × 40 mm"
+    ],
+    [
+     "Kühlerbefestigung",
+     "Halterahmen oben/unten (Bügel) oder Backplate, Lochabstand 90 × 54 mm"
+    ],
+    [
+     "Anbindung",
+     "Speicher, PCIe x16, M2A_CPU und die Verbindung zum Chipsatz direkt an der CPU"
+    ]
+   ],
+   "tip": "Typischer Fehler: Die CPU klebt beim Abnehmen des Kühlers an der Wärmeleitpaste und wird mit verbogenen Pins aus dem Sockel gerissen. Kühler vorher leicht drehen!"
+  },
+  "cooler": {
+   "title": "CPU-Kühler",
+   "subtitle": "Boxed-Kühler mit Lüfter",
+   "desc": "Der Kühler führt die Wärme der CPU ab. Bei AM4 wird er am Halterahmen um den Sockel eingehängt oder mit der Backplate verschraubt.",
+   "specs": [
+    [
+     "Befestigung",
+     "Bügel am AM4-Halterahmen oder 4 Schrauben in die Backplate"
+    ],
+    [
+     "Lüfteranschluss",
+     "CPU_FAN, 4-Pin PWM"
+    ],
+    [
+     "Kontaktfläche",
+     "Kupfer/Aluminium mit Wärmeleitpaste"
+    ]
+   ],
+   "tip": "Ohne Kühler schaltet sich die CPU nach wenigen Sekunden ab (Überhitzungsschutz)."
+  },
+  "vrm": {
+   "title": "Spannungswandler (VRM)",
+   "subtitle": "Voltage Regulator Module, 10+3 Phasen",
+   "desc": "Die Spannungswandler machen aus 12 V die niedrige Kernspannung der CPU. Beim B550 GAMING X V2 sind es 10 Phasen für die CPU-Kerne und 3 für den SoC-Teil (Speichercontroller, integrierte Grafik). Große Kühlkörper führen die Wärme ab.",
+   "specs": [
+    [
+     "Phasen",
+     "10+3 (Digital Twin Power Design)"
+    ],
+    [
+     "Eingang",
+     "12 V vom 8-Pin-Stecker ATX_12V"
+    ],
+    [
+     "Ausgang",
+     "Vcore ca. 0,8–1,45 V und SoC-Spannung"
+    ],
+    [
+     "Kühlung",
+     "vergrößerte Kühlkörper mit Wärmeleitpad"
+    ]
+   ],
+   "tip": "Vergleich: Das B760 hat 8+2+1 Phasen und kleinere Kühlkörper."
+  },
+  "ramslots": {
+   "title": "DDR4-Steckplätze",
+   "subtitle": "DIMM-Slots A1, A2, B1, B2",
+   "desc": "Vier Steckplätze für DDR4-Module, aufgeteilt auf zwei Kanäle. Mit zwei Modulen gehören sie laut Handbuch in DDR4_A2 und DDR4_B2 (Dual-Channel). DDR5-Module passen nicht – die Kerbe sitzt an einer anderen Stelle.",
+   "specs": [
+    [
+     "Anzahl",
+     "4 × DIMM, 288 Kontakte"
+    ],
+    [
+     "Maximal",
+     "128 GB (32 GB pro Modul)"
+    ],
+    [
+     "Takt",
+     "DDR4-3200/2933/2667/2400/2133, mehr mit XMP"
+    ],
+    [
+     "Belegung 1 Modul",
+     "DDR4_A2"
+    ],
+    [
+     "Belegung 2 Module",
+     "DDR4_A2 + DDR4_B2"
+    ]
+   ],
+   "tip": "DDR4 und DDR5 haben gleich viele Kontakte (288), aber die Kerbe sitzt anders. So kann man sie nicht verwechseln."
+  },
+  "ram": {
+   "title": "Arbeitsspeicher DDR4",
+   "subtitle": "16 GB DDR4-3200 DIMM",
+   "desc": "Der Arbeitsspeicher hält die Programme und Daten, die gerade benutzt werden. DDR4 arbeitet mit 1,2 V. Anders als bei DDR5 sitzt der Spannungsregler nicht auf dem Modul, sondern auf dem Mainboard.",
+   "specs": [
+    [
+     "Typ",
+     "DDR4 SDRAM, 288 Pins"
+    ],
+    [
+     "Kapazität",
+     "16 GB (2Rx8)"
+    ],
+    [
+     "Geschwindigkeit",
+     "3200 MT/s (PC4-25600)"
+    ],
+    [
+     "Latenz",
+     "CL16"
+    ],
+    [
+     "Spannung",
+     "1,2 V"
+    ],
+    [
+     "Bandbreite",
+     "ca. 25,6 GB/s pro Kanal"
+    ]
+   ],
+   "tip": "DDR4 passt mechanisch nicht in einen DDR5-Steckplatz – und umgekehrt."
+  },
+  "pcie16": {
+   "title": "PCIe 4.0 x16 (PCIEX16)",
+   "subtitle": "Steckplatz für die Grafikkarte",
+   "desc": "Der obere x16-Steckplatz hängt direkt an der CPU. Mit Ryzen 3000/5000 läuft er als PCIe 4.0 x16. Mit einer G-CPU (z. B. Ryzen 5 5600G) nur als PCIe 3.0 x16 – die halbe Bandbreite.",
+   "specs": [
+    [
+     "Anbindung",
+     "CPU, 16 Lanes"
+    ],
+    [
+     "Standard",
+     "PCIe 4.0 (Ryzen 3000/5000) bzw. PCIe 3.0 (Ryzen 4000G/5000G)"
+    ],
+    [
+     "Bandbreite",
+     "ca. 32 GB/s (4.0) bzw. ca. 16 GB/s (3.0) pro Richtung"
+    ]
+   ],
+   "tip": "Vergleich: Das B760 bietet hier PCIe 5.0 x16 mit ca. 64 GB/s."
+  },
+  "pcie1": {
+   "title": "Weitere PCIe-Steckplätze",
+   "subtitle": "PCIEX2 (x16-Bauform) und PCIEX1_1 bis PCIEX1_3",
+   "desc": "Die weiteren Steckplätze hängen am Chipsatz. PCIEX2 sieht aus wie ein x16-Steckplatz, hat aber nur 2 Lanes. Die x1-Steckplätze sind kurz – eine Grafikkarte passt dort nicht hinein.",
+   "specs": [
+    [
+     "PCIEX2",
+     "x16-Bauform, elektrisch PCIe 3.0 x2 (ca. 2 GB/s)"
+    ],
+    [
+     "PCIEX1_1/2/3",
+     "PCIe 3.0 x1 (ca. 1 GB/s)"
+    ],
+    [
+     "Anbindung",
+     "Chipsatz B550"
+    ]
+   ],
+   "tip": "Die Bauform sagt nichts über die Geschwindigkeit: Ein langer Steckplatz kann elektrisch nur x2 oder x4 haben."
+  },
+  "m2a": {
+   "title": "M.2-Steckplatz M2A_CPU",
+   "subtitle": "für NVMe-SSDs, direkt an der CPU",
+   "desc": "Der obere M.2-Steckplatz ist direkt mit der CPU verbunden. Mit Ryzen 3000/5000 läuft er mit PCIe 4.0 x4, mit einer G-CPU nur mit PCIe 3.0 x4. Er nimmt auch M.2-SATA-SSDs auf.",
+   "specs": [
+    [
+     "Anbindung",
+     "CPU, PCIe 4.0 x4 (G-CPU: PCIe 3.0 x4)"
+    ],
+    [
+     "Bandbreite",
+     "ca. 8 GB/s (4.0) bzw. ca. 4 GB/s (3.0)"
+    ],
+    [
+     "Längen",
+     "2242, 2260, 2280, 22110 (M-Key)"
+    ],
+    [
+     "Kühlkörper",
+     "keiner"
+    ]
+   ],
+   "tip": "Anders als beim B760 gibt es hier keinen M.2-Kühlkörper – schnelle SSDs können heiß werden."
+  },
+  "m2p": {
+   "title": "M.2-Steckplatz M2B_SB",
+   "subtitle": "für NVMe-SSDs, über den Chipsatz",
+   "desc": "Der untere M.2-Steckplatz hängt am Chipsatz B550 und läuft immer mit PCIe 3.0 x4. Er teilt sich die Verbindung zur CPU mit USB, SATA und LAN.",
+   "specs": [
+    [
+     "Anbindung",
+     "Chipsatz B550, PCIe 3.0 x4"
+    ],
+    [
+     "Bandbreite",
+     "ca. 4 GB/s"
+    ],
+    [
+     "Längen",
+     "2242, 2260, 2280, 22110 (M-Key)"
+    ]
+   ]
+  },
+  "chipset": {
+   "title": "Chipsatz AMD B550",
+   "subtitle": "Promontory-Chipsatz (unter dem großen Kühlkörper)",
+   "desc": "Der B550 stellt zusätzliche Anschlüsse bereit: PCIe-3.0-Lanes, SATA und USB. Mit der CPU ist er über PCIe 3.0 x4 verbunden (ca. 4 GB/s). Anders als beim Intel-B760 liegen Takterzeugung und das Laden der Firmware (SPI) bei AMD in der CPU.",
+   "specs": [
+    [
+     "Verbindung zur CPU",
+     "PCIe 3.0 x4 (ca. 4 GB/s)"
+    ],
+    [
+     "Anschlüsse",
+     "PCIe 3.0, SATA, USB 3.2 Gen 1 und USB 2.0"
+    ],
+    [
+     "Leistungsaufnahme",
+     "ca. 6 W"
+    ]
+   ],
+   "tip": "Vergleich: Der B760 ist mit DMI 4.0 x4 (ca. 8 GB/s) doppelt so schnell an die CPU angebunden."
+  },
+  "sata": {
+   "title": "SATA-Anschlüsse",
+   "subtitle": "4 × SATA 6 Gb/s (2 stehend, 2 gewinkelt)",
+   "desc": "An die SATA-Anschlüsse kommen 2,5-Zoll-SSDs und Festplatten. SATA3 0 und 1 stehen senkrecht nach oben, SATA3 2 und 3 sind gewinkelt.",
+   "specs": [
+    [
+     "Anzahl",
+     "4"
+    ],
+    [
+     "Geschwindigkeit",
+     "6 Gbit/s (ca. 550 MB/s nutzbar)"
+    ],
+    [
+     "RAID",
+     "0, 1, 10"
+    ],
+    [
+     "Anbindung",
+     "Chipsatz"
+    ]
+   ]
+  },
+  "bios": {
+   "title": "BIOS-/UEFI-Chip (M_BIOS)",
+   "subtitle": "128-Mbit-SPI-Flash",
+   "desc": "Im Flash-Chip liegt die Firmware (AMI UEFI). Bei AMD liest die CPU sie direkt über SPI – nicht über den Chipsatz.",
+   "specs": [
+    [
+     "Größe",
+     "128 Mbit = 16 MB"
+    ],
+    [
+     "Schnittstelle",
+     "SPI (an der CPU)"
+    ],
+    [
+     "Firmware",
+     "AMI UEFI BIOS"
+    ],
+    [
+     "Update",
+     "Q-Flash, Q-Flash Plus, @BIOS"
+    ]
+   ],
+   "tip": "Setup-Taste: Entf. F10 speichert, F2 wechselt zwischen Easy und Advanced Mode (Handbuch S. 20–21)."
+  },
+  "superio": {
+   "title": "Super-I/O-Chip (iTE)",
+   "subtitle": "Überwachung und alte Schnittstellen",
+   "desc": "Der iTE-Chip überwacht Temperaturen, Spannungen und Lüfterdrehzahlen und steuert die Lüfter. Er stellt auch den PS/2-Anschluss bereit.",
+   "specs": [
+    [
+     "Hersteller",
+     "iTE"
+    ],
+    [
+     "Funktionen",
+     "Lüftersteuerung, Temperatur- und Spannungsüberwachung, PS/2"
+    ],
+    [
+     "Anbindung",
+     "LPC am Chipsatz"
+    ]
+   ]
+  },
+  "codec": {
+   "title": "Audio-Codec",
+   "subtitle": "Realtek High Definition Audio",
+   "desc": "Der Audio-Codec wandelt digitale Audiodaten in analoge Signale für Lautsprecher und Kopfhörer um.",
+   "specs": [
+    [
+     "Kanäle",
+     "2 / 4 / 5.1 / 7.1"
+    ],
+    [
+     "Buchsen hinten",
+     "3 × Klinke (Line In, Line Out, Mic)"
+    ],
+    [
+     "Anbindung",
+     "HD-Audio am Chipsatz"
+    ]
+   ]
+  },
+  "lan": {
+   "title": "Netzwerk-Chip",
+   "subtitle": "Realtek Gigabit-LAN",
+   "desc": "Der Netzwerkchip verbindet den PC mit dem LAN. Die LED an der Buchse zeigt die Geschwindigkeit: orange = 1 Gbit/s, grün = 100 Mbit/s, aus = 10 Mbit/s.",
+   "specs": [
+    [
+     "Geschwindigkeit",
+     "10 / 100 / 1000 Mbit/s"
+    ],
+    [
+     "Buchse",
+     "RJ-45"
+    ],
+    [
+     "Software",
+     "LAN-Bandbreiten-Management"
+    ]
+   ]
+  },
+  "io": {
+   "title": "I/O-Blende (Rückseite)",
+   "subtitle": "Anschlüsse nach außen",
+   "desc": "Die Anschlüsse an der Rückseite. DVI-D und HDMI funktionieren nur mit einer CPU mit integrierter Grafik (Ryzen 4000G/5000G).",
+   "specs": [
+    [
+     "PS/2",
+     "1 × Tastatur/Maus"
+    ],
+    [
+     "USB 2.0",
+     "2 ×"
+    ],
+    [
+     "USB 3.2 Gen 1",
+     "3 × (5 Gbit/s)"
+    ],
+    [
+     "USB 3.2 Gen 2",
+     "1 × rot (10 Gbit/s)"
+    ],
+    [
+     "Bild",
+     "1 × DVI-D (max. 1920 × 1200), 1 × HDMI 2.1 (max. 4096 × 2160)"
+    ],
+    [
+     "Netzwerk",
+     "1 × RJ-45 (1 Gbit/s)"
+    ],
+    [
+     "Audio",
+     "3 × Klinke"
+    ],
+    [
+     "Taster",
+     "Q-Flash Plus"
+    ]
+   ],
+   "tip": "Kein DisplayPort und kein USB-C hinten – das ist ein Unterschied zum B760."
+  },
+  "qflash": {
+   "title": "Q-Flash-Plus-Taster",
+   "subtitle": "BIOS-Update ohne CPU (an der I/O-Blende)",
+   "desc": "Mit Q-Flash Plus lässt sich das BIOS im ausgeschalteten Zustand aktualisieren – sogar ohne CPU und RAM. Den USB-Stick mit der BIOS-Datei in den markierten USB-Port stecken und den Taster drücken. Die QFLED blinkt während des Updates.",
+   "specs": [
+    [
+     "Ort",
+     "Rückseite (I/O-Blende)"
+    ],
+    [
+     "Kontroll-LED",
+     "QFLED"
+    ],
+    [
+     "Anwendung",
+     "neue CPU wird vom alten BIOS nicht erkannt"
+    ]
+   ],
+   "tip": "Wichtig bei AM4: Für Ryzen 5000 brauchen ältere B550-BIOS-Versionen oft ein Update."
+  },
+  "tpm": {
+   "title": "TPM-Header (TPM)",
+   "subtitle": "für ein Trusted Platform Module",
+   "desc": "Hier kann ein TPM-Modul angeschlossen werden. Für Windows 11 reicht meist das Firmware-TPM der AMD-CPU (AMD CPU fTPM im BIOS).",
+   "specs": [
+    [
+     "Modul",
+     "GC-TPM2.0_S (2 × 6 Pins)"
+    ],
+    [
+     "Alternative",
+     "AMD CPU fTPM (Firmware-TPM)"
+    ]
+   ]
+  },
+  "fans": {
+   "title": "Lüfteranschlüsse",
+   "subtitle": "4-Pin PWM",
+   "desc": "Alle Lüfteranschlüsse haben 4 Pins. Der CPU-Lüfter gehört an CPU_FAN, eine Wasserkühlungspumpe an CPU_OPT.",
+   "specs": [
+    [
+     "Anschlüsse",
+     "CPU_FAN, CPU_OPT, SYS_FAN1, SYS_FAN2, SYS_FAN3"
+    ],
+    [
+     "Pins",
+     "Masse, 12 V, Drehzahl (Tacho), PWM"
+    ]
+   ]
+  },
+  "rgb": {
+   "title": "RGB-Header",
+   "subtitle": "LED-Streifen",
+   "desc": "Anschlüsse für LED-Streifen und die Beleuchtung des CPU-Kühlers.",
+   "specs": [
+    [
+     "D_LED1/2",
+     "5 V, adressierbar"
+    ],
+    [
+     "LED_C1/2",
+     "12 V RGB"
+    ],
+    [
+     "LED_CPU",
+     "12 V RGB für den CPU-Kühler"
+    ]
+   ]
+  },
+  "fu32c": {
+   "title": "USB-C-Header (F_U32C)",
+   "subtitle": "USB-C an der Gehäusefront",
+   "desc": "Interner Anschluss für einen USB-C-Port an der Gehäusefront.",
+   "specs": [
+    [
+     "Standard",
+     "USB 3.2 Gen 1 (5 Gbit/s)"
+    ]
+   ]
+  },
+  "crystal": {
+   "title": "Quarze (Taktgeber)",
+   "subtitle": "RTC-Quarz und Referenztakt",
+   "desc": "Der Quarz schwingt sehr gleichmäßig. Daraus entsteht der Referenztakt von 100 MHz. Bei AMD wird der Takt in der CPU (SoC) erzeugt, nicht im Chipsatz.",
+   "specs": [
+    [
+     "RTC-Quarz",
+     "32,768 kHz"
+    ],
+    [
+     "Referenztakt",
+     "100 MHz"
+    ],
+    [
+     "CPU-Takt",
+     "Referenztakt × Multiplikator"
+    ]
+   ]
+  },
+  "fpanel": {
+   "title": "Front-Panel-Header (F_PANEL)",
+   "subtitle": "Taster und LEDs am Gehäuse",
+   "desc": "Hier werden Power-Taster, Reset-Taster, Betriebs-LED, Festplatten-LED und Lautsprecher des Gehäuses angeschlossen.",
+   "specs": [
+    [
+     "Anschlüsse",
+     "PW (Power), RES (Reset), PLED, HD, SPEAK, CI (Gehäuseöffnung)"
+    ]
+   ],
+   "tip": "Wichtig: Dieses Board hat keine Debug-LEDs. Ohne Lautsprecher an SPEAK hört man auch keine Pieptöne – Fehlersuche wird schwieriger."
+  },
+  "clrcmos": {
+   "title": "Clear-CMOS-Jumper (CLR_CMOS)",
+   "subtitle": "BIOS-Einstellungen zurücksetzen",
+   "desc": "Zwei Kontakte neben F_PANEL. Bei ausgeschaltetem PC kurz mit einem Schraubendreher überbrücken – die BIOS-Einstellungen werden auf Werkseinstellung gesetzt.",
+   "specs": [
+    [
+     "Bauform",
+     "2-Pin"
+    ],
+    [
+     "Funktion",
+     "setzt CMOS-Einstellungen zurück"
+    ],
+    [
+     "Handbuch",
+     "S. 19"
+    ]
+   ]
+  },
+  "cmos": {
+   "title": "CMOS-Batterie",
+   "subtitle": "Knopfzelle CR2032",
+   "desc": "Die Batterie hält Uhrzeit und BIOS-Einstellungen, wenn der PC vom Strom getrennt ist. Beim B550 sitzt sie zwischen den PCIe-Steckplätzen.",
+   "specs": [
+    [
+     "Typ",
+     "CR2032, Lithium"
+    ],
+    [
+     "Spannung",
+     "3 V"
+    ],
+    [
+     "Lebensdauer",
+     "mehrere Jahre"
+    ]
+   ],
+   "tip": "Ist die Batterie leer, stimmt die Uhrzeit nicht mehr und das BIOS lädt Standardwerte."
+  }
+ },
+ "default": "r5-5600g"
+}

@@ -1268,7 +1268,17 @@
   "🔌 Werkbank öffnen": "🔌 Open workbench",
   "🛠 Fehlersuche starten": "🛠 Start troubleshooting",
   "⚡ Effizienz-Rechner": "⚡ Efficiency calculator",
-  "💿 Installation starten": "💿 Start installation"
+  "💿 Installation starten": "💿 Start installation",
+  "Vergleich: B760 und B550": "Comparison: B760 and B550",
+  "Gegenüberstellung": "Side by side",
+  "Die zwei Sockel": "The two sockets",
+  "Warum die CPU beim B550 die Geschwindigkeit bestimmt": "Why the CPU sets the speed on the B550",
+  "Fehlersuche ohne Debug-LEDs": "Troubleshooting without debug LEDs",
+  "🔁 B760 anzeigen": "🔁 Show B760",
+  "🔁 B550 anzeigen": "🔁 Show B550",
+  "Diese Funktion gibt es nur für das B760 DS3H GEN5. Wechsle oben mit „🔁 Board“ zurück zum B760.": "This feature is only available for the B760 DS3H GEN5. Use “🔁 Board” at the top to switch back to the B760.",
+  "Vergleichsboard B550 GAMING X V2 (AMD AM4, DDR4). Szenarien, BIOS, Konfigurator, Gehäuse und Installation gibt es nur beim B760.": "Comparison board B550 GAMING X V2 (AMD AM4, DDR4). Scenarios, BIOS, configurator, case and installation are only available on the B760.",
+  "keine am B550 – nur Pieptöne": "none on the B550 – beeps only"
  },
  "uk": {
   "Mainboard 3D – GIGABYTE B760 DS3H GEN5": "Материнська плата 3D – GIGABYTE B760 DS3H GEN5",
@@ -2539,7 +2549,17 @@
   "🔌 Werkbank öffnen": "🔌 Відкрити верстак",
   "🛠 Fehlersuche starten": "🛠 Почати пошук несправностей",
   "⚡ Effizienz-Rechner": "⚡ Калькулятор ефективності",
-  "💿 Installation starten": "💿 Почати встановлення"
+  "💿 Installation starten": "💿 Почати встановлення",
+  "Vergleich: B760 und B550": "Порівняння: B760 і B550",
+  "Gegenüberstellung": "Порівняльна таблиця",
+  "Die zwei Sockel": "Два сокети",
+  "Warum die CPU beim B550 die Geschwindigkeit bestimmt": "Чому на B550 швидкість визначає процесор",
+  "Fehlersuche ohne Debug-LEDs": "Пошук несправностей без діагностичних світлодіодів",
+  "🔁 B760 anzeigen": "🔁 Показати B760",
+  "🔁 B550 anzeigen": "🔁 Показати B550",
+  "Diese Funktion gibt es nur für das B760 DS3H GEN5. Wechsle oben mit „🔁 Board“ zurück zum B760.": "Ця функція є лише для B760 DS3H GEN5. Перейди назад до B760 кнопкою «🔁 Board» угорі.",
+  "Vergleichsboard B550 GAMING X V2 (AMD AM4, DDR4). Szenarien, BIOS, Konfigurator, Gehäuse und Installation gibt es nur beim B760.": "Плата для порівняння B550 GAMING X V2 (AMD AM4, DDR4). Сценарії, BIOS, конфігуратор, корпус і встановлення є лише для B760.",
+  "keine am B550 – nur Pieptöne": "на B550 немає – лише звукові сигнали"
  },
  "tr": {
   "Mainboard 3D – GIGABYTE B760 DS3H GEN5": "Anakart 3D – GIGABYTE B760 DS3H GEN5",
@@ -3810,6 +3830,16 @@
   "🔌 Werkbank öffnen": "🔌 Tezgâhı aç",
   "🛠 Fehlersuche starten": "🛠 Arıza aramayı başlat",
   "⚡ Effizienz-Rechner": "⚡ Verimlilik hesaplayıcı",
-  "💿 Installation starten": "💿 Kurulumu başlat"
+  "💿 Installation starten": "💿 Kurulumu başlat",
+  "Vergleich: B760 und B550": "Karşılaştırma: B760 ve B550",
+  "Gegenüberstellung": "Yan yana",
+  "Die zwei Sockel": "İki soket",
+  "Warum die CPU beim B550 die Geschwindigkeit bestimmt": "B550’de hızı neden işlemci belirler",
+  "Fehlersuche ohne Debug-LEDs": "Hata ayıklama LED’leri olmadan arıza arama",
+  "🔁 B760 anzeigen": "🔁 B760’ı göster",
+  "🔁 B550 anzeigen": "🔁 B550’yi göster",
+  "Diese Funktion gibt es nur für das B760 DS3H GEN5. Wechsle oben mit „🔁 Board“ zurück zum B760.": "Bu özellik yalnızca B760 DS3H GEN5 için var. Üstteki “🔁 Board” ile B760’a geri dön.",
+  "Vergleichsboard B550 GAMING X V2 (AMD AM4, DDR4). Szenarien, BIOS, Konfigurator, Gehäuse und Installation gibt es nur beim B760.": "Karşılaştırma kartı B550 GAMING X V2 (AMD AM4, DDR4). Senaryolar, BIOS, yapılandırıcı, kasa ve kurulum yalnızca B760’ta var.",
+  "keine am B550 – nur Pieptöne": "B550’de yok – sadece bip sesleri"
  }
 }

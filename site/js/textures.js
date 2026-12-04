@@ -172,6 +172,37 @@ export function heatsinkTexture(w = 512, h = 512, opts = {}) {
 }
 
 // ---------------------------------------------------------------- Sockel / CPU
+export function pgaSocketTexture() {
+  const W = 512, H = 512;
+  const [c, g] = canvas(W, H);
+  g.fillStyle = '#1d1e21'; g.fillRect(0, 0, W, H);
+  const n = 37;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    if (i > 12 && i < 24 && j > 12 && j < 24) continue;
+    if ((i === 0 && j === n - 1)) continue;
+    const x = 24 + i * (W - 48) / (n - 1), y = 24 + j * (H - 48) / (n - 1);
+    g.fillStyle = '#050506'; g.beginPath(); g.arc(x, y, 3.4, 0, 7); g.fill();
+  }
+  g.fillStyle = '#2b2c30'; g.fillRect(W * 0.4, W * 0.4, W * 0.2, W * 0.2);
+  g.fillStyle = '#cfa64a'; g.beginPath(); g.moveTo(10, H - 10); g.lineTo(46, H - 10); g.lineTo(10, H - 46); g.fill();
+  return toTex(c);
+}
+export function amdIhsTexture(model) {
+  const W = 512, H = 512;
+  const [c, g] = canvas(W, H);
+  const grad = g.createLinearGradient(0, 0, W, H);
+  grad.addColorStop(0, '#d9dce0'); grad.addColorStop(0.5, '#b8bcc2'); grad.addColorStop(1, '#cfd2d6');
+  g.fillStyle = grad; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 3000; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.04})`; g.fillRect(Math.random() * W, Math.random() * H, 2, 1); }
+  g.fillStyle = '#2b2d31'; g.textAlign = 'left'; g.textBaseline = 'middle';
+  g.font = 'bold 44px Arial'; g.fillText('AMD', 60, 150);
+  g.font = 'bold 42px Arial'; g.fillText(model.family, 60, 210);
+  g.font = 'bold 54px Arial'; g.fillText(model.name, 60, 275);
+  g.font = '30px Arial'; g.fillText(model.code, 60, 335);
+  g.font = '24px monospace'; g.fillText('100-000000' + Math.floor(Math.random() * 900 + 100), 60, 390);
+  g.fillStyle = '#7a6a3a'; g.beginPath(); g.moveTo(16, H - 16); g.lineTo(70, H - 16); g.lineTo(16, H - 70); g.fill();
+  return toTex(c);
+}
 export function lgaTexture() {
   const W = 512, H = 614;
   const [c, g] = canvas(W, H);
@@ -298,6 +329,18 @@ export function portFaceTexture(kind, wPx = 256, hPx = 256) {
         g.fillStyle = col; g.beginPath(); g.arc(W / 2, y, W * 0.17, 0, 7); g.fill();
         g.fillStyle = '#0b0b0c'; g.beginPath(); g.arc(W / 2, y, W * 0.07, 0, 7); g.fill();
       });
+      break;
+    }
+    case 'dvi': {
+      g.fillStyle = '#e8e8e4'; roundRect(g, W * 0.12, H * 0.3, W * 0.76, H * 0.4, 8); g.fill();
+      g.fillStyle = '#0c0d0f'; for (let j = 0; j < 3; j++) for (let i = 0; i < 8; i++) g.fillRect(W * 0.18 + i * W * 0.065, H * 0.36 + j * H * 0.1, W * 0.035, H * 0.05);
+      g.fillRect(W * 0.74, H * 0.44, W * 0.1, H * 0.05);
+      [0.06, 0.94].forEach(x => { g.fillStyle = '#5b5f66'; g.beginPath(); g.arc(W * x, H / 2, W * 0.04, 0, 7); g.fill(); });
+      g.fillStyle = '#333'; g.font = `${H * 0.08}px Arial`; g.textAlign = 'center'; g.fillText('DVI-D', W / 2, H * 0.86);
+      break;
+    }
+    case 'usb2x': {
+      usbA(W * 0.17, H * 0.22, W * 0.66, H * 0.2); usbA(W * 0.17, H * 0.58, W * 0.66, H * 0.2);
       break;
     }
     case 'gpuio': {

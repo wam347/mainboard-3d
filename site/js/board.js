@@ -368,12 +368,12 @@ export function buildBoard(scene) {
 }
 
 // ---------------- Hilfsfunktionen
-function cap(parent, px, py, rad, h) {
+export function cap(parent, px, py, rad, h) {
   const p = L(px, py);
   const c = cyl(rad, h, M.capBody, 20); c.position.set(p.x, h / 2, p.z); parent.add(c);
   const t = cyl(rad * 1.01, 0.04, M.capTop, 20); t.position.set(p.x, h, p.z); parent.add(t);
 }
-function chip(parent, px, py, w, d, h, lines, id, reg, legs = false) {
+export function chip(parent, px, py, w, d, h, lines, id, reg, legs = false) {
   const p = L(px, py);
   const g = new THREE.Group();
   const c = texTopBox(w, h, d, M.chip, chipTexture(lines, { dot: true }));
@@ -393,7 +393,7 @@ function chip(parent, px, py, w, d, h, lines, id, reg, legs = false) {
   }
   parent.add(id && reg ? reg(g, id) : g);
 }
-function frameMesh(ow, od, iw, id, t, mat) {
+export function frameMesh(ow, od, iw, id, t, mat) {
   const s = new THREE.Shape();
   s.moveTo(-ow / 2, -od / 2); s.lineTo(ow / 2, -od / 2); s.lineTo(ow / 2, od / 2); s.lineTo(-ow / 2, od / 2); s.closePath();
   const h = new THREE.Path();
@@ -404,7 +404,7 @@ function frameMesh(ow, od, iw, id, t, mat) {
   const m = new THREE.Mesh(geo, mat); m.castShadow = true; m.receiveShadow = true;
   return m;
 }
-function portFaceSata() {
+export function portFaceSata() {
   const c = document.createElement('canvas'); c.width = 256; c.height = 256; const g = c.getContext('2d');
   g.fillStyle = '#16171a'; g.fillRect(0, 0, 256, 256);
   [[20, 30], [20, 150], [140, 30], [140, 150]].forEach(([x, y]) => {

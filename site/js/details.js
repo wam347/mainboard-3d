@@ -651,6 +651,47 @@ export const PAGES = [
       ['Wozu dient LVM?', 'Mehrere Platten/Partitionen werden zu einer Volume Group zusammengefasst; Volumes lassen sich später einfach vergrößern.'],
     ],
   },
+  {
+    id: 'compare', title: 'Vergleich: B760 und B550', cat: 'board', items: [],
+    lead: 'Zwei ATX-Mainboards von GIGABYTE, zwei Plattformen: Intel mit LGA1700 und DDR5, AMD mit AM4 und DDR4. Vieles ist gleich – die Unterschiede zeigen, worauf man beim Planen achten muss.',
+    manual: [[4, 'B760: Board-Layout'], [7, 'B760: Technische Daten']],
+    sections: [
+      { h: 'Was kann ich in der App machen?', html: `<p>Oben in der Leiste wechselst du mit <b>„🔁 Board“</b> zwischen dem <b>B760 DS3H GEN5</b> und dem <b>B550 GAMING X V2</b>. Beim B550 kannst du alle Bauteile anklicken, CPU, RAM, SSD und Grafikkarte ein- und ausbauen, den PC starten und den Datenfluss beobachten.</p>
+        <p>Szenarien, BIOS-Simulation, Konfigurator, Gehäuse-Modus und Installation gibt es nur beim B760.</p>
+        <p class="d-actions"><button class="d-btn" data-open="board:b760">🔁 B760 anzeigen</button> <button class="d-btn" data-open="board:b550">🔁 B550 anzeigen</button></p>` },
+      { h: 'Gegenüberstellung', html: table(['Merkmal', 'B760 DS3H GEN5', 'B550 GAMING X V2'], [
+        ['Hersteller CPU', 'Intel', 'AMD'], ['Sockel', 'LGA1700 – Kontakte im Sockel', 'AM4 – Pins an der CPU (PGA)'],
+        ['Prozessoren', 'Core 12./13./14. Generation', 'Ryzen 3000, 4000G, 5000, 5000G'],
+        ['Arbeitsspeicher', '4 × DDR5, max. 256 GB', '4 × DDR4, max. 128 GB'],
+        ['Grafik-Steckplatz', 'PCIe 5.0 x16 (ca. 64 GB/s)', 'PCIe 4.0 x16 (ca. 32 GB/s), mit G-CPU nur 3.0'],
+        ['weitere Steckplätze', '4 × PCIe 3.0 x1', '1 × PCIe 3.0 x2 (lang), 3 × PCIe 3.0 x1'],
+        ['M.2 an der CPU', 'PCIe 4.0 x4 mit Kühlkörper', 'PCIe 4.0 x4 (G-CPU: 3.0), ohne Kühlkörper'],
+        ['M.2 am Chipsatz', 'PCIe 4.0 x4', 'PCIe 3.0 x4'],
+        ['CPU ↔ Chipsatz', 'DMI 4.0 x4 (ca. 8 GB/s)', 'PCIe 3.0 x4 (ca. 4 GB/s)'],
+        ['Bildausgänge', 'HDMI, DisplayPort', 'DVI-D, HDMI'],
+        ['Spannungswandler', '8+2+1 Phasen', '10+3 Phasen'],
+        ['Netzwerk', 'Realtek 1 Gbit/s', 'Realtek 1 Gbit/s'],
+        ['Fehleranzeige', '4 Debug-LEDs (CPU, DRAM, VGA, BOOT)', 'keine Debug-LEDs – nur Pieptöne über den Lautsprecher'],
+        ['Firmware-TPM', 'Intel PTT', 'AMD CPU fTPM'], ['Virtualisierung im BIOS', 'Intel Virtualization Technology (VT-x)', 'SVM Mode']]) +
+        merke('Gleich bleiben: ATX-Format und Montagelöcher, 24-Pin- und 8-Pin-Stecker, SATA, Front-Panel-Header, die Aufgaben der Bauteile und der Ablauf beim Start.') },
+      { h: 'Die zwei Sockel', html: `<p><b>LGA</b> (Land Grid Array, Intel): Die CPU hat flache Kontaktflächen, die Federkontakte sitzen im Sockel. Ein Stahlbügel drückt die CPU an. Gefahr: verbogene Kontakte im Sockel.</p>
+        <p><b>PGA</b> (Pin Grid Array, AMD AM4): Die 1331 Pins sitzen an der CPU, der Sockel hat Löcher. Ein Hebel klemmt die Pins fest. Gefahr: verbogene Pins an der CPU – z. B. wenn der Kühler abgezogen wird und die CPU an der Wärmeleitpaste klebt.</p>
+        ${box('warn', '<b>Tipp:</b> Kühler bei AM4 vor dem Abnehmen leicht hin und her drehen und die Wärmeleitpaste vorher warm laufen lassen.')}` },
+      { h: 'Warum die CPU beim B550 die Geschwindigkeit bestimmt', html: `<p>Beim B550 hängen der x16-Steckplatz und M2A_CPU direkt an der CPU. Wie schnell sie sind, hängt deshalb von der <b>CPU</b> ab:</p>
+        ${table(['CPU', 'integrierte Grafik', 'PCIEX16', 'M2A_CPU'], [['Ryzen 5 5600G', 'ja', 'PCIe 3.0 x16', 'PCIe 3.0 x4'], ['Ryzen 5 5600X', 'nein', 'PCIe 4.0 x16', 'PCIe 4.0 x4'], ['Ryzen 5 3600', 'nein', 'PCIe 4.0 x16', 'PCIe 4.0 x4']])}
+        <p>Probier es aus: Wähle im Info-Fenster der CPU ein anderes Modell und schau dir die Datenraten auf den Bussen an.</p>
+        ${merke('CPUs ohne integrierte Grafik (bei AMD alle ohne „G“, bei Intel die F-Modelle) brauchen immer eine Grafikkarte. Die Bildausgänge am Mainboard bleiben sonst dunkel.')}` },
+      { h: 'Fehlersuche ohne Debug-LEDs', html: `<p>Das B550 GAMING X V2 hat keine Debug-LEDs. Startet der PC nicht, gibt es nur die <b>Pieptöne</b> – und auch die nur, wenn ein Lautsprecher am F_PANEL (SPEAK) steckt.</p>
+        <ul><li>Lautsprecher anschließen oder ein Debug-Gerät verwenden.</li><li>Minimalkonfiguration testen: CPU, Kühler, ein RAM-Modul in DDR4_A2, Grafik.</li><li>Bei Ryzen 5000 auf einem alten BIOS: Q-Flash Plus nutzen (Taster an der Rückseite).</li></ul>` },
+    ],
+    quiz: [
+      ['Wo sitzen beim AM4-Sockel die Pins?', 'An der CPU (PGA). Der Sockel hat nur Löcher.'],
+      ['Ein Kunde steckt DDR5-Module in das B550. Was passiert?', 'Sie passen nicht: Das B550 nimmt nur DDR4 auf, die Kerbe sitzt an einer anderen Stelle.'],
+      ['Warum läuft die SSD in M2A_CPU mit einem Ryzen 5 5600G langsamer als mit einem 5600X?', 'Die G-CPU stellt nur PCIe 3.0 bereit (ca. 4 GB/s statt ca. 8 GB/s).'],
+      ['Ein Ryzen 5 5600X ohne Grafikkarte: Der Monitor hängt am HDMI des Mainboards. Ergebnis?', 'Kein Bild – die CPU hat keine integrierte Grafik.'],
+      ['Woran erkennst du beim B550 einen RAM-Fehler, wenn kein Bild kommt?', 'Nur an den Pieptönen – dafür muss ein Lautsprecher an F_PANEL stecken. Debug-LEDs gibt es nicht.'],
+    ],
+  },
 ];
 
 // Zuordnung Bauteil-ID → Seite
@@ -671,4 +712,27 @@ export const MANUAL = {
   fpanel: [25, '2-8 F_PANEL'], faudio: [26, '2-8 F_AUDIO'], fusb: [28, '2-8 FUSB_1/FUSB_2'], fu32: [27, '2-8 F_U32'], fu32c: [27, '2-8 F_U32C'], com: [29, '2-8 COM'],
   fans: [21, '2-8 Lüfteranschlüsse'], rgb: [22, '2-8 ARGB / LED_C'], spdif: [26, '2-8 SPDIF_O'], rstsw: [17, '2-7 Reset-Taster'], rst: [29, '2-8 RST-Jumper'],
   debugled: [18, '2-7 Status-LEDs'], case: [6, '2-1 Sicherheitshinweise'], badbolt: [4, '1-1 Board-Layout (Montagelöcher)'],
+};
+
+// Sprungmarken ins Handbuch des B550 GAMING X V2 (Rev. 1301)
+export const MANUAL_B550 = {
+  board: [4, 'Board-Layout'], socket: [9, '1-3 CPU einbauen'], cpu: [9, '1-3 CPU einbauen'], cooler: [9, '1-3 CPU einbauen'],
+  vrm: [6, '1-2 Technische Daten'], eps8: [13, '1-7 ATX_12V (8-Pin)'], atx24: [13, '1-7 ATX (24-Pin)'], psu: [13, '1-7 Stromanschlüsse'],
+  ramslots: [9, '1-4 Arbeitsspeicher einbauen'], ram: [10, '1-4 Empfohlene Bestückung'],
+  pcie16: [10, '1-5 Erweiterungskarte einbauen'], pcie1: [6, '1-2 Erweiterungssteckplätze'], gpu: [10, '1-5 Erweiterungskarte einbauen'],
+  m2a: [16, '1-7 M.2-Anschlüsse'], m2p: [16, '1-7 M.2-Anschlüsse'], nvme: [16, '1-7 M.2-Anschlüsse'], sata: [16, '1-7 SATA-Anschlüsse'],
+  chipset: [6, '1-2 Technische Daten'], bios: [20, '2 BIOS-Setup'], qflash: [11, '1-6 Q-Flash Plus'], tpm: [18, '1-7 TPM'],
+  cmos: [19, '1-7 Batterie (BAT)'], clrcmos: [19, '1-7 CLR_CMOS'], crystal: [4, 'Board-Layout'], superio: [8, '1-2 Hardware Monitor'],
+  codec: [11, '1-6 Audioanschlüsse'], lan: [11, '1-6 LAN-Anschluss'], io: [10, '1-6 Anschlüsse auf der Rückseite'],
+  fpanel: [17, '1-7 F_PANEL'], faudio: [17, '1-7 F_AUDIO'], fusb: [18, '1-7 F_USB1/F_USB2'], fu32: [18, '1-7 F_U32'], fu32c: [19, '1-7 F_U32C'],
+  fans: [14, '1-7 Lüfteranschlüsse'], rgb: [14, '1-7 LED-Header'],
+};
+export const PAGE_MANUAL_B550 = {
+  board: [[4, 'Board-Layout'], [6, '1-2 Technische Daten']], cpu: [[9, '1-3 CPU einbauen']], ram: [[9, '1-4 Arbeitsspeicher (Dual Channel)']],
+  chipset: [[6, '1-2 Technische Daten']], power: [[13, '1-7 ATX und ATX_12V']], firmware: [[20, '2 BIOS-Setup'], [24, '2-4 SVM Mode (Virtualisierung)'], [30, '2-5 AMD CPU fTPM'], [34, '2-7 CSM / Secure Boot']],
+  cmos: [[19, '1-7 CLR_CMOS und Batterie']], clock: [[23, '2-4 Tweaker (Takt)']], pcie: [[10, '1-5 Erweiterungskarte'], [6, '1-2 Steckplätze']],
+  storage: [[16, '1-7 M.2 und SATA'], [37, '3-1 RAID']], io: [[10, '1-6 Rückseite'], [12, '1-7 Interne Anschlüsse'], [17, '1-7 F_PANEL']],
+  cooling: [[14, '1-7 Lüfteranschlüsse'], [31, '2-5 Smart Fan 5']], diag: [[17, '1-7 F_PANEL (Lautsprecher)'], [19, '1-7 Clear CMOS']],
+  case: [[5, '1-1 Sicherheitshinweise'], [13, '1-7 Stromanschlüsse'], [17, '1-7 F_PANEL']], bench: [[13, '1-7 Pinbelegung ATX/ATX_12V']], os: [[33, '2-7 Boot / Secure Boot'], [39, '3-2 Treiber (APP Center)']],
+  compare: [[4, 'Board-Layout'], [6, '1-2 Technische Daten']],
 };

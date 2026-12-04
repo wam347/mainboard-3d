@@ -44,12 +44,12 @@ export const BUSES = [
   { id: 'gpuout', type: 'video', name: 'Bild (Grafikkarte)', bw: 'HDMI / DisplayPort', paths: [[[200, 559], [60, 559], [10, 559]]] },
 ];
 
-export function createFlow(scene) {
+export function createFlow(scene, list = BUSES) {
   const root = new THREE.Group(); root.name = 'flow'; scene.add(root);
   const sphere = new THREE.SphereGeometry(0.24, 10, 8);
   const buses = {};
   const H = 0.9; // Höhe über der Platine
-  for (const def of BUSES) {
+  for (const def of list) {
     const color = new THREE.Color(BUS_TYPES[def.type].color);
     const b = { ...def, color, level: 0, target: 0, dir: 1, error: false, t: Math.random(), curves: [], tubes: [], ims: [] };
     const tubeMat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthTest: false, blending: THREE.AdditiveBlending, depthWrite: false });
