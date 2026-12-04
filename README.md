@@ -361,3 +361,12 @@ site/data/components.json  Texte und technische Daten der Bauteile
 - Gehäuse-Kabel: Sobald das Netzteil eingebaut ist, kommen 24-Pin und 8-Pin aus dem Netzteilkabel; die losen bunten Adern verschwinden. Das Kabel von Heck- und Deckellüfter läuft an der Board-Oberkante entlang statt quer über RAM und CPU.
 - I/O-Blende: Die Öffnungen werden aus den echten Anschlüssen des Boards berechnet (B760 und B550). Eingebaut sieht man die Anschlüsse durch die Blende.
 - Netzteil und I/O-Blende lassen sich ins Gehäuse ziehen (Zielrahmen wird grün) oder wieder herausziehen. Die Knöpfe gibt es weiterhin.
+
+## Cardboard: Menü und Start-Ablauf per Blick (v34)
+- Im Cardboard schweben hinter dem Board drei Tafeln:
+  - links das Menü: Ein/Aus, Gehäuse, Busse, Explosion, Namen, Drehen, Ansicht, Ausbauen, Einbauen, dazu näher/weiter weg und „Cardboard beenden“;
+  - in der Mitte der Start-Ablauf mit Überschrift, Erklärung und Zurück, Pause/Weiter, Nächster, Tempo, Ausschalten und Ausblenden;
+  - rechts der „Nächste Schritt“ im Gehäuse und das ausgewählte Bauteil mit seinen Aktionen.
+- Bedienung: Knopf anschauen, bis sich der Ring füllt (1,6 s). Danach ist der Knopf gesperrt, bis man kurz wegschaut. So wird z. B. „Einschalten“ nicht gleich wieder zu „Ausschalten“.
+- Die Tafeln zeigen dieselben Knöpfe wie die normale Ansicht, aber nur Funktionen, die im 3D-Bild wirken. Lexikon, Quiz, Netzteil-Werkbank, Installation, Konfigurator und BIOS öffnen eigene Fenster und fehlen deshalb im Cardboard.
+- Hinweise (z. B. „Erst die CPU einsetzen“) erscheinen im Cardboard unter dem Fadenkreuz.

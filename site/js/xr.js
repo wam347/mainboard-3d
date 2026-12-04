@@ -132,7 +132,69 @@ function textSprite() {
   return sp;
 }
 
-export function createCardboard({ renderer, scene, camera, controls, labelEl, pick, priority, nameOf, act, toast }) {
+// ---------------------------------------------------------------- Blick-Tafeln (Menü, Start-Ablauf, nächster Schritt)
+// Eine Tafel zeichnet Abschnitte {title, head, text, buttons:[{label, run, active, dis}]} auf eine Canvas-Textur.
+function vrPanel(widthU, cols) {
+  const CW = 1024, PAD = 34, GAP = 16, BH = 118, FS = 54;
+  let cv = document.createElement('canvas'); cv.width = CW; cv.height = 256;
+  let tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat); mesh.renderOrder = 990; mesh.visible = false;
+  const P = { mesh, items: [], sig: '', hover: -1, cols };
+  function wrap(c, text, maxW, maxLines) {
+    const out = []; let line = '';
+    for (const w of String(text).split(/\s+/)) { const t = line ? line + ' ' + w : w; if (c.measureText(t).width > maxW && line) { out.push(line); line = w; if (out.length >= maxLines) break; } else line = t; }
+    if (line && out.length < maxLines) out.push(line); else if (line && out.length === maxLines) out[maxLines - 1] += ' …';
+    return out;
+  }
+  P.draw = (sections, hover = -1) => {
+    const sig = JSON.stringify(sections.map(x => [x.title, x.head, x.text, (x.buttons || []).map(b => [b.label, !!b.active, !!b.dis])])) + '|' + hover;
+    if (sig === P.sig) return; P.sig = sig; P.hover = hover;
+    if (!sections.length) { mesh.visible = false; P.items = []; return; }
+    // Höhe vorab berechnen
+    const m = document.createElement('canvas').getContext('2d'); let H = PAD; const plan = [];
+    for (const sc of sections) {
+      const row = { sc, y: H };
+      if (sc.title) H += 58;
+      m.font = `700 ${FS + 6}px Calibri, system-ui, sans-serif`; row.head = sc.head ? wrap(m, sc.head, CW - 2 * PAD, 2) : []; H += row.head.length * (FS + 14);
+      m.font = `${FS - 8}px Calibri, system-ui, sans-serif`; row.text = sc.text ? wrap(m, sc.text, CW - 2 * PAD, sc.maxLines || 4) : []; H += row.text.length * (FS + 2);
+      const n = (sc.buttons || []).length, c = sc.cols || cols; if (n) { H += 12; row.by = H; H += Math.ceil(n / c) * (BH + GAP); }
+      H += 18; plan.push(row);
+    }
+    H += PAD - 18;
+    if (cv.height !== H) { cv = document.createElement('canvas'); cv.width = CW; cv.height = H; tex.dispose(); tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; mat.map = tex; }
+    const g = cv.getContext('2d'); g.clearRect(0, 0, CW, H);
+    g.fillStyle = 'rgba(10,14,24,.92)'; g.beginPath(); g.roundRect(4, 4, CW - 8, H - 8, 44); g.fill();
+    g.strokeStyle = 'rgba(56,189,248,.55)'; g.lineWidth = 5; g.stroke();
+    P.items = []; let idx = 0;
+    for (const row of plan) {
+      const sc = row.sc; let y = row.y;
+      if (sc.title) { g.fillStyle = '#7dd3fc'; g.font = `700 40px Calibri, system-ui, sans-serif`; g.textAlign = 'left'; g.fillText(sc.title.toUpperCase(), PAD, y + 42); y += 58; }
+      g.fillStyle = '#fff'; g.font = `700 ${FS + 6}px Calibri, system-ui, sans-serif`; g.textAlign = 'left';
+      for (const l of row.head) { y += FS + 14; g.fillText(l, PAD, y - 10); }
+      g.fillStyle = '#cbd5e1'; g.font = `${FS - 8}px Calibri, system-ui, sans-serif`;
+      for (const l of row.text) { y += FS + 2; g.fillText(l, PAD, y - 8); }
+      const bs = sc.buttons || [], c = sc.cols || cols, bw = (CW - 2 * PAD - (c - 1) * GAP) / c;
+      bs.forEach((b, i) => {
+        const x = PAD + (i % c) * (bw + GAP), yy = row.by + Math.floor(i / c) * (BH + GAP), hov = idx === hover;
+        g.fillStyle = b.dis ? 'rgba(71,85,105,.35)' : hov ? '#0ea5e9' : b.active ? 'rgba(34,197,94,.35)' : 'rgba(30,41,59,.95)';
+        g.beginPath(); g.roundRect(x, yy, bw, BH, 24); g.fill();
+        g.strokeStyle = hov ? '#e0f2fe' : b.active ? '#4ade80' : 'rgba(148,163,184,.5)'; g.lineWidth = hov ? 7 : 4; g.stroke();
+        g.fillStyle = b.dis ? '#64748b' : '#fff'; g.font = `600 ${FS}px Calibri, system-ui, sans-serif`; g.textAlign = 'center';
+        g.fillText(b.label, x + bw / 2, yy + BH / 2 + FS / 3, bw - 24);
+        P.items.push({ ...b, x, y: yy, w: bw, h: BH, idx: idx++ });
+      });
+    }
+    tex.needsUpdate = true;
+    mesh.scale.set(widthU, widthU * H / CW, 1); mesh.visible = true;
+    P.H = H; P.CW = CW;
+  };
+  // Treffer (uv) → Knopf
+  P.at = uv => { const x = uv.x * P.CW, y = (1 - uv.y) * P.H; return P.items.find(b => !b.dis && x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h) || null; };
+  return P;
+}
+
+export function createCardboard({ renderer, scene, camera, controls, labelEl, pick, priority, nameOf, act, toast, vrModels }) {
   // Eigene Stereo-Darstellung: Bildabstand (Mitte links ↔ Mitte rechts) passend zu den Linsen, Augenabstand einstellbar
   const stereo = new THREE.StereoCamera();
   const load = (k, d) => { try { const v = parseFloat(localStorage.getItem(k)); return isFinite(v) ? v : d; } catch { return d; } };
@@ -155,7 +217,7 @@ export function createCardboard({ renderer, scene, camera, controls, labelEl, pi
   }
   function adj(kind, d) {
     if (kind === 'lens') { lensMM = Math.max(50, Math.min(75, lensMM + d)); try { localStorage.setItem('mb3d-vr-lens2', lensMM); } catch { } }
-    else if (kind === 'dist') { dist = Math.max(0.8, Math.min(3, +(dist + d).toFixed(1))); try { localStorage.setItem('mb3d-vr-dist2', dist); } catch { } if (on) placeCam(); }
+    else if (kind === 'dist') { dist = Math.max(0.8, Math.min(3, +(dist + d).toFixed(1))); try { localStorage.setItem('mb3d-vr-dist2', dist); } catch { } if (on) { placeCam(); placePanels(); } }
     else { depth = Math.max(0.2, Math.min(2, +(depth + d).toFixed(1))); try { localStorage.setItem('mb3d-vr-depth2', depth); } catch { } }
     const el = document.getElementById('vr-val'); if (el) el.textContent = `Bildabstand ${lensMM} mm · 3D ${Math.round(depth * 100)} % · Abstand ${Math.round(dist * 100)} %`;
   }
@@ -180,6 +242,29 @@ export function createCardboard({ renderer, scene, camera, controls, labelEl, pi
   hud.add(dot, prog, label); hud.position.set(0, 0, -30); hud.scale.setScalar(5); hud.visible = false;
   camera.add(hud);
 
+  // Tafeln im Hintergrund: links Menü, Mitte Start-Ablauf, rechts nächster Schritt / Bauteil
+  const panels = { menu: vrPanel(24, 2), boot: vrPanel(30, 3), ctx: vrPanel(24, 1) };
+  const panelRoot = new THREE.Group(); panelRoot.visible = false; scene.add(panelRoot);
+  Object.values(panels).forEach(p => panelRoot.add(p.mesh));
+  function placePanels() {
+    const cam = camera.position, d = new THREE.Vector3(VR_T.x - cam.x, 0, VR_T.z - cam.z).normalize(), side = new THREE.Vector3(-d.z, 0, d.x);
+    const base = VR_T.clone().addScaledVector(d, 16);
+    const put = (p, s, up) => { p.mesh.position.copy(base).addScaledVector(side, s).setY(up); p.mesh.lookAt(cam.x, cam.y, cam.z); };
+    put(panels.menu, -27, 14); put(panels.boot, 0, 22); put(panels.ctx, 27, 14);
+  }
+  let models = { menu: [], boot: [], ctx: [] }, modelT = 0, panelGaze = null;
+  const vrExtra = () => [
+    { label: '🔍 näher', run: () => adj('dist', -0.2) }, { label: '🔭 weiter weg', run: () => adj('dist', 0.2) },
+    { label: '✕ Cardboard beenden', run: () => exit() },
+  ];
+  function refreshPanels(force) {
+    if (!force && modelT > 0) return; modelT = 0.3;
+    const m = vrModels ? vrModels() : { menu: [], boot: [], ctx: [] };
+    m.menu = [...(m.menu || []), { title: 'Cardboard', buttons: vrExtra() }];
+    models = m;
+    for (const k of Object.keys(panels)) panels[k].draw(models[k] || [], panelGaze && panelGaze.k === k ? panelGaze.b.idx : -1);
+  }
+
   const ui = document.createElement('div');
   ui.id = 'vr-ui'; ui.hidden = true;
   ui.innerHTML = `<div class="vr-mid"></div><button id="vr-exit">✕ Cardboard beenden</button><div id="vr-turn">📱↻ Handy quer halten</div>
@@ -198,6 +283,11 @@ export function createCardboard({ renderer, scene, camera, controls, labelEl, pi
     prog.geometry = new THREE.RingGeometry(0.13, 0.19, 48, 1, Math.PI / 2, -Math.max(0.001, k) * Math.PI * 2);
   }
   function fire(g) {
+    if (g.startsWith('vr:')) {   // Knopf auf einer Tafel
+      const b = panelGaze?.b; gazeT = -1e9; setProgress(0);   // erst wieder auslösbar, wenn man kurz wegschaut
+      if (b) { label.set(b.label, ''); try { b.run(); } catch (e) { console.warn(e); } }
+      refreshPanels(true); return;
+    }
     const r = act(g);
     gazeT = -0.8; setProgress(0);
     if (r) label.set(r.t, r.s);
@@ -216,6 +306,7 @@ export function createCardboard({ renderer, scene, camera, controls, labelEl, pi
     placeCam(); camera.fov = 70; camera.updateProjectionMatrix();
     if (!camera.parent) scene.add(camera);
     hud.visible = true; yaw0 = null; dev = null; gaze = null; gazeT = 0;
+    panelRoot.visible = true; placePanels(); refreshPanels(true);
     labelEl.style.display = 'none';
     document.body.classList.add('vr-on'); ui.hidden = false; on = true; adj('lens', 0);
     toast('Tipp: Siehst du zwei Bilder, oben „enger“/„weiter“ tippen, bis beide Bilder genau hinter den Linsen liegen. „3D −“ hilft, wenn es anstrengend ist.', 'info');
@@ -224,7 +315,7 @@ export function createCardboard({ renderer, scene, camera, controls, labelEl, pi
     setTimeout(() => { if (on && !dev) toast('Kein Lagesensor gefunden – Cardboard braucht ein Handy oder Tablet.', 'warn'); }, 1500);
   }
   function exit() {
-    on = false; ui.hidden = true; hud.visible = false; document.body.classList.remove('vr-on');
+    on = false; ui.hidden = true; hud.visible = false; panelRoot.visible = false; document.body.classList.remove('vr-on');
     removeEventListener('deviceorientation', onOrient);
     labelEl.style.display = '';
     if (saved) { camera.position.copy(saved.pos); camera.quaternion.copy(saved.quat); camera.fov = saved.fov; camera.updateProjectionMatrix(); }
@@ -249,14 +340,27 @@ export function createCardboard({ renderer, scene, camera, controls, labelEl, pi
       }
       camera.quaternion.copy(yawQ).multiply(devQ);
     }
+    camera.position.copy(VR_T).addScaledVector(VR_OFF, dist);   // Kamera-Flüge der normalen Ansicht hier ignorieren
     camera.updateMatrixWorld();
+    modelT -= dt; refreshPanels();
     ray.setFromCamera(center, camera);
-    const pri = priority?.() || [];
-    const hit = (pri.length && ray.intersectObjects(pri, false)[0]) || ray.intersectObjects(pick(), false)[0];
-    const g = hit ? hit.object.userData.cid ? 'cid:' + hit.object.userData.cid : (hit.object.userData.part ? 'part:' + hit.object.userData.part : 'id:' + hit.object.userData.id) : null;
+    // zuerst die Tafeln (liegen optisch vorne)
+    let g = null; const prevPG = panelGaze; panelGaze = null;
+    const ph = ray.intersectObjects(Object.values(panels).map(p => p.mesh).filter(m => m.visible), false)[0];
+    if (ph) {
+      const k = Object.keys(panels).find(k => panels[k].mesh === ph.object), b = panels[k].at(ph.uv);
+      if (b) { panelGaze = { k, b }; g = `vr:${k}:${b.idx}`; }
+      else g = 'vr:none';
+    } else {
+      const pri = priority?.() || [];
+      const hit = (pri.length && ray.intersectObjects(pri, false)[0]) || ray.intersectObjects(pick(), false)[0];
+      g = hit ? hit.object.userData.cid ? 'cid:' + hit.object.userData.cid : (hit.object.userData.part ? 'part:' + hit.object.userData.part : 'id:' + hit.object.userData.id) : null;
+    }
+    if (g === 'vr:none') g = null;
+    if ((prevPG && prevPG.b.idx) !== (panelGaze && panelGaze.b.idx) || prevPG?.k !== panelGaze?.k) refreshPanels(true);
     if (g !== gaze) {
       gaze = g; gazeT = 0; setProgress(0);
-      const n = g ? nameOf(g) : ''; label.set(n, n ? tr(n) || '' : '');
+      const n = !g ? '' : g.startsWith('vr:') ? panelGaze.b.label : nameOf(g); label.set(n, n && !g.startsWith('vr:') ? tr(n) || '' : '');
     } else if (g) {
       gazeT += dt; if (gazeT > 0) setProgress(Math.min(1, gazeT / DWELL));
       if (gazeT >= DWELL) fire(g);
@@ -266,5 +370,5 @@ export function createCardboard({ renderer, scene, camera, controls, labelEl, pi
     stereoRender();
     return true;
   }
-  return { enter, exit, update, get on() { return on; } };
+  return { enter, exit, update, _panels: panels, get on() { return on; }, say: (t, s) => { if (on) { label.set(t, s || ''); gazeT = Math.min(gazeT, -1.5); } } };
 }

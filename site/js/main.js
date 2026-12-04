@@ -1744,7 +1744,7 @@ addEventListener('keydown', e => {
 
 // ================================================================ Hinweise
 let toastTimer;
-function toast(msg, kind = 'info') { if (window.__qxr?.active) window.__qxr.say(String(msg)); 
+function toast(msg, kind = 'info') { if (window.__qxr?.active) window.__qxr.say(String(msg)); if (cardboard?.on) cardboard.say(kind === 'warn' ? '⚠ Hinweis' : 'ℹ Hinweis', String(msg)); 
   const t = $('#toast'); t.textContent = msg; t.className = 'toast show ' + kind;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 4200);
 }
@@ -1894,8 +1894,39 @@ if (location.hash.startsWith('#lexikon-')) openDetail(location.hash.slice(9));
 // ---------------- AR (Quick Look) und Cardboard
 const titleOf = id => DATA.items[id]?.title || '';
 const ar = createAR({ getRoots: () => [board.root, ...parts.filter(p => p.slot).map(p => p.obj), ...(caseMode ? [caseObj.group] : [])], toast });
+// Inhalte der Blick-Tafeln im Cardboard: dieselben Knöpfe wie in der normalen Ansicht (nur 3D-taugliche Funktionen)
+const vrText = el => (el?.innerText || el?.textContent || '').replace(/\s+/g, ' ').trim();
+function vrModels() {
+  const menu = [], boot = [], ctx = [];
+  const btn = (sel, label) => { const el = $(sel); if (!el || el.hidden) return null; return { label: label || vrText(el), run: () => el.click(), active: el.classList.contains('active'), dis: el.disabled || el.classList.contains('locked') }; };
+  const caseB = areaNav.querySelector('[data-area="case"]');
+  menu.push({ title: 'Menü', buttons: [
+    { label: powered ? '⏻ Ausschalten' : '⏻ Einschalten', run: () => $('#btn-power').click(), active: powered },
+    ...(caseB && !IS_B550 ? [{ label: caseMode ? '🖥 Gehäuse verlassen' : '🖥 Gehäuse', run: () => caseB.click(), active: caseMode }] : []),
+    ...['[data-toggle="flow"]', '[data-toggle="explode"]', '[data-toggle="labels"]', '[data-toggle="rotate"]', '#btn-overview', '#btn-strip', '#btn-reset'].map(x => btn(x)).filter(Boolean),
+  ] });
+  const bn = $('#seq-banner');
+  if (bn.classList.contains('open')) {
+    const sp = $('#seq-speed'), playing = vrText($('#seq-play')).includes('⏸');
+    boot.push({ title: `${vrText($('#seq-kind'))}  ${vrText($('#seq-count'))}`, head: vrText($('#seq-title')), text: [vrText($('#seq-desc')), vrText($('#seq-msg'))].filter(Boolean).join(' – '), maxLines: 4, buttons: [
+      { label: '⏮ Zurück', run: () => $('#seq-prev').click() },
+      { label: playing ? '❚❚ Pause' : '▶ Weiter', run: () => $('#seq-play').click(), active: playing },
+      { label: '⏭ Nächster', run: () => $('#seq-next').click() },
+      { label: 'Tempo ' + sp.options[sp.selectedIndex].text, run: () => { sp.selectedIndex = (sp.selectedIndex + 1) % sp.options.length; sp.dispatchEvent(new Event('change')); } },
+      { label: '⏻ Ausschalten', run: () => $('#seq-off').click() },
+      { label: '✕ Ausblenden', run: () => $('#seq-close').click() },
+    ] });
+  } else if (player.kind) boot.push({ title: 'Start-Ablauf', buttons: [{ label: '▶ Start-Ablauf einblenden', run: () => $('#status-box').click() }] });
+  const cg = $('#case-guide');
+  if (cg && !cg.hidden) { const b = cg.querySelector('.cg-b'); ctx.push({ title: vrText(cg.querySelector('.cg-k')), text: vrText(cg.querySelector('.cg-t')), maxLines: 5, buttons: b ? [{ label: vrText(b), run: () => b.click() }] : [] }); }
+  if ($('#inspector').classList.contains('open')) {
+    const acts = [...document.querySelectorAll('#inspector-actions button')].filter(b => !b.hidden && !/^(📖|📘)/.test(vrText(b)))   // Lexikon/Handbuch öffnen Fenster – im Cardboard nicht sichtbar.map(b => ({ label: vrText(b), run: () => b.click(), dis: b.disabled }));
+    ctx.push({ title: vrText($('#inspector-tag')), head: vrText($('#inspector-title')), text: vrText($('#inspector-subtitle')), maxLines: 2, buttons: [...acts, { label: '✕ Schließen', run: () => $('#btn-close').click() }] });
+  }
+  return { menu, boot, ctx };
+}
 cardboard = createCardboard({
-  renderer, scene, camera, controls, labelEl: labelRenderer.domElement,
+  renderer, scene, camera, controls, labelEl: labelRenderer.domElement, vrModels,
   pick: () => [...pickParts, ...board.pick],
   // M.2-Schrauben haben Vorrang: wer auf das Schraubenende schaut, schraubt – und baut die SSD nicht versehentlich aus
   priority: () => ['m2a', 'm2p'].filter(k => m2Hot[k].hit.visible).map(k => m2Hot[k].vr),
