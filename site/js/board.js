@@ -205,6 +205,7 @@ export function buildBoard(scene) {
   slots.m2a = { type: 'nvme', pos: new THREE.Vector3(m2aInfo.o.x, 0.38, m2aInfo.o.z), rot: 0, name: 'M2A_CPU', lanes: 'PCIe 4.0 x4 (CPU)' };
   slots.m2p = { type: 'nvme', pos: new THREE.Vector3(m2pInfo.o.x, 0.38, m2pInfo.o.z), rot: 0, name: 'M2P_SB', lanes: 'PCIe 4.0 x4 (Chipsatz)' };
   slots.m2hs = { type: 'm2hs', pos: new THREE.Vector3(m2aInfo.o.x, 0, m2aInfo.o.z), rot: 0 };
+  slots.m2hs2 = { type: 'm2hs', pos: new THREE.Vector3(m2pInfo.o.x, 0, m2pInfo.o.z), rot: 0, name: 'M.2-Kühler für M2P_SB' };
   lab('m2p', 'M.2 M2P_SB', 'storage', m2pInfo.o.x - 4, 0.9, m2pInfo.o.z);
 
   // ---------------- Chipsatz Intel B760 (mit Kühlkörper)
@@ -360,7 +361,7 @@ export function buildBoard(scene) {
     }
     imR.count = iR; imC.count = iC; root.add(imR, imC);
     // Feststoffkondensatoren an verschiedenen Stellen
-    [[180, 120], [205, 120], [690, 270], [690, 295], [660, 560], [690, 760], [620, 720], [120, 520], [120, 545], [300, 700], [560, 840]].forEach(([x, y]) => cap(root, x, y, 0.25, 0.8));
+    [[180, 120], [205, 120], [690, 270], [690, 295], [660, 560], [690, 760], [620, 720], [120, 520], [120, 545], [528, 728], [560, 840]].forEach(([x, y]) => cap(root, x, y, 0.25, 0.8));   // (früher 300/700 – saß unter der SSD in M2P_SB)
   }
 
   scene.add(root);

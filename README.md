@@ -249,6 +249,11 @@ Aufträge: **Kassen-PC für Marios Pizza** (Windows 11 auf diesem PC), **Bestell
 - **Installationsprotokoll:** wird automatisch aus allen Schritten erstellt, mit Prüfung gegen den Auftrag (Punkte), eigenen Bemerkungen, Druck/PDF und Abgabe an die Lehrkraft. In der Lehrer-Ansicht: Karte „💿 Installationsprotokolle“.
 - Nach einer Installation auf diesem PC bootet das Modell von der neuen SSD (Boot-Reihenfolge im BIOS).
 
+## Offline-Betrieb und zweiter M.2-Kühler (v24)
+- **Offline:** Beim ersten Aufruf über https speichert der Browser die ganze App (ca. 4 MB, Service Worker). Danach laufen Bauen, Start-Ablauf, Datenfluss, Lexikon, Werkbank und beide Boards auch ohne Netz – auch als App vom iPad-Homebildschirm. Der Knopf „📥 Offline“ zeigt den Stand und speichert auf Wunsch zusätzlich die Handbücher (ca. 30 MB). Anmelden, Bestenliste, Aufträge und Ergebnisse brauchen weiter den Server.
+- Updates: Ändert sich eine Datei auf dem Server, lädt der Service Worker die neue Version automatisch nach (Hinweis „neu laden“).
+- **B760:** Zusätzlicher „M.2-Kühler 2“ (Zubehör) für die SSD in M2P_SB. Ein Kondensator, der unter der SSD in M2P_SB lag, sitzt jetzt neben dem Steckplatz.
+
 ## Vergleichsboard GIGABYTE B550 GAMING X V2 (v23)
 - Oben in der Leiste: **„🔁 Board“** wechselt zwischen B760 DS3H GEN5 (Intel, LGA1700, DDR5) und B550 GAMING X V2 (AMD, AM4, DDR4). Die Wahl wird im Browser gespeichert; ein Link mit `?board=b550` oder `?board=b760` öffnet direkt das gewünschte Board.
 - B550: eigenes 3D-Modell nach dem Layoutplan des Handbuchs (AM4-Sockel mit Hebel, DDR4, PCIEX16 + PCIEX2 + 3 × x1, M2A_CPU/M2B_SB ohne Kühlkörper, DVI-D/HDMI, Q-Flash-Plus-Taster hinten, keine Debug-LEDs). Alle Bauteile mit eigenen Infotexten und Sprungmarken ins B550-Handbuch.

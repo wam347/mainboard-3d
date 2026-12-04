@@ -554,8 +554,14 @@
    "subtitle": "Kühlung für die NVMe-SSD",
    "cat": "storage",
    "removable": true,
-   "desc": "Schnelle SSDs werden heiß. Wird der Controller zu warm, drosselt er die Geschwindigkeit (Thermal Throttling). Ein Wärmeleitpad überträgt die Wärme auf den Aluminium-Kühlkörper.",
-   "tip": "Vor dem Einbau die Schutzfolie vom Wärmeleitpad abziehen!"
+   "desc": "Schnelle SSDs werden heiß. Wird der Controller zu warm, drosselt er die Geschwindigkeit (Thermal Throttling). Ein Wärmeleitpad überträgt die Wärme auf den Aluminium-Kühlkörper. Für den zweiten Steckplatz M2P_SB liegt kein Kühler bei. Ein M.2-Kühlkörper aus dem Zubehör („M.2-Kühler 2“) wird genauso montiert: Wärmeleitpad auf die SSD, Kühler darüber, festschrauben.",
+   "tip": "Vor dem Einbau die Schutzfolie vom Wärmeleitpad abziehen!",
+   "specs": [
+    [
+     "M2P_SB",
+     "kein Kühler ab Werk – Zubehör-Kühler möglich (z. B. bei schnellen PCIe-4.0-SSDs)"
+    ]
+   ]
   },
   "chipset": {
    "title": "Chipsatz Intel B760 (PCH)",

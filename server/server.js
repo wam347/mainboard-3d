@@ -1127,6 +1127,15 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'HEAD') return res.end();
       return fs.createReadStream(hit).pipe(res);
     }
+    // Offline-Betrieb: Dateiliste + Service Worker mit Versions-Hash
+    if (url.pathname === '/offline-manifest.json' || url.pathname === '/sw.js') {
+      const off = offlineInfo();
+      if (url.pathname === '/sw.js') {
+        res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache', 'Service-Worker-Allowed': '/' });
+        return res.end(fs.readFileSync(path.join(SITE, 'sw.js'), 'utf8').replace('__VERSION__', off.version));
+      }
+      return send(res, 200, off, { 'Cache-Control': 'no-store' });
+    }
     // statische Dateien
     let p = decodeURIComponent(url.pathname);
     if (p.endsWith('/')) p += 'index.html';
@@ -1143,6 +1152,25 @@ const server = http.createServer(async (req, res) => {
     if (!res.headersSent) err(res, 400, e.message || 'Fehler');
   }
 });
+// Liste aller App-Dateien für den Offline-Cache (ohne Service Worker selbst)
+let offCache = null;
+function offlineInfo() {
+  if (offCache && Date.now() - offCache.t < 60e3) return offCache.v;
+  const files = []; const h = crypto.createHash('sha1');
+  const walk = (d, rel) => {
+    for (const n of fs.readdirSync(d).sort()) {
+      if (n.startsWith('.')) continue;
+      const f = path.join(d, n), st = fs.statSync(f), r = rel ? rel + '/' + n : n;
+      if (st.isDirectory()) walk(f, r);
+      else if (r !== 'sw.js' && !n.endsWith('.map') && !n.endsWith('.pdf')) { files.push(r); h.update(r + ':' + st.size + ':' + st.mtimeMs); }
+    }
+  };
+  walk(SITE, '');
+  files.unshift('./');
+  const v = { version: h.digest('hex').slice(0, 12), files };
+  offCache = { t: Date.now(), v };
+  return v;
+}
 // abgelaufene Sitzungen aufräumen
 setInterval(() => run('DELETE FROM sessions WHERE expires < ?', now()), 3600e3).unref();
 server.listen(PORT, () => {

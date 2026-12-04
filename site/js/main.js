@@ -118,6 +118,7 @@ const parts = [
   { id: 'ram4', info: 'ram', type: 'ram', build: () => buildRAM(3, IS_B550), tray: T(21.5, -1.2, 14.3, 0, Math.PI / 2), label: 'RAM 4', lpos: [0, 3.8, -4], off: 5 },
   { id: 'gpu', info: 'gpu', type: 'gpu', build: buildGPU, tray: T(39.5, -0.89, 0.2, -Math.PI / 2, Math.PI / 2), label: 'Grafikkarte', lpos: [2.7, 13.2, 1.5], off: 4 },
   { id: 'm2hs', info: 'm2hs', type: 'm2hs', build: buildM2Heatsink, tray: T(24.6, -1.64, 6.2), label: 'M.2-Kühler', lpos: [-4, 1.6, 0], off: 6 },
+  { id: 'm2hs2', info: 'm2hs', type: 'm2hs', build: buildM2Heatsink, tray: T(27.5, -1.64, -6.2), label: 'M.2-Kühler 2', lpos: [-4, 1.6, 0], off: 6 },
   { id: 'nvme1', info: 'nvme', type: 'nvme', build: () => buildNVMe(1), tray: T(24, -1.15, 0.2), label: 'NVMe-SSD', lpos: [-4, 0.8, 0], off: 3 },
   { id: 'nvme2', info: 'nvme', type: 'nvme', build: () => buildNVMe(2), tray: T(24, -1.15, 3.0), label: 'NVMe-SSD 2', lpos: [-4, 0.8, 0], off: 3 },
   { id: 'bat', info: 'cmos', type: 'bat', build: buildBattery, tray: T(22.3, -1.2, -3.6), label: 'CMOS-Batterie', lpos: [0, 0.9, 0], off: 3 },
@@ -127,6 +128,9 @@ const parts = [
 const S = board.slots;
 const partById = {};
 const noPart = (p) => IS_B550 && p.type === 'm2hs';
+// welcher M.2-Kühler gehört zu welchem M.2-Steckplatz
+const HS_OF = { m2a: 'm2hs', m2p: 'm2hs2' };
+const hsOn = (slotKey) => !!(slotKey && S[HS_OF[slotKey]]?.occupant);
 const pickParts = [];
 for (const p of parts) {
   p.obj = p.build();
@@ -184,7 +188,7 @@ const faults = { ...FAULTS0 };
 const STATS0 = { boots: 0, measured: false, measuredPsu: false, cpuChecked: false, qflashSeen: false, pinsChecked: false, biosSeen: false, fpanelChecked: false, lastWarnCmos: false, lastWarnFan: false, lastWarnOs: false, lastBypass: false, hints: 0, lastOk: false };
 let stats = { ...STATS0 };
 let batOut = false, bypass = false;
-const LABELS = { cpu: 'CPU', cooler: 'CPU-Kühler', ram1: 'RAM-Modul 1', ram2: 'RAM-Modul 2', ram3: 'RAM-Modul 3', ram4: 'RAM-Modul 4', gpu: 'Grafikkarte', m2hs: 'M.2-Kühlkörper', nvme1: 'NVMe-SSD 1', nvme2: 'NVMe-SSD 2', bat: 'CMOS-Batterie', atx24: '24-Pin-Stecker', eps8: '8-Pin-Stecker' };
+const LABELS = { cpu: 'CPU', cooler: 'CPU-Kühler', ram1: 'RAM-Modul 1', ram2: 'RAM-Modul 2', ram3: 'RAM-Modul 3', ram4: 'RAM-Modul 4', gpu: 'Grafikkarte', m2hs: 'M.2-Kühlkörper', m2hs2: 'M.2-Kühlkörper 2', nvme1: 'NVMe-SSD 1', nvme2: 'NVMe-SSD 2', bat: 'CMOS-Batterie', atx24: '24-Pin-Stecker', eps8: '8-Pin-Stecker' };
 const act = (t) => scenarioEvent('act', t);
 function onRemoved(p) {
   setTimeout(() => taskEvent('remove', { type2: p.type }), 0);
@@ -224,7 +228,7 @@ function canRemove(p) {
   if (p.type === 'nvme' && p.screwed) return 'Erst die M.2-Schraube lösen (anklicken).';
   if (p.type === 'gpu' && caseMode && caseObj.st.inCase && Object.values(caseObj.st.gscrew).some(Boolean)) return 'Erst die Schrauben am Slotblech der Grafikkarte lösen.';
   if (p.id === 'cpu' && partById.cooler.slot) return 'Erst den CPU-Kühler abnehmen.';
-  if (p.type === 'nvme' && p.slot === 'm2a' && partById.m2hs.slot) return 'Erst den M.2-Kühlkörper abschrauben.';
+  if (p.type === 'nvme' && hsOn(p.slot)) return 'Erst den M.2-Kühlkörper abschrauben.';
   return null;
 }
 function canInsert(p, slotKey) {
@@ -243,7 +247,7 @@ function canInsert(p, slotKey) {
   }
   if (p.type === 'cooler' && !partById.cpu.slot) return 'Erst die CPU einsetzen (und Wärmeleitpaste auftragen).';
   if (p.type === 'cpu' && partById.cooler.slot) return 'Der Kühler sitzt im Weg.';
-  if (p.type === 'nvme' && slotKey === 'm2a' && partById.m2hs.slot) return 'Erst den M.2-Kühlkörper abschrauben.';
+  if (p.type === 'nvme' && hsOn(slotKey)) return 'Erst den M.2-Kühlkörper abschrauben.';
   return null;
 }
 function compatibleSlots(p) { return Object.keys(S).filter(k => S[k].type === p.type); }
@@ -262,7 +266,7 @@ function insertPart(p, slotKey) {
   if (p.moving) return false; p.moving = true;
   S[slotKey].occupant = p.id; p.slot = slotKey;
   taskEvent('insert', { type2: p.type, slot: slotKey });
-  if (p.type === 'm2hs' && S.m2a.occupant) taskEvent('secure', { slot: 'm2a' });
+  if (p.type === 'm2hs') { const m = slotKey === 'm2hs2' ? 'm2p' : 'm2a'; if (S[m].occupant) taskEvent('secure', { slot: m }); }
   const go = () => movePart(p, S[slotKey].pos, new THREE.Quaternion(), 0.8, 3, () => { p.moving = false; if (p.type === 'cpu') socketTo(0); refresh(); });
   if (p.type === 'cpu') socketTo(1, go); else go();
   onInserted(p);
@@ -345,7 +349,7 @@ const caseObj = createCase(scene, {
   fanHeader: () => L(738, 430),
 });
 const tilt = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -0.16));
-const secured = (p) => p.screwed || (p.slot === 'm2a' && !!S.m2hs?.occupant);
+const secured = (p) => p.screwed || hsOn(p.slot);
 // Klickpunkte für die M.2-Schrauben
 const m2Hot = {};
 for (const k of ['m2a', 'm2p']) {
@@ -359,7 +363,7 @@ function syncM2() {
   for (const k of ['m2a', 'm2p']) {
     const p = S[k].occupant ? partById[S[k].occupant] : null;
     const show = !!p && !p.moving && !secured(p) && !powered;
-    m2Hot[k].ring.visible = show; m2Hot[k].hit.visible = !!p && !p.moving && !(k === 'm2a' && S.m2hs?.occupant);
+    m2Hot[k].ring.visible = show; m2Hot[k].hit.visible = !!p && !p.moving && !hsOn(k);
     m2Hot[k].ring.position.copy(m2Hot[k].home).add(asm); m2Hot[k].hit.position.copy(m2Hot[k].home).add(asm);
   }
   for (const id of ['nvme1', 'nvme2']) {
@@ -372,7 +376,7 @@ function screwM2(slotKey) {
   const p = S[slotKey].occupant ? partById[S[slotKey].occupant] : null; if (!p) return;
   if (powered) return toast('Erst den PC ausschalten!', 'warn');
   if (caseMode && caseObj.st.side) return toast('Erst das Seitenteil abnehmen.', 'warn');
-  if (slotKey === 'm2a' && S.m2hs?.occupant) return toast('Der M.2-Kühlkörper hält die SSD fest – erst den Kühlkörper abnehmen.', 'warn');
+  if (hsOn(slotKey)) return toast('Der M.2-Kühlkörper hält die SSD fest – erst den Kühlkörper abnehmen.', 'warn');
   p.screwed = !p.screwed;
   const sc = p.obj.userData.screw; if (sc) { sc.visible = true; const y0 = 0.1; tween(0.6, k => { const e = p.screwed ? k : 1 - k; sc.position.y = y0 + (1 - e) * 0.5; sc.rotation.y = e * Math.PI * 6; }, () => { sc.position.y = y0; syncM2(); }); }
   caseObj.sound('screw');
@@ -1628,4 +1632,31 @@ taskBoard.load(); window.__tasks = taskBoard;
 applyLocks();
 initMobile({ onDoubleTap: quickToggle });
 initI18n();
+// ================================================================ Offline-Betrieb (Service Worker)
+{
+  const b = document.createElement('button'); b.id = 'btn-offline'; b.textContent = '📥 Offline'; b.title = 'App für den Offline-Betrieb speichern';
+  $('#btn-board')?.after(b);
+  let swReady = false;
+  const status = () => { b.classList.toggle('on', swReady); b.textContent = navigator.onLine ? (swReady ? '✅ Offline bereit' : '📥 Offline') : '📴 Offline-Modus'; };
+  if ('serviceWorker' in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register('sw.js').then(reg => {
+      const done = () => { swReady = true; status(); };
+      if (reg.active) done();
+      navigator.serviceWorker.ready.then(done);
+    }).catch(e => console.warn('Service Worker:', e));
+    let had = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) toast('Eine neue Version wurde geladen. Seite neu laden, um sie zu benutzen.', 'info'); had = true; });
+    navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'manuals-cached') toast('Die Handbücher sind jetzt auch offline verfügbar.', 'ok'); });
+  }
+  b.onclick = async () => {
+    if (!('serviceWorker' in navigator) || !window.isSecureContext) return toast('Offline-Betrieb geht nur über https:// (oder localhost).', 'warn');
+    if (!swReady) return toast('Die App wird gerade für den Offline-Betrieb gespeichert – einen Moment …', 'info');
+    if (!navigator.onLine) return toast('Du bist offline. Bauen, Starten, Lexikon, Quiz-Übung und Werkbank funktionieren. Anmelden, Bestenliste und Aufträge abgeben gehen erst wieder mit Netz.', 'info');
+    toast('Die App ist offline verfügbar. Jetzt werden noch die Handbücher (ca. 30 MB) gespeichert …', 'ok');
+    (await navigator.serviceWorker.ready).active.postMessage('cache-manuals');
+  };
+  addEventListener('online', () => { status(); toast('Wieder online.', 'ok'); });
+  addEventListener('offline', () => { status(); toast('Offline – die App läuft weiter. Anmelden, Bestenliste und Ergebnisse speichern gehen erst wieder mit Netz.', 'warn'); });
+  status();
+}
 window.__app = { renderer, get xrHands() { return questXR.hands; }, questXR, ar, cardboard, konfig, caseObj, boardFly, screwM2, setCaseMode, get caseMode() { return caseMode; }, get cmos() { return cmos; }, bios, requestSetup, openDetail, parts: partById, slots: S, select, toggle, powerOn, camera, controls, startScenario, SCENARIOS, player, flow, faults, state };
