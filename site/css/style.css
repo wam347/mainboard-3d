@@ -847,6 +847,8 @@ body.ui-touch .pb-pin { cursor: pointer; }
 body.ui-compact .controls { top: calc(10px + var(--sat)); bottom: calc(10px + var(--sab)); right: calc(10px + var(--sar)); }
 body.ui-phone .top { top: calc(6px + var(--sat)); left: calc(6px + var(--sal)); }
 body.ui-phone .controls { top: calc(6px + var(--sat)); bottom: calc(6px + var(--sab)); right: calc(6px + var(--sar)); }
+/* Handy hochkant: Kopfkasten etwas tiefer und genauso breit wie die Tab-Leiste */
+body.ui-phone.ui-portrait .top { top: calc(14px + var(--sat)); left: calc(10px + var(--sal)); right: calc(6px + var(--sar)); max-width: none; justify-content: space-between; }
 body.ui-compact #bottom-dock { bottom: calc(10px + var(--sab)); }
 /* Tabs: links beginnen, mittig nur wenn Platz ist (auto-Ränder statt „safe center“ – Safari) */
 #areas { justify-content: flex-start; }

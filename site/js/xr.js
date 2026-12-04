@@ -137,7 +137,7 @@ export function createCardboard({ renderer, scene, camera, controls, labelEl, pi
   const stereo = new THREE.StereoCamera();
   const load = (k, d) => { try { const v = parseFloat(localStorage.getItem(k)); return isFinite(v) ? v : d; } catch { return d; } };
   const PX_PER_MM = 6.0;                                     // CSS-Pixel je mm (iPhone/Android ca. 6)
-  let lensMM = load('mb3d-vr-lens', 62), depth = load('mb3d-vr-depth', 1);
+  let lensMM = load('mb3d-vr-lens2', 60), depth = load('mb3d-vr-depth2', 0.6), dist = load('mb3d-vr-dist', 1.5);
   const vsize = new THREE.Vector2();
   function stereoRender() {
     renderer.getSize(vsize); const W = vsize.x, H = vsize.y;
@@ -145,7 +145,7 @@ export function createCardboard({ renderer, scene, camera, controls, labelEl, pi
     const eyeW = Math.min(W / 2, sep);                         // Breite je Auge
     const cxL = W / 2 - sep / 2, cxR = W / 2 + sep / 2;
     stereo.aspect = (eyeW / H) / camera.aspect; stereo.eyeSep = 6.4 * depth;   // StereoCamera multipliziert mit camera.aspect     // Welt in cm → echter Augenabstand 6,4 cm
-    camera.focus = 32;                                         // Konvergenz in Board-Entfernung (sonst Doppelbilder)
+    camera.focus = VR_OFF.length() * dist;                    // Konvergenz in Board-Entfernung (sonst Doppelbilder)
     stereo.update(camera);
     const ac = renderer.autoClear; renderer.autoClear = false; renderer.setScissorTest(true);
     renderer.setScissor(0, 0, W, H); renderer.setViewport(0, 0, W, H); renderer.setClearColor(0x000000, 1); renderer.clear();
@@ -154,9 +154,16 @@ export function createCardboard({ renderer, scene, camera, controls, labelEl, pi
     renderer.setScissorTest(false); renderer.setViewport(0, 0, W, H); renderer.autoClear = ac;
   }
   function adj(kind, d) {
-    if (kind === 'lens') { lensMM = Math.max(50, Math.min(75, lensMM + d)); try { localStorage.setItem('mb3d-vr-lens', lensMM); } catch { } }
-    else { depth = Math.max(0.2, Math.min(2, +(depth + d).toFixed(1))); try { localStorage.setItem('mb3d-vr-depth', depth); } catch { } }
-    const el = document.getElementById('vr-val'); if (el) el.textContent = `Bildabstand ${lensMM} mm · 3D ${Math.round(depth * 100)} %`;
+    if (kind === 'lens') { lensMM = Math.max(50, Math.min(75, lensMM + d)); try { localStorage.setItem('mb3d-vr-lens2', lensMM); } catch { } }
+    else if (kind === 'dist') { dist = Math.max(0.8, Math.min(3, +(dist + d).toFixed(1))); try { localStorage.setItem('mb3d-vr-dist', dist); } catch { } if (on) placeCam(); }
+    else { depth = Math.max(0.2, Math.min(2, +(depth + d).toFixed(1))); try { localStorage.setItem('mb3d-vr-depth2', depth); } catch { } }
+    const el = document.getElementById('vr-val'); if (el) el.textContent = `Bildabstand ${lensMM} mm · 3D ${Math.round(depth * 100)} % · Abstand ${Math.round(dist * 100)} %`;
+  }
+  // Betrachtungsabstand: Blickpunkt Board-Mitte, Kamera schräg darüber; dist skaliert den Abstand
+  const VR_T = new THREE.Vector3(6, 0, 4), VR_OFF = new THREE.Vector3(0, 24, 23);
+  function placeCam() {
+    camera.position.copy(VR_T).addScaledVector(VR_OFF, dist); camera.updateMatrixWorld();
+    const z = VR_OFF.length() * dist * 0.9; hud.position.z = -z; hud.scale.setScalar(5 * z / 30);   // Fadenkreuz etwa in Board-Tiefe
   }
   let on = false, dev = null, yaw0 = null, saved = null, wake = null;
   let gaze = null, gazeT = 0;
@@ -176,7 +183,7 @@ export function createCardboard({ renderer, scene, camera, controls, labelEl, pi
   const ui = document.createElement('div');
   ui.id = 'vr-ui'; ui.hidden = true;
   ui.innerHTML = `<div class="vr-mid"></div><button id="vr-exit">✕ Cardboard beenden</button><div id="vr-turn">📱↻ Handy quer halten</div>
-    <div id="vr-set"><button data-a="lens:-1">◀▶ enger</button><button data-a="lens:1">◀ ▶ weiter</button><span id="vr-val"></span><button data-a="depth:-0.1">3D −</button><button data-a="depth:0.1">3D +</button></div>`;
+    <div id="vr-set"><button data-a="lens:-1">◀▶ enger</button><button data-a="lens:1">◀ ▶ weiter</button><span id="vr-val"></span><button data-a="depth:-0.1">3D −</button><button data-a="depth:0.1">3D +</button><button data-a="dist:-0.2">näher</button><button data-a="dist:0.2">weiter weg</button></div>`;
   document.body.appendChild(ui);
   ui.addEventListener('click', e => {
     const a = e.target.closest?.('[data-a]');
@@ -206,7 +213,7 @@ export function createCardboard({ renderer, scene, camera, controls, labelEl, pi
     addEventListener('deviceorientation', onOrient);
     saved = { pos: camera.position.clone(), quat: camera.quaternion.clone(), fov: camera.fov };
     controls.enabled = false;
-    camera.position.set(6, 24, 27); camera.fov = 70; camera.updateProjectionMatrix();
+    placeCam(); camera.fov = 70; camera.updateProjectionMatrix();
     if (!camera.parent) scene.add(camera);
     hud.visible = true; yaw0 = null; dev = null; gaze = null; gazeT = 0;
     labelEl.style.display = 'none';

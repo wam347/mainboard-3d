@@ -339,3 +339,9 @@ site/js/online.js        Anmeldung, Quiz, Bestenliste
 site/js/teacher.js       Lehrer-Ansicht (Konten, Klassen, Wettkampf, Prüfung, Bewertung)
 site/data/components.json  Texte und technische Daten der Bauteile
 ```
+
+
+## iPhone-Kopf und Cardboard-Abstand (v31)
+- Handy hochkant: Der Kopfkasten (Board, Anmelden, Sprache) sitzt etwas tiefer und ist so breit wie die Tab-Leiste.
+- Cardboard startet mit Bildabstand 60 mm und 3D 60 %. Die Kamera steht anderthalbmal so weit vom Board weg wie bisher.
+- Neue Knöpfe „näher“ und „weiter weg“ (80–300 %). Der Wert bleibt gespeichert; die Bildschärfe-Ebene (Konvergenz) wandert mit.
