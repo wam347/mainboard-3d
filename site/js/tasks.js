@@ -11,8 +11,8 @@ export const TASKS = [
   { id: '1-quiz', stage: 1, title: 'Quiz Mainboard', text: 'Löse das Quiz „Das Mainboard“ mit mindestens 4 richtigen Antworten.', on: 'quiz', test: e => e.topic === 'board' && e.correct >= 4 },
   // 2 CPU
   { id: '2-out', stage: 2, title: 'CPU ausbauen', text: 'Nimm den CPU-Kühler ab und baue die CPU aus dem Sockel aus.', on: 'remove', test: e => e.type2 === 'cpu' },
-  { id: '2-in', stage: 2, title: 'CPU und Kühler einbauen', text: 'Setze die CPU wieder ein und montiere den Kühler.', on: 'insert', test: (e, st) => e.type2 === 'cooler' && st.cpu },
-  { id: '2-sock', stage: 2, title: 'Sockel untersuchen', text: 'Klicke den Sockel LGA1700 an: Wie viele Kontakte hat er?', on: 'select', test: e => e.id === 'socket' },
+  { id: '2-sock', stage: 2, title: 'Sockel untersuchen', text: 'Prüfe den leeren Sockel, bevor die CPU wieder hineinkommt: Klicke ihn an und lies, wie viele Kontakte er hat und worauf man achten muss.', after: '2-out', on: 'select', test: e => e.id === 'socket' },
+  { id: '2-in', stage: 2, title: 'CPU und Kühler einbauen', text: 'Erst nachdem du den Sockel geprüft hast: Setze die CPU wieder ein und montiere den Kühler.', after: '2-sock', on: 'insert', test: (e, st) => e.type2 === 'cooler' && st.cpu },
   { id: '2-quiz', stage: 2, title: 'Quiz Prozessor', text: 'Löse das Quiz „Prozessor (CPU)“ mit mindestens 5 richtigen Antworten.', on: 'quiz', test: e => e.topic === 'cpu' && e.correct >= 5 },
   { id: '2-scen', stage: 2, title: 'Fehler: PC geht aus', text: 'Löse das Szenario „PC geht nach Sekunden aus“.', on: 'scen', test: e => e.id === 'heat' },
   // 3 RAM
@@ -88,6 +88,7 @@ export function createTasks({ getState, api, isOnline, currentUser, toast, esc, 
     const ev = e.detail; let st = null;
     for (const t of TASKS) {
       if (t.on !== ev.type || done.has(t.id) || locked('stage', t.stage)) continue;
+      if (t.after && !done.has(t.after)) continue;   // Reihenfolge einhalten
       st = st || getState();
       try { if (!t.test || t.test(ev, st)) complete(t); } catch { }
     }

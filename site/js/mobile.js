@@ -19,7 +19,7 @@ export function initMobile({ onDoubleTap } = {}) {
   const apply = () => {
     const w = innerWidth, h = innerHeight, b = document.body.classList;
     const phone = Math.min(w, h) <= 540;
-    const compact = phone || coarse || w <= 1180 || h <= 760;
+    const compact = true;   // seit v27: Werkzeugleiste immer als Leiste rechts, Bereiche als Tabs oben
     b.toggle('ui-touch', coarse);
     b.toggle('ui-compact', compact);
     b.toggle('ui-phone', phone);

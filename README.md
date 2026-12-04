@@ -249,6 +249,11 @@ Aufträge: **Kassen-PC für Marios Pizza** (Windows 11 auf diesem PC), **Bestell
 - **Installationsprotokoll:** wird automatisch aus allen Schritten erstellt, mit Prüfung gegen den Auftrag (Punkte), eigenen Bemerkungen, Druck/PDF und Abgabe an die Lehrkraft. In der Lehrer-Ansicht: Karte „💿 Installationsprotokolle“.
 - Nach einer Installation auf diesem PC bootet das Modell von der neuen SSD (Boot-Reihenfolge im BIOS).
 
+## Bereichs-Tabs, Szenario-Prüfung, Cardboard (v27)
+- **Bereichs-Tabs oben:** Mainboard · System · Gehäuse · Netzteil · Installation · Konfigurator · Lexikon · Quiz. Ein Klick wechselt den Bereich und schließt den vorherigen; der aktive Bereich ist markiert. Die Ansichts-Werkzeuge (Busse, Explosion, Namen, Drehen, AR, Cardboard …) stehen jetzt immer in der Leiste rechts. Bei wenig Platz rutschen die Tabs unter den Kopfbereich bzw. zeigen nur Symbole.
+- **Szenarien:** Die letzte Aufgabe („PC startet …“) gilt erst, wenn der Fehler behoben ist UND danach neu gestartet wurde. Jede Änderung an Hardware, BIOS oder Gehäuse macht den letzten Start ungültig. Ist die Reparatur fertig, kommt der Hinweis „jetzt den PC starten“.
+- **Cardboard:** eigene Stereo-Darstellung mit richtiger Schärfe-Ebene (Board-Entfernung) und echtem Augenabstand. Unten einstellbar: Bildabstand („enger/weiter“, passend zu den Linsen) und 3D-Stärke; wird im Browser gespeichert.
+
 ## Bedienung und Fehlerbehebungen nach dem Testbericht (v26)
 - **Klick-und-Ziel:** Bauteil auf der Ablage antippen → passende Steckplätze leuchten (grün = empfohlen, blau = möglich, rot = passt gerade nicht) → Steckplatz antippen. Das Info-Fenster zeigt, wohin „⬇ Einsetzen“ steckt (z. B. „RAM 3 → DDR5_B2“), RAM wird nach Handbuch zuerst in A2/B2 gesteckt.
 - Info-Fenster: Aktionen stehen oben, das 3D-Bild rückt nach links, damit die Ablage sichtbar bleibt.

@@ -193,6 +193,7 @@ let batOut = false, bypass = false;
 const LABELS = { cpu: 'CPU', cooler: 'CPU-Kühler', ram1: 'RAM-Modul 1', ram2: 'RAM-Modul 2', ram3: 'RAM-Modul 3', ram4: 'RAM-Modul 4', gpu: 'Grafikkarte', m2hs: 'M.2-Kühlkörper', m2hs2: 'M.2-Kühlkörper 2', nvme1: 'NVMe-SSD 1', nvme2: 'NVMe-SSD 2', bat: 'CMOS-Batterie', atx24: '24-Pin-Stecker', eps8: '8-Pin-Stecker' };
 const act = (t) => scenarioEvent('act', t);
 function onRemoved(p) {
+  hwChanged();
   setTimeout(() => taskEvent('remove', { type2: p.type }), 0);
   if (p.type === 'nvme') p.screwed = false;
   if (p.type === 'gpu') { caseObj.st.gscrew = {}; caseObj.st.gpuPower = false; caseObj.sync(); }
@@ -205,6 +206,7 @@ function clearCMOS(how) {
   act('CMOS gelöscht (' + how + ')'); refresh();
 }
 function onInserted(p) {
+  hwChanged();
   if (p.type === 'nvme') { p.screwed = false; setTimeout(() => { syncM2(); if (!secured(p)) toast(p.slot === 'm2a' ? 'SSD steckt schräg im Slot: festschrauben (grüner Ring) oder den M.2-Kühlkörper aufsetzen.' : 'SSD steckt schräg im Slot: jetzt mit der M.2-Schraube festschrauben (grüner Ring).', 'info'); }, 900); }
   act(`${LABELS[p.id] || p.id} eingebaut${S[p.slot]?.name ? ' in ' + S[p.slot].name : ''}`);
   if (p.type === 'bat' && batOut) {
@@ -354,7 +356,7 @@ const COVER_OF = { pcie16: 1, pcie1_1: 2, pcie1_3: 4, pcie1_4: 5, pcie1_5: 6 };
 const gpuCoverIdx = (slot) => slot && COVER_OF[slot] != null ? [COVER_OF[slot], COVER_OF[slot] + 1].filter(i => i < 7) : [];
 let caseMode = false, boardFlying = false;
 const caseObj = createCase(scene, {
-  toast: (m, k) => toast(m, k), act: (t) => act(t), onChange: () => { refresh(); { const a = caseObj.info().air; if (caseObj.st.inCase) taskEvent('case-air', { level: a.level, tidy: a.tidy, cables: a.cables }); } if (selected && ['case', 'psu', 'ioshield', 'fpanel'].includes(selected)) select(selected, false); },
+  toast: (m, k) => toast(m, k), act: (t) => act(t), onChange: () => { hwChanged(); refresh(); { const a = caseObj.info().air; if (caseObj.st.inCase) taskEvent('case-air', { level: a.level, tidy: a.tidy, cables: a.cables }); } if (selected && ['case', 'psu', 'ioshield', 'fpanel'].includes(selected)) select(selected, false); },
   isPowered: () => powered, sound: () => soundOn, gpuCovers: () => gpuCoverIdx(partById.gpu.slot),
   cablesIn: () => !!(S.atx24.occupant || S.eps8.occupant),
   slotPos: (k) => k === 'fpanel' ? L(672, 893) : null,
@@ -596,7 +598,7 @@ function select(id, focus = true) {
     action('📏 Netzteil messen (Multimeter + Netzteiltester)', () => { stats.measuredPsu = true; taskEvent('measure', { what: 'psu' }); act('Netzteil gemessen'); out.hidden = false; out.innerHTML = psuMeasure(); refresh(); });
     action('🔁 Netzteil gegen Ersatznetzteil tauschen', () => {
       if (powered) return toast('Erst den PC ausschalten!', 'warn');
-      faults.psuBad = false; act('Netzteil getauscht');
+      faults.psuBad = false; hwChanged(); act('Netzteil getauscht');
       toast('Ersatznetzteil eingebaut und angeschlossen.', 'info'); refresh();
     });
   }
@@ -608,7 +610,7 @@ function select(id, focus = true) {
       if (faults.fpanelWrong) select('fpanel', false), setTimeout(() => { const o = document.querySelector('#inspector-extra .tool-box'); if (o) { o.hidden = false; o.innerHTML = out.innerHTML; } }, 0);
       refresh();
     });
-    if (faults.fpanelWrong && stats.fpanelChecked) action('🔧 Stecker richtig umstecken', () => { if (powered) return toast('Erst den PC ausschalten!', 'warn'); faults.fpanelWrong = false; act('F_PANEL-Stecker richtig umgesteckt'); toast('POWER SW steckt jetzt auf PW+/PW−.', 'info'); select('fpanel', false); refresh(); });
+    if (faults.fpanelWrong && stats.fpanelChecked) action('🔧 Stecker richtig umstecken', () => { hwChanged(); if (powered) return toast('Erst den PC ausschalten!', 'warn'); faults.fpanelWrong = false; act('F_PANEL-Stecker richtig umgesteckt'); toast('POWER SW steckt jetzt auf PW+/PW−.', 'info'); select('fpanel', false); refresh(); });
     action('🪛 PW-Kontakte mit Schraubendreher überbrücken (Test)', () => { if (powered) return toast('Der PC läuft schon.', 'warn'); toast('Kontakte PW+ und PW− kurz überbrückt …', 'info'); powerOn({ bypass: true }); });
   }
   if (id === 'board') action('🔦 Board ausbauen und Unterseite prüfen', () => {
@@ -619,7 +621,7 @@ function select(id, focus = true) {
   });
   if (id === 'badbolt') action('🔧 Abstandsbolzen entfernen', () => {
     if (powered) return toast('Erst den PC ausschalten!', 'warn');
-    faults.shortBolt = false; setBadBolt(false); act('falschen Abstandsbolzen entfernt'); deselect(); toast('Bolzen entfernt, Board wieder eingebaut.', 'info'); refresh();
+    faults.shortBolt = false; hwChanged(); setBadBolt(false); act('falschen Abstandsbolzen entfernt'); deselect(); toast('Bolzen entfernt, Board wieder eingebaut.', 'info'); refresh();
   });
   if (id === 'socket') {
     const out = document.createElement('div'); out.className = 'tool-box'; out.hidden = true; extra.appendChild(out);
@@ -630,7 +632,7 @@ function select(id, focus = true) {
       const o = document.querySelector('#inspector-extra .tool-box'); o.hidden = false;
       o.innerHTML = faults.bentPins ? '<b class="bad">Im unteren Bereich sind mehrere Kontakte verbogen!</b><small>Sie berühren die CPU nicht mehr richtig.</small>' : '<b>Alle Kontakte sind gerade.</b>';
     });
-    if (faults.bentPins && stats.pinsChecked && !S.socket.occupant) action('🔧 Kontakte vorsichtig ausrichten (Lupe + Pinzette)', () => { faults.bentPins = false; act('Sockel-Kontakte ausgerichtet'); toast('Kontakte ausgerichtet. Jetzt CPU und Kühler wieder einbauen.', 'info'); select('socket', false); refresh(); });
+    if (faults.bentPins && stats.pinsChecked && !S.socket.occupant) action('🔧 Kontakte vorsichtig ausrichten (Lupe + Pinzette)', () => { faults.bentPins = false; hwChanged(); act('Sockel-Kontakte ausgerichtet'); toast('Kontakte ausgerichtet. Jetzt CPU und Kühler wieder einbauen.', 'info'); select('socket', false); refresh(); });
   }
   if (id === 'cooler' && partById.cooler.slot) {
     const out = document.createElement('div'); out.className = 'tool-box'; out.hidden = true; extra.appendChild(out);
@@ -638,7 +640,7 @@ function select(id, focus = true) {
       act('Lüfterkabel geprüft'); out.hidden = false;
       out.innerHTML = faults.fanUnplugged ? '<b class="bad">Das Lüfterkabel hängt lose – es ist nirgends angeschlossen.</b>' : '<b>Das Lüfterkabel steckt an CPU_FAN.</b>';
     });
-    if (faults.fanUnplugged) action('🔌 Lüfterkabel an CPU_FAN anschließen', () => { if (powered) return toast('Erst den PC ausschalten!', 'warn'); faults.fanUnplugged = false; act('Lüfterkabel an CPU_FAN angeschlossen'); toast('Lüfterkabel steckt jetzt an CPU_FAN.', 'info'); select('cooler', false); refresh(); });
+    if (faults.fanUnplugged) action('🔌 Lüfterkabel an CPU_FAN anschließen', () => { hwChanged(); if (powered) return toast('Erst den PC ausschalten!', 'warn'); faults.fanUnplugged = false; act('Lüfterkabel an CPU_FAN angeschlossen'); toast('Lüfterkabel steckt jetzt an CPU_FAN.', 'info'); select('cooler', false); refresh(); });
   }
   if (id === 'clrcmos') action('🪛 Jumper kurz überbrücken (Clear CMOS)', () => {
     if (powered) return toast('Erst den PC ausschalten!', 'warn');
@@ -717,7 +719,7 @@ function updateViewShift() {
     insp.style.top = c.right > left - 4 ? Math.round(c.bottom + 8) + 'px' : '';
   } else insp.style.top = '';
   const narrow = document.body.classList.contains('ui-narrow') || document.body.classList.contains('ui-phone') || innerWidth < 900;
-  viewShiftTarget = open && !narrow ? Math.round(insp.offsetWidth / 2 + 8) : 0;
+  viewShiftTarget = open && !narrow ? Math.round((innerWidth - insp.getBoundingClientRect().left) / 2 - 40) : 0;
 }
 new MutationObserver(updateViewShift).observe($('#inspector'), { attributes: true, attributeFilter: ['class'] });
 addEventListener('resize', updateViewShift);
@@ -957,7 +959,7 @@ function busRates() {
 }
 function refresh() {
   busRates(); syncM2(); if (caseMode) caseObj.sync();
-  renderCaseGuide();
+  renderCaseGuide(); fixHint();
   // Im Szenario zeigt der Systemcheck nur, was man sehen kann – versteckte Defekte nicht
   $('#check-list').innerHTML = checks().map(([n, st, t]) => `<li class="${st}"><span class="ico">${st === 'ok' ? '✓' : st === 'warn' ? '!' : '✕'}</span><div><b>${esc(n)}</b><small>${esc(t)}</small></div></li>`).join('');
   renderScenario();
@@ -1177,7 +1179,7 @@ const bios = createBios({
   onClose: ({ saved, changes, override }) => {
     if (saved) setTimeout(() => taskEvent('bios-save'), 0);
     if (saved) {
-      cmos = saved; if (cmos.dateOk === undefined) cmos.dateOk = true;
+      cmos = saved; if (cmos.dateOk === undefined) cmos.dateOk = true; hwChanged();
       act(changes.length ? 'BIOS gespeichert: ' + changes.map(([n, a, b]) => `${n} ${a} → ${b}`).join(', ') : 'BIOS ohne Änderungen gespeichert');
       toast(changes.length ? `Gespeichert (${changes.length} Änderung${changes.length > 1 ? 'en' : ''}). Neustart …` : 'Setup beendet. Neustart …', 'info');
     } else { act('BIOS-Setup ohne Speichern verlassen'); toast('Änderungen verworfen. Neustart …', 'info'); }
@@ -1223,7 +1225,7 @@ function qflash() {
   toast('Q-Flash Plus läuft: BIOS-Datei wird vom USB-Stick in den BIOS-Chip geschrieben …', 'info');
   setTimeout(() => {
     clearInterval(iv); led('QFLED', false); flow.off(); if (allBuses) showAllBuses(true);
-    faults.biosOld = false; toast('BIOS-Update fertig: Version F9. Jetzt neu starten.', 'info');
+    faults.biosOld = false; hwChanged(); toast('BIOS-Update fertig: Version F9. Jetzt neu starten.', 'info');
     if (selected === 'bios' || selected === 'qflash') select(selected, false);
     refresh();
   }, 5500);
@@ -1263,6 +1265,77 @@ $('#route-list').querySelectorAll('.route-btn').forEach(b => b.onclick = () => {
   taskEvent('route', { id: r.id });
 });
 renderLegend();
+
+// ================================================================ Bereichs-Tabs oben (Paket C)
+const AREAS = [
+  ['board', '🧩', 'Mainboard', 'Mainboard ansehen, Teile ein- und ausbauen'],
+  ['system', '⏻', 'System', 'PC starten, Start-Ablauf, BIOS-Setup'],
+  ['case', '🖥', 'Gehäuse', 'Mainboard ins Gehäuse einbauen, Luftstrom', 'btn-case'],
+  ['psu', '🔌', 'Netzteil', 'Netzteil-Werkbank: messen, testen, Effizienz', 'btn-psu'],
+  ['os', '💿', 'Installation', 'Windows 11 / Ubuntu Server installieren', 'btn-os'],
+  ['konfig', '🛒', 'Konfigurator', 'PC für einen Kundenauftrag zusammenstellen', 'btn-konfig'],
+  ['lex', '📖', 'Lexikon', 'Erklärseiten zu allen Bauteilen', 'btn-lexikon'],
+  ['quiz', '🧠', 'Quiz', 'Wissensquiz', 'btn-quiz'],
+];
+const areaNav = document.createElement('nav'); areaNav.id = 'areas'; areaNav.className = 'glass';
+areaNav.innerHTML = AREAS.map(([id, ic, name, tip]) => `<button data-area="${id}" title="${tip}"><span class="ic no-tl">${ic}</span><span class="lb">${name}</span></button>`).join('');
+document.body.appendChild(areaNav);
+for (const a of AREAS) if (a[4]) $('#' + a[4]).classList.add('area-moved');   // alte Knöpfe in der Leiste ausblenden (Funktion bleibt)
+function closeOverlays(except) {
+  if (except !== 'lex' && !$('#detail').hidden) closeDetail();
+  if (except !== 'quiz') $('#quiz').hidden = true;
+  if (except !== 'psu' && !$('#psubench').hidden) psuBench.close();
+  if (except !== 'konfig' && !$('#konfig').hidden) konfig.close();
+  if (except !== 'os' && osInstall.open_) osInstall.close();
+}
+let areaPick = 'board';
+function currentArea() {
+  if (bios.isOpen()) return 'system';
+  if (osInstall.open_) return 'os';
+  if (!$('#konfig').hidden) return 'konfig';
+  if (!$('#psubench').hidden) return 'psu';
+  if (!$('#detail').hidden) return 'lex';
+  if (!$('#quiz').hidden) return 'quiz';
+  if (caseMode) return 'case';
+  if (player.kind === 'boot' || areaPick === 'system') return 'system';
+  return 'board';
+}
+function renderAreas() {
+  const cur = currentArea();
+  areaNav.querySelectorAll('[data-area]').forEach(b => {
+    const a = AREAS.find(x => x[0] === b.dataset.area), orig = a[4] && $('#' + a[4]);
+    b.classList.toggle('on', b.dataset.area === cur);
+    b.classList.toggle('locked', !!orig?.classList.contains('locked')); if (orig?.dataset.lock) b.dataset.lock = orig.dataset.lock; else delete b.dataset.lock;
+    b.classList.toggle('dim', IS_B550 && ['case', 'os', 'konfig'].includes(b.dataset.area));
+  });
+}
+areaNav.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-area]'); if (!b) return;
+  const id = b.dataset.area, a = AREAS.find(x => x[0] === id);
+  if (b.classList.contains('locked')) return;   // Schloss-Hinweis kommt über den Klick-Abfang
+  if (id === currentArea() && id !== 'system') { renderAreas(); return; }
+  closeOverlays(id); areaPick = id;
+  if (id === 'board') { if (caseMode) setCaseMode(false); flyTo(HOME.pos, HOME.target, 0.8); }
+  else if (id === 'system') { if (caseMode && !caseObj.st.inCase) setCaseMode(false); $('#side').classList.add('open'); document.querySelector('[data-toggle="side"]')?.classList.add('active'); setTab('sys'); if (!powered) toast('Mit „⏻ PC einschalten“ startest du den PC. Entf beim Start öffnet das BIOS-Setup.', 'info'); }
+  else if (id === 'case') { if (!caseMode) $('#btn-case').click(); }
+  else $('#' + a[4]).click();
+  setTimeout(renderAreas, 50);
+});
+// Leiste zwischen Kopfbereich und rechter Werkzeugleiste einpassen
+function placeAreas() {
+  const top = document.querySelector('header.top'), ctr = document.querySelector('.controls');
+  if (!top) return;
+  const t = top.getBoundingClientRect(), R = (ctr?.getBoundingClientRect().left || innerWidth) - 10;
+  const L = t.right + 10, need = Math.min(areaNav.scrollWidth, 900);
+  document.body.classList.toggle('areas-below', R - L < Math.min(need, 520));
+  if (R - L >= Math.min(need, 520)) { areaNav.style.left = L + 'px'; areaNav.style.right = (innerWidth - R) + 'px'; areaNav.style.top = '10px'; }
+  else { areaNav.style.left = '10px'; areaNav.style.right = (innerWidth - R) + 'px'; areaNav.style.top = (t.bottom + 8) + 'px'; }
+  document.documentElement.style.setProperty('--areas-h', document.body.classList.contains('areas-below') ? (areaNav.offsetHeight + 8) + 'px' : '0px');
+  window.__fitSide?.();
+  areaNav.classList.remove('tight'); if (areaNav.scrollWidth > areaNav.clientWidth + 2) areaNav.classList.add('tight');
+}
+addEventListener('resize', placeAreas); setTimeout(placeAreas, 300); setInterval(() => { renderAreas(); }, 500);
+new ResizeObserver(placeAreas).observe(document.querySelector('header.top') || document.body);
 
 // ================================================================ Sprung-Ziele (Knöpfe „→“ in Aufträgen)
 function goTo(kind, arg) {
@@ -1322,6 +1395,20 @@ function endScenario() {
   if (caseMode) setCaseMode(false);
   powerOff(); refresh();
 }
+// Letzte Aufgabe „PC startet …“ gilt erst, wenn der Fehler behoben UND danach neu gestartet wurde
+function scenTasks(d) {
+  const raw = scenario.mystery ? [['Fehler finden und beheben', (st, ok) => d.goal(st, true, stats)], ['PC startet ohne Fehler', (st, ok) => ok]] : d.tasks;
+  return raw.map(([t, fn], i) => i === raw.length - 1 && /=>\s*ok\s*$/.test(String(fn)) ? [t, (st, ok) => d.goal(st, ok, stats)] : [t, fn]);
+}
+// Nach jeder Änderung an der Hardware oder im BIOS zählt der letzte Start nicht mehr
+function hwChanged() { stats.lastOk = false; }
+function fixHint() {
+  if (!scenario || scenario.solved || powered || stats.lastOk) return;
+  const ts = scenTasks(scenario.def), s = state();
+  const ready = ts.slice(0, -1).every(([, fn]) => fn(s, true, stats)) && scenario.def.goal(s, true, stats);
+  if (ready && !scenario.fixHinted) { scenario.fixHinted = true; toast('Sieht gut aus – jetzt den PC starten, um die Reparatur zu prüfen.', 'info'); }
+  if (!ready) scenario.fixHinted = false;
+}
 function checkScenario(afterBoot) {
   if (!scenario || scenario.solved) return;
   const s = state();
@@ -1348,7 +1435,7 @@ function renderScenario() {
   list.hidden = true; act.hidden = false;
   const d = scenario.def, s = state();
   const title = scenario.mystery ? 'Überraschungsfehler' : d.title;
-  const tasks = scenario.mystery ? [['Fehler finden und beheben', (st, ok) => d.goal(st, ok, stats)], ['PC startet ohne Fehler', (st, ok) => ok]] : d.tasks;
+  const tasks = scenTasks(d);
   const stars = 'Stufe ' + '●'.repeat(d.level) + '○'.repeat(3 - d.level);
   act.innerHTML = `
     <div class="scen-head"><span class="lvl">${scenario.mystery ? 'Stufe ●●●' : stars}</span><h3>${esc(title)}</h3></div>
@@ -1663,7 +1750,7 @@ initOnline({
     openReport({ attemptId, mandatory: true, skipped: !!sc?.skipped, title: sc ? (sc.mystery ? 'Überraschungsfehler' : sc.def.title) : '' });
   },
 });
-{ const hdr = document.querySelector('header.top'); const fit = () => { $('#side').style.top = (hdr.getBoundingClientRect().bottom + 8) + 'px'; }; new ResizeObserver(fit).observe(hdr); addEventListener('resize', fit); fit(); }
+{ const hdr = document.querySelector('header.top'); const fit = () => { const below = document.body.classList.contains('areas-below'); $('#side').style.top = ((below ? areaNav.getBoundingClientRect().bottom : hdr.getBoundingClientRect().bottom) + 8) + 'px'; }; window.__fitSide = fit; new ResizeObserver(fit).observe(hdr); addEventListener('resize', fit); fit(); }
 // ================================================================ PC-Konfigurator
 const konfig = initKonfig({ api, getUser: () => currentUser(), toast, onBuild3D: startCustomBuild });
 $('#btn-konfig').onclick = () => { if (IS_B550) return toast(B760_ONLY, 'warn'); if (activeComp()?.kind === 'exam') return toast('Während der Prüfung nicht verfügbar.', 'warn'); konfig.open(); };
