@@ -1948,7 +1948,9 @@ cardboard = createCardboard({
   // im Gehäuse-Modus auch die sichtbaren Gehäuse-Teile (Lüfter, Netzteil, Schrauben, Kabel …)
   pick: () => [...pickParts, ...board.pick, ...(caseMode ? caseObj.pick.filter(m => { let o = m; while (o) { if (!o.visible) return false; o = o.parent; } return true; }) : [])],
   // M.2-Schrauben haben Vorrang: wer auf das Schraubenende schaut, schraubt – und baut die SSD nicht versehentlich aus
-  priority: () => ['m2a', 'm2p'].filter(k => m2Hot[k].hit.visible).map(k => m2Hot[k].vr),
+  priority: () => [...['m2a', 'm2p'].filter(k => m2Hot[k].hit.visible).map(k => m2Hot[k].vr),
+    // Gehäuse: Mainboard-Schrauben, Abstandsbolzen, Slotblech-Schrauben liegen auf/unter der Platine → vor ihr prüfen
+    ...(caseMode ? caseObj.pick.filter(m => /^(bscrew|hole|gscrew):/.test(m.userData.cid || '') && (() => { let o = m; while (o) { if (!o.visible) return false; o = o.parent; } return true; })()) : [])],
   nameOf: g => g === 'id:pwrsw' ? 'Ein/Aus-Taster' : g.startsWith('cid:') && !g.startsWith('cid:m2screw:') ? caseName(g.slice(4)) : g.startsWith('cid:m2screw:') ? `M.2-Schraube (${S[g.split(':')[2]].name})` : g.startsWith('part:') ? titleOf(partById[g.slice(5)]?.info) : titleOf(g.slice(3)),
   act: g => {
     if (g.startsWith('cid:') && !g.startsWith('cid:m2screw:')) { const c = g.slice(4); caseClick(c); return { t: caseName(c), s: '' }; }
@@ -1958,13 +1960,14 @@ cardboard = createCardboard({
       if (powered) return { t: 'Erst den PC ausschalten!', s: '' };
       screwM2(k); return { t: `M.2-Schraube (${S[k].name})`, s: p.screwed ? '🪛 festgezogen' : '🪛 gelöst' };
     }
-    if (!g.startsWith('part:')) { const t = titleOf(g.slice(3)); return t ? { t, s: DATA.items[g.slice(3)]?.subtitle || '' } : null; }
+    if (!g.startsWith('part:')) { const id = g.slice(3), t = titleOf(id); if (t) select(id, false); return t ? { t, s: DATA.items[id]?.subtitle || '' } : null; }   // Info-Tafel öffnen
     const p = partById[g.slice(5)]; if (!p || p.moving) return null;
     if (powered) return { t: 'Erst den PC ausschalten!', s: '' };
     const was = !!p.slot; const why = was ? canRemove(p) : null;
-    if (why) return { t: titleOf(p.info), s: why };
-    if (!was) { const k = bestSlot(p), why = k ? canInsert(p, k) : whyNoSlot(p); if (why) return { t: titleOf(p.info), s: why }; }
+    if (why) { select(p.info, false); return { t: titleOf(p.info), s: why }; }
+    if (!was) { const k = bestSlot(p), why = k ? canInsert(p, k) : whyNoSlot(p); if (why) { select(p.info, false); return { t: titleOf(p.info), s: why }; } }
     if (toggle(p) === false) return { t: titleOf(p.info), s: 'Kein freier Steckplatz' };
+    setTimeout(() => select(p.info, false), 50);   // Info-Tafel zum Bauteil bleibt offen, bis etwas anderes gewählt oder geschlossen wird
     return { t: titleOf(p.info), s: was ? '⬆ ausgebaut' : '⬇ eingebaut' };
   },
   toast,

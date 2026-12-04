@@ -223,8 +223,9 @@ export function createCardboard({ renderer, scene, camera, controls, labelEl, pi
   }
   // Betrachtungsabstand: Blickpunkt (Board-Mitte + Verschiebung), Kamera auf einer Kugel darum (Drehung az, Neigung el); dist skaliert den Abstand
   const VR_T0 = new THREE.Vector3(6, 0, 4), VR_OFF = new THREE.Vector3(0, 24, 23), EL0 = Math.atan2(24, 23);
-  const VR_T = VR_T0.clone(), camPos = new THREE.Vector3();
-  let az = 0, el = EL0;
+  // Ziel- und aktuelle Werte: die Kamera gleitet zum Ziel, der Blick bleibt dabei aufs Board gerichtet (kein Springen)
+  const VR_T = VR_T0.clone(), camPos = new THREE.Vector3(), tgtT = VR_T0.clone();
+  let az = 0, el = EL0, tgtAz = 0, tgtEl = EL0, azCal = 0, elCal = EL0;
   function placeCam() {
     const r = VR_OFF.length() * dist;
     camPos.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(r).add(VR_T);
@@ -233,23 +234,29 @@ export function createCardboard({ renderer, scene, camera, controls, labelEl, pi
   }
   // Bewegung in Schritten (Tafel-Knöpfe): drehen, neigen, verschieben, zurücksetzen
   function move(kind, v) {
-    if (kind === 'az') az += v;
-    else if (kind === 'el') el = Math.max(0.2, Math.min(1.45, el + v));
-    else if (kind === 'pan') { const side = new THREE.Vector3(Math.cos(az), 0, -Math.sin(az)); VR_T.addScaledVector(side, v); }
-    else if (kind === 'fwd') { const f = new THREE.Vector3(-Math.sin(az), 0, -Math.cos(az)); VR_T.addScaledVector(f, v); }
-    else { az = 0; el = EL0; VR_T.copy(VR_T0); }
-    placeCam(); yaw0 = null; placePanels();   // Blick neu auf die Mitte ausrichten
+    if (kind === 'az') tgtAz += v;   // um das Board herumgehen
+    else if (kind === 'el') tgtEl = Math.max(0.25, Math.min(1.45, tgtEl + v));   // höher/tiefer, Blick neigt mit
+    else if (kind === 'pan') { const side = new THREE.Vector3(Math.cos(tgtAz), 0, -Math.sin(tgtAz)); tgtT.addScaledVector(side, v); }   // seitlich gehen
+    else { tgtAz = az = azCal; tgtEl = el = EL0; elCal = EL0; tgtT.copy(VR_T0); VR_T.copy(VR_T0); azCal = az = tgtAz = 0; placeCam(); yaw0 = null; placePanels(); }   // Mitte: alles zurück, Blick neu ausrichten
+  }
+  // pro Bild: weich zum Ziel gleiten
+  function glide(dt) {
+    const k = 1 - Math.exp(-dt * 5);
+    const moving = Math.abs(tgtAz - az) > 1e-4 || Math.abs(tgtEl - el) > 1e-4 || tgtT.distanceToSquared(VR_T) > 1e-6;
+    if (!moving) return;
+    az += (tgtAz - az) * k; el += (tgtEl - el) * k; VR_T.lerp(tgtT, k);
+    placeCam(); placePanels();
   }
   let on = false, dev = null, yaw0 = null, saved = null, wake = null;
   let gaze = null, gazeT = 0;
   const DWELL = 1.6;
-  const devQ = new THREE.Quaternion(), yawQ = new THREE.Quaternion();
+  const devQ = new THREE.Quaternion(), yawQ = new THREE.Quaternion(), pitchQ = new THREE.Quaternion();
   const ray = new THREE.Raycaster(), center = new THREE.Vector2(0, 0);
 
   // Fadenkreuz mit Fortschrittsring, hängt vor der Kamera
   const hud = new THREE.Group();
   const dot = new THREE.Mesh(new THREE.RingGeometry(0.05, 0.09, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true }));
-  const prog = new THREE.Mesh(new THREE.RingGeometry(0.15, 0.25, 48, 1, 0, 0.001), new THREE.MeshBasicMaterial({ color: 0x38bdf8, depthTest: false, transparent: true }));
+  const prog = new THREE.Mesh(new THREE.RingGeometry(0.15, 0.25, 48, 1, 0, 0.001), new THREE.MeshBasicMaterial({ color: 0x38bdf8, depthTest: false, transparent: true, side: THREE.DoubleSide }));   // im Uhrzeigersinn gezeichnet → beidseitig, sonst unsichtbar
   const track = new THREE.Mesh(new THREE.RingGeometry(0.15, 0.25, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true, opacity: 0.18 }));
   dot.renderOrder = track.renderOrder = 998; prog.renderOrder = 999; track.visible = false;
   const label = textSprite(); label.position.set(0, -0.75, 0);
@@ -379,14 +386,19 @@ export function createCardboard({ renderer, scene, camera, controls, labelEl, pi
       const orient = THREE.MathUtils.degToRad(screen.orientation?.angle ?? window.orientation ?? 0);
       orientToQuat(devQ, THREE.MathUtils.degToRad(dev.alpha), THREE.MathUtils.degToRad(dev.beta), THREE.MathUtils.degToRad(dev.gamma), orient);
       if (yaw0 === null) {
+        azCal = az; elCal = el;
         // Blickrichtung beim Start = Richtung zum Mainboard
         const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(devQ); fwd.y = 0;
         const want = new THREE.Vector3(VR_T.x - camera.position.x, 0, VR_T.z - camera.position.z);
         yaw0 = Math.atan2(-want.x, -want.z) - Math.atan2(-fwd.x, -fwd.z);
         yawQ.setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw0);
       }
-      camera.quaternion.copy(yawQ).multiply(devQ);
+      // Kopfdrehung + Ausgleich: wer um das Board geht oder höher steigt, behält das Board vor Augen
+      yawQ.setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw0 + (az - azCal));
+      pitchQ.setFromAxisAngle(new THREE.Vector3(1, 0, 0), -(el - elCal));
+      camera.quaternion.copy(yawQ).multiply(devQ).multiply(pitchQ);
     }
+    glide(dt);
     camera.position.copy(camPos);   // Kamera-Flüge der normalen Ansicht hier ignorieren
     camera.updateMatrixWorld();
     modelT -= dt; refreshPanels(); syncLabels(dt);
@@ -400,7 +412,8 @@ export function createCardboard({ renderer, scene, camera, controls, labelEl, pi
       else g = 'vr:none';
     } else {
       const pri = priority?.() || [];
-      const hit = (pri.length && ray.intersectObjects(pri, false)[0]) || ray.intersectObjects(pick(), false)[0];
+      const ph2 = pri.length ? ray.intersectObjects(pri, false)[0] : null, mh = ray.intersectObjects(pick(), false)[0];
+      const hit = ph2 && (!mh || ph2.distance < mh.distance + 1.5) ? ph2 : mh;   // Schrauben vor der Platine darunter
       g = hit ? hit.object.userData.cid ? 'cid:' + hit.object.userData.cid : (hit.object.userData.part ? 'part:' + hit.object.userData.part : 'id:' + hit.object.userData.id) : null;
     }
     if (g === 'vr:none') g = null;

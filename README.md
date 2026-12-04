@@ -388,3 +388,13 @@ site/data/components.json  Texte und technische Daten der Bauteile
   - Der Fokusring hat eine sichtbare Spur und läuft bis zum Auslösen voll.
   - Gehäuse-Teile wie Lüfter, Netzteil, Schrauben, Kabel und die Taster lassen sich jetzt auch per Blick anklicken.
   - Die HTML-Hinweise sind im Cardboard ausgeblendet; die Einstellleiste unten ist flacher und ohne näher/weiter.
+
+## Cardboard-Feinschliff (v36)
+- Bewegen: Die Kamera gleitet weich und das Board bleibt dabei im Blick.
+  - links/rechts geht um das Board herum.
+  - steiler/flacher hebt bzw. senkt die Kamera und neigt den Blick mit.
+  - schieben geht seitlich.
+  - „Mitte“ setzt alles zurück und richtet den Blick neu aus.
+- Der Fokusring läuft wie ein Uhrzeiger einmal voll bis zum Auslösen. Vorher war er wegen der Zeichenrichtung unsichtbar.
+- Wer ein Bauteil oder einen Board-Bereich anschaut und auslöst, bekommt die Info-Tafel dazu. Sie bleibt offen, bis etwas anderes gewählt oder „✕ Schließen“ angeschaut wird.
+- Mainboard-Schrauben, Abstandsbolzen und Slotblech-Schrauben lassen sich per Blick eindrehen; sie haben Vorrang vor der Platine darunter.
