@@ -23,6 +23,7 @@ import { createAR, createCardboard } from './xr.js';
 import { createQuestXR } from './questxr.js';
 import { createCase, CASE_PARK } from './case.js';
 import { createBios, CMOS_DEFAULTS, memInfo, FAN_RPM } from './bios.js';
+import { openQuizTopic } from './online.js';
 import { api, initOnline, isOnline, currentUser, scenarioStart, scenarioEvent, scenarioSolved, attemptStarted, bestFor, resultHTML, fmtTime, activeComp, openReport, examSkip, currentAttempt, pollNow } from './online.js';
 
 const DATA = await (await fetch('data/components.json')).json();
@@ -144,6 +145,7 @@ for (const p of parts) {
   partById[p.id] = p;
   const el = makePin(p.label, DATA.items[p.info].cat, p.info);
   const lo = new CSS2DObject(el); lo.position.set(...p.lpos); p.obj.add(lo); p.labelEl = el; if (noPart(p)) el.hidden = true;
+  el.addEventListener('pointerdown', () => { if (!p.slot) setTimeout(() => showTargets(p), 0); else clearTargets(); });
 }
 for (const l of board.labels) {
   const o = new CSS2DObject(makePin(l.text, l.cat, l.id)); o.position.copy(l.pos); scene.add(o);
@@ -250,7 +252,20 @@ function canInsert(p, slotKey) {
   if (p.type === 'nvme' && hsOn(slotKey)) return 'Erst den M.2-Kühlkörper abschrauben.';
   return null;
 }
-function compatibleSlots(p) { return Object.keys(S).filter(k => S[k].type === p.type); }
+// Reihenfolge = Empfehlung laut Handbuch (RAM: A2, B2, dann A1, B1 · SSD: zuerst M2A_CPU · Grafik: x16)
+const SLOT_PREF = { ram: ['dimmA2', 'dimmB2', 'dimmA1', 'dimmB1'], nvme: ['m2a', 'm2p'], gpu: ['pcie16'], m2hs: ['m2hs', 'm2hs2'] };
+function compatibleSlots(p) {
+  const ks = Object.keys(S).filter(k => S[k].type === p.type), pref = SLOT_PREF[p.type] || [];
+  const rank = k => { const i = pref.indexOf(k); return i < 0 ? 99 : i; };
+  return ks.sort((a, b) => rank(a) - rank(b));
+}
+// Empfohlener freier Steckplatz (oder null)
+function bestSlot(p) {
+  const keys = compatibleSlots(p);
+  if (p.type === 'm2hs') { const k = keys.find(k => !S[k].occupant && S[k === 'm2hs2' ? 'm2p' : 'm2a']?.occupant && !canInsert(p, k)); if (k) return k; }
+  return keys.find(k => !S[k].occupant && !canInsert(p, k)) || keys.find(k => !S[k].occupant) || null;
+}
+const slotName = (k) => S[k]?.name || ({ socket: 'CPU-Sockel', cooler: 'auf der CPU', eps8: '8-Pin ATX_12V', atx24: '24-Pin ATX', bat: 'Batteriehalter', m2hs: 'über M2A_CPU', m2hs2: 'über M2P_SB', pcie16: 'PCIEX16' })[k] || k;
 
 function removePart(p, toPos, toQuat) {
   const why = canRemove(p); if (why) { toast(why, 'warn'); return false; }
@@ -275,8 +290,7 @@ function insertPart(p, slotKey) {
 }
 function toggle(p) {
   if (p.slot) return removePart(p);
-  const keys = compatibleSlots(p);
-  const free = keys.find(k => !S[k].occupant && !canInsert(p, k)) || keys.find(k => !S[k].occupant);
+  const free = bestSlot(p);
   if (!free) { toast('Kein freier Steckplatz.', 'warn'); return false; }
   return insertPart(p, free);
 }
@@ -385,12 +399,23 @@ function screwM2(slotKey) {
   toast(p.screwed ? `SSD in ${S[slotKey].name} festgeschraubt.` : 'Schraube gelöst – die SSD federt schräg nach oben.', 'info');
   syncM2(); refresh();
 }
+let casePlugs = null;
 function setCaseMode(on, cfg) {
   if (on && activeComp()?.kind === 'exam' && !scenario?.def.caseMode) return;
   powerOff();
   caseMode = on; asm.set(0, 0, 0); boardFlying = false;
   caseObj.reset(cfg || {}); caseObj.setOn(on);
-  if (on && !cfg?.inCase) for (const id of ['atx24', 'eps8']) { const p = partById[id]; if (p.slot) { S[p.slot].occupant = null; p.slot = null; p.base.pos.copy(p.tray.pos); p.base.quat.copy(p.tray.quat); } }
+  // Für den Einbau ins Gehäuse müssen die Stromstecker ab – beim Verlassen wieder anstecken, wenn das Board draußen liegt
+  if (on && !cfg?.inCase) {
+    casePlugs = [];
+    for (const id of ['atx24', 'eps8']) { const p = partById[id]; if (p.slot) { casePlugs.push([id, p.slot]); S[p.slot].occupant = null; p.slot = null; p.base.pos.copy(p.tray.pos); p.base.quat.copy(p.tray.quat); } }
+    if (casePlugs.length) toast('Die Stromstecker (24-Pin und 8-Pin) wurden abgezogen, damit das Mainboard ins Gehäuse kann. Beim Verlassen des Gehäuse-Modus werden sie wieder angesteckt.', 'info');
+  }
+  if (!on) {
+    deselect();
+    for (const [id, sl] of casePlugs || []) { const p = partById[id]; if (!p.slot && !S[sl].occupant) { S[sl].occupant = id; p.slot = sl; p.base.pos.copy(S[sl].pos); p.base.quat.identity(); } }
+    casePlugs = null;
+  }
   $('#btn-case').classList.toggle('active', on);
   if (on && cfg?.inCase) flyTo(new THREE.Vector3(8, 60, 52), new THREE.Vector3(2, 4, 3), 1.2);
   else if (on) flyTo(new THREE.Vector3(-22, 64, 58), new THREE.Vector3(-18, 0, 6), 1.2); else flyTo(HOME.pos, HOME.target, 1);
@@ -462,6 +487,38 @@ function caseActions(id, action, extra) {
   if (id === 'ioshield') action(st.io ? '⬆ I/O-Blende entfernen' : '⬇ I/O-Blende in die Rückwand drücken', () => caseObj.setIO(!st.io));
   if (id === 'fpanel' && caseMode && st.inCase) action(st.fp ? '🔌 Front-Panel-Kabel abziehen' : '🔌 Front-Panel-Kabel vom Gehäuse anschließen', () => caseObj.setFP(!st.fp));
 }
+// ---------------- Gehäuse-Modus: „Nächster Schritt“-Führung
+function caseNext() {
+  const st = caseObj.st, i = caseObj.info(), gpu = !!partById.gpu.slot;
+  if (powered) return null;
+  if (st.side && !st.inCase) return { t: 'Seitenteil abnehmen, damit du ins Gehäuse kommst.', b: '🪟 Seitenteil abnehmen', go: () => caseObj.setSide(false) };
+  if (!st.psu) return { t: 'Das Netzteil kommt zuerst ins Gehäuse (unten hinten).', b: '⬇ Netzteil einsetzen', go: () => caseObj.installPSU(true), sel: 'psu' };
+  if (st.psuScrews < 4) return { t: 'Netzteil mit 4 Schrauben an der Rückwand befestigen.', b: '🪛 Festschrauben', go: () => caseObj.screwPSU(true), sel: 'psu' };
+  if (!st.io) return { t: 'I/O-Blende von innen in die Rückwand drücken – vor dem Mainboard!', b: '⬇ I/O-Blende einsetzen', go: () => caseObj.setIO(true), sel: 'ioshield' };
+  if (!st.inCase && (!i.standoffsOk || i.wrongStandoff)) return { t: i.wrongStandoff ? 'Ein Abstandsbolzen sitzt an einer Stelle OHNE Montageloch im Board – wieder entfernen (anklicken)!' : 'Abstandsbolzen setzen: auf die gelben Ringe klicken – aber nur dort, wo das Mainboard ein Montageloch hat (6 Stück).', b: '🔦 Mit dem Board vergleichen', go: () => toast(`Das Board hat 6 Montagelöcher. ${i.wrongStandoff ? 'Mindestens ein Bolzen sitzt an einer Stelle OHNE Loch → Kurzschlussgefahr!' : `${st.standoff.filter(Boolean).length} Bolzen gesetzt.`}`, i.wrongStandoff ? 'warn' : 'info') };
+  if (!st.inCase && (S.atx24.occupant || S.eps8.occupant)) return { t: 'Stromstecker vom Mainboard abziehen, bevor es ins Gehäuse kommt.', b: null };
+  if (!st.inCase && gpu) return { t: 'Grafikkarte erst nach dem Mainboard einbauen – jetzt herausnehmen.', b: null };
+  if (!st.inCase) return { t: 'Mainboard ins Gehäuse setzen.', b: '⬇ Mainboard einsetzen', go: () => boardFly(true) };
+  if (i.boardScrews < i.boardScrewsMax) return { t: `Mainboard festschrauben: grüne Ringe anklicken (${i.boardScrews}/${i.boardScrewsMax}).`, b: null };
+  if (!S.atx24.occupant || !S.eps8.occupant) return { t: '24-Pin- und 8-Pin-Stecker vom Netzteil am Mainboard anstecken (Stecker antippen → Steckplatz antippen).', b: null };
+  if (!st.fp) return { t: 'Front-Panel-Kabel (Power-Taster, LEDs) an F_PANEL anschließen.', b: '🔌 Anschließen', go: () => caseObj.setFP(true) };
+  if (gpu && !i.gpuScrewed) return { t: 'Grafikkarte am Slotblech festschrauben (grüne Ringe an der Rückwand).', b: null };
+  if (gpu && !st.gpuPower) return { t: 'PCIe-Stromkabel an die Grafikkarte anschließen.', b: '🔌 PCIe-Strom anschließen', go: () => caseObj.click('gpupow') };
+  if (!i.air.tidy) return { t: 'Kabel hinter den Mainboard-Träger verlegen: Kabel anklicken.', b: null };
+  if (i.air.level !== 'gut') return { t: 'Lüfter einsetzen und ausrichten: vorne rein, hinten/oben raus (Lüfter anklicken).', b: st.air ? null : '💨 Luftstrom anzeigen', go: () => { caseObj.setAir(true); stats.airView = true; taskEvent('airview'); refresh(); } };
+  if (!st.side) return { t: 'Seitenteil wieder montieren – dann kann der PC starten.', b: '🪟 Seitenteil montieren', go: () => caseObj.setSide(true) };
+  return { t: 'Fertig eingebaut! Jetzt den PC einschalten.', b: '⏻ PC einschalten', go: () => powerOn(), done: true };
+}
+function renderCaseGuide() {
+  let g = $('#case-guide');
+  if (!g) { g = document.createElement('div'); g.id = 'case-guide'; g.className = 'glass'; document.body.appendChild(g); }
+  const n = caseMode && !scenario && !activeComp() ? caseNext() : null;   // in Szenarien keine Lösungshilfe
+  g.hidden = !n; if (!n) return;
+  g.classList.toggle('done', !!n.done);
+  g.innerHTML = `<span class="cg-k">${n.done ? '✅' : '👉'} Nächster Schritt</span><span class="cg-t">${esc(n.t)}</span>${n.b ? `<button class="cg-b">${esc(n.b)}</button>` : ''}`;
+  const b = g.querySelector('.cg-b'); if (b) b.onclick = () => { n.go(); if (n.sel) select(n.sel, false); setTimeout(() => { refresh(); renderCaseGuide(); }, 1300); };
+}
+
 function hitCase() {
   const list = [...(caseMode ? caseObj.pick : []), ...Object.values(m2Hot).map(h => h.hit)].filter(m => { let o = m; while (o) { if (!o.visible) return false; o = o.parent; } return true; });
   return ray.intersectObjects(list, false)[0] || null;
@@ -479,6 +536,7 @@ function boxOf(id, installed = false) {
   return bx;
 }
 function select(id, focus = true) {
+  if (target && target.p.info !== id) clearTargets();
   selected = id; taskEvent('select', { id });
   const it = DATA.items[id];
   if (!it) return;
@@ -592,7 +650,14 @@ function select(id, focus = true) {
   if (PAGE_OF[id]) action('📖 Mehr erfahren – ' + PAGES.find(p => p.id === PAGE_OF[id]).title, () => openDetail(PAGE_OF[id], id), 'more');
   if (MANUAL[id]) action(`📘 Handbuch S. ${MANUAL[id][0]} – ${MANUAL[id][1]}`, () => window.open(manualLink(MANUAL[id][0]), '_blank', 'noopener'), 'more');
   const ps = parts.filter(p => p.info === id);
-  ps.forEach(p => action((p.slot ? '⬆ Entnehmen' : '⬇ Einsetzen') + (ps.length > 1 ? ` (${p.label})` : ''), () => { toggle(p); setTimeout(() => select(id, false), 50); }));
+  ps.forEach(p => {
+    if (noPart(p)) return;
+    const name = ps.length > 1 ? p.label : '';
+    if (p.slot) return action(`⬆ Entnehmen${name ? ' (' + name + ' aus ' + slotName(p.slot) + ')' : ' (aus ' + slotName(p.slot) + ')'}`, () => { toggle(p); setTimeout(() => select(id, false), 50); });
+    const bs = bestSlot(p);
+    action(`⬇ Einsetzen${name ? ' (' + name : ' ('}${bs ? ' → ' + slotName(bs) : ''})`, () => { clearTargets(); toggle(p); setTimeout(() => select(id, false), 50); });
+    if (compatibleSlots(p).filter(k => !S[k].occupant).length > 1) action(`🎯 ${name || 'Steckplatz'}: anderen Steckplatz wählen`, () => { showTargets(p); toast('Tippe auf dem Mainboard auf einen leuchtenden Steckplatz (grün = empfohlen).', 'info'); });
+  });
   $('#inspector').classList.add('open');
   showBox(id, cat.color, focus);
   document.querySelectorAll('.dock-item').forEach(d => d.classList.toggle('active', d.dataset.id === id));
@@ -603,7 +668,7 @@ function showBox(id, color, focus, installed = false) {
   selBox.box.copy(bx).expandByScalar(0.15); selBox.material.color.set(color); selBox.visible = true; selBox.userData.id = id; selBox.userData.installed = installed;
   if (focus) focusOn(bx);
 }
-function deselect() { selected = null; selBox.visible = false; $('#inspector').classList.remove('open'); document.querySelectorAll('.dock-item').forEach(d => d.classList.remove('active')); }
+function deselect() { clearTargets(); selected = null; selBox.visible = false; $('#inspector').classList.remove('open'); document.querySelectorAll('.dock-item').forEach(d => d.classList.remove('active')); }
 function flyTo(pos, target, dur = 0.9) {
   const fT = controls.target.clone(), fP = camera.position.clone();
   tween(dur, k => { const e = 1 - Math.pow(1 - k, 3); controls.target.lerpVectors(fT, target, e); camera.position.lerpVectors(fP, pos, e); });
@@ -639,6 +704,93 @@ let drag = null, downAt = null, downCase = null;
 const snapMarker = new THREE.Mesh(new THREE.BoxGeometry(1, 0.05, 1), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45, depthWrite: false }));
 snapMarker.visible = false; scene.add(snapMarker);
 const SNAP_SIZE = { cpu: [4.2, 5], cooler: [9, 9], ram: [0.9, 14], gpu: [9.5, 1.1], nvme: [8.2, 2.4], m2hs: [11.2, 2.6], bat: [2.4, 2.4], atx24: [1.4, 4.6], eps8: [2.1, 1.5] };
+const snapOffX = (type) => type === 'nvme' ? -3.6 : type === 'm2hs' ? -4 : 0;
+
+// ---------------- Info-Fenster rechts: Bild nach links verschieben, damit Ablage und Board sichtbar bleiben
+let viewShift = 0, viewShiftTarget = 0;
+function updateViewShift() {
+  const insp = $('#inspector'), open = insp.classList.contains('open');
+  // Info-Fenster nicht unter die breite Knopfleiste schieben
+  const ctr = document.querySelector('.controls');
+  if (ctr && !document.body.classList.contains('ui-compact')) {
+    const c = ctr.getBoundingClientRect(), left = innerWidth - insp.offsetWidth - 16;
+    insp.style.top = c.right > left - 4 ? Math.round(c.bottom + 8) + 'px' : '';
+  } else insp.style.top = '';
+  const narrow = document.body.classList.contains('ui-narrow') || document.body.classList.contains('ui-phone') || innerWidth < 900;
+  viewShiftTarget = open && !narrow ? Math.round(insp.offsetWidth / 2 + 8) : 0;
+}
+new MutationObserver(updateViewShift).observe($('#inspector'), { attributes: true, attributeFilter: ['class'] });
+addEventListener('resize', updateViewShift);
+function applyViewShift(dt) {
+  if (Math.abs(viewShift - viewShiftTarget) < 0.5 && (viewShift === viewShiftTarget)) return;
+  viewShift += (viewShiftTarget - viewShift) * Math.min(1, dt * 8); if (Math.abs(viewShift - viewShiftTarget) < 0.5) viewShift = viewShiftTarget;
+  const w = renderer.domElement.clientWidth, h = renderer.domElement.clientHeight;
+  if (viewShift) camera.setViewOffset(w, h, viewShift, 0, w, h); else camera.clearViewOffset();
+}
+
+// ---------------- Start-Ablauf-Fenster in den freien Bereich zwischen Seitenleiste, Info-Fenster und Leiste setzen
+function placeBanner() {
+  const b = $('#seq-banner'); if (!b) return;
+  if (innerWidth < 700) { b.style.left = ''; b.style.width = ''; b.style.transform = ''; return; }
+  const side = $('#side'), insp = $('#inspector'), ctr = document.querySelector('.controls');
+  let L = 16, R = innerWidth - 16;
+  if (side.classList.contains('open')) L = side.getBoundingClientRect().right + 12;
+  if (insp.classList.contains('open')) R = Math.min(R, insp.getBoundingClientRect().left - 12);
+  if (document.body.classList.contains('ui-compact') && ctr) R = Math.min(R, ctr.getBoundingClientRect().left - 12);
+  const w = Math.max(320, Math.min(640, R - L));
+  b.style.width = w + 'px'; b.style.left = Math.max(8, L + (R - L - w) / 2) + 'px'; b.style.transform = 'none';
+}
+for (const el of [$('#side'), $('#inspector')]) new MutationObserver(placeBanner).observe(el, { attributes: true, attributeFilter: ['class'] });
+addEventListener('resize', placeBanner);
+
+// ---------------- Rechte Leiste (Tablet-Ansicht): Scroll-Hinweis
+{
+  const c = document.querySelector('.controls'); const hint = document.createElement('div'); hint.className = 'ctl-more'; hint.textContent = '▼ mehr'; document.body.appendChild(hint);
+  const upd = () => { const down = c.scrollTop + c.clientHeight < c.scrollHeight - 4; c.classList.toggle('more-down', down); c.classList.toggle('more-up', c.scrollTop > 4); hint.hidden = !down || !document.body.classList.contains('ui-compact'); };
+  c.addEventListener('scroll', upd, { passive: true }); addEventListener('resize', upd); setTimeout(upd, 500); setInterval(upd, 2000);
+}
+
+// ---------------- Klick-und-Ziel: Bauteil antippen → passende Steckplätze leuchten → Steckplatz antippen
+let selectedPart = null;
+let target = null;            // { p, marks: [{ mesh, label, key }] }
+function clearTargets() {
+  if (!target) return;
+  for (const m of target.marks) { scene.remove(m.mesh); m.mesh.material.dispose(); m.label.parent?.remove(m.label); }
+  target = null;
+}
+function showTargets(p) {
+  clearTargets();
+  if (p.slot || p.moving || !SNAP_SIZE[p.type] || noPart(p)) return;
+  const best = bestSlot(p);
+  const keys = compatibleSlots(p).filter(k => !S[k].occupant);
+  if (!keys.length) return;
+  target = { p, marks: [] };
+  for (const k of keys) {
+    const why = canInsert(p, k), sz = SNAP_SIZE[p.type], sp = S[k].pos;
+    const col = why ? 0xef4444 : k === best ? 0x22c55e : 0x38bdf8;
+    const mesh = new THREE.Mesh(snapMarker.geometry, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: why ? 0.25 : 0.5, depthWrite: false }));
+    mesh.scale.set(sz[0], 1, sz[1]); mesh.position.set(sp.x + snapOffX(p.type) + asm.x, 1.35 + asm.y, sp.z + asm.z); mesh.userData.targetKey = k; mesh.renderOrder = 5;
+    scene.add(mesh);
+    const el = document.createElement('button'); el.className = 'slot-target ' + (why ? 'bad' : k === best ? 'best' : '');
+    el.textContent = slotName(k) + (why ? ' ✕' : k === best ? ' · empfohlen' : '');
+    el.title = why || `${p.label} hier einsetzen`;
+    el.onpointerdown = (e) => e.stopPropagation();
+    el.onclick = (e) => { e.stopPropagation(); placeInto(k); };
+    // nebeneinanderliegende RAM-Slots: Beschriftungen entlang des Slots versetzen (Kind erbt die Skalierung → durch sz teilen)
+    const zOff = p.type === 'ram' ? (-1.5 + target.marks.length * 2.6) / sz[1] : 0;
+    const label = new CSS2DObject(el); label.position.set(0, 0.6, zOff); mesh.add(label);
+    target.marks.push({ mesh, label, key: k });
+  }
+}
+function placeInto(k) {
+  if (!target) return;
+  const p = target.p, why = canInsert(p, k);
+  if (why) return toast(why, 'warn');
+  clearTargets();
+  if (insertPart(p, k)) { if (p.type === 'ram') setTimeout(ramHint, 900); setTimeout(() => select(p.info, false), 60); }
+}
+function hitTarget() { if (!target) return null; const h = ray.intersectObjects(target.marks.map(m => m.mesh), false)[0]; return h?.object.userData.targetKey || null; }
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && target) clearTargets(); });
 
 function setNDC(e) { ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ndc, camera); }
 function hitPartFull() { const h = ray.intersectObjects(pickParts, false)[0]; return h ? { p: partById[h.object.userData.part], point: h.point } : null; }
@@ -697,11 +849,14 @@ window.addEventListener('pointerup', e => {
       else if (!caseObj.click(c)) select(c.split(':')[0] === 'cover' ? 'slotcover' : c.split(':')[0], false);
       return;
     }
-    if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 5 && e.target === renderer.domElement) { setNDC(e); const id = hitAny(); if (id) select(id, false); }
+    if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 5 && e.target === renderer.domElement) {
+      setNDC(e); const tk = hitTarget(); if (tk) { placeInto(tk); downAt = null; return; }
+      clearTargets(); const id = hitAny(); if (id) select(id, false);
+    }
     downAt = null; return;
   }
   const { p, started, snap } = drag; drag = null; controls.enabled = true;
-  if (!started) { select(p.info, false); return; }
+  if (!started) { select(p.info, false); if (!p.slot) { selectedPart = p; showTargets(p); } else clearTargets(); return; }
   if (snap && !canInsert(p, snap)) insertPart(p, snap);
   else {
     if (snap) toast(canInsert(p, snap), 'warn');
@@ -802,6 +957,7 @@ function busRates() {
 }
 function refresh() {
   busRates(); syncM2(); if (caseMode) caseObj.sync();
+  renderCaseGuide();
   // Im Szenario zeigt der Systemcheck nur, was man sehen kann – versteckte Defekte nicht
   $('#check-list').innerHTML = checks().map(([n, st, t]) => `<li class="${st}"><span class="ico">${st === 'ok' ? '✓' : st === 'warn' ? '!' : '✕'}</span><div><b>${esc(n)}</b><small>${esc(t)}</small></div></li>`).join('');
   renderScenario();
@@ -884,10 +1040,12 @@ const player = { frames: [], i: -1, playing: false, t: 0, speed: 1, kind: null, 
 const camFollow = () => $('#opt-follow').checked;
 const stepMode = () => $('#opt-step').checked;
 function playSeq(kind, frames, opts = {}) {
+  setTimeout(placeBanner, 0);
   player.kind = kind; player.frames = frames; player.i = -1; player.t = 0; player.stopped = false;
   player.playing = !(kind === 'boot' && stepMode());
   player.onEnd = opts.onEnd; player.title = opts.title; player.note = opts.note;
-  $('#seq-banner').classList.add('open'); $('#seq-banner').dataset.kind = kind;
+  $('#seq-banner').classList.add('open'); $('#seq-banner').classList.remove('min'); $('#seq-banner').dataset.kind = kind;
+  $('#seq-off').hidden = kind !== 'boot'; $('#seq-close').title = kind === 'boot' ? 'Fenster ausblenden – der PC bleibt an' : 'Datenweg beenden';
   renderStepList();
   gotoFrame(0);
 }
@@ -940,7 +1098,7 @@ function renderBanner() {
   $('#seq-play').textContent = player.playing ? '⏸' : '▶';
   $('#seq-bar').style.width = ((player.i + 1) / n * 100) + '%';
   // Bus-Legende für aktuellen Schritt
-  $('#seq-buses').innerHTML = f.buses.map(id => { const b = BUSES.find(x => x.id === id); return b ? `<span style="--c:${BUS_TYPES[b.type].color}"><i></i>${esc(b.name)} <em>${esc(b.bw)}</em></span>` : ''; }).join('');
+  $('#seq-buses').innerHTML = f.buses.map(id => { const b = BUSES.find(x => x.id === id); return b ? `<span style="--c:${BUS_TYPES[b.type].color}"><i></i>${esc(b.name)} <em>${esc(flow.buses[id]?.bw || b.bw)}</em></span>` : ''; }).join('');
 }
 function renderStepList() {
   const ol = $('#boot-steps');
@@ -963,10 +1121,15 @@ function stopSeq() {
   if (allBuses) showAllBuses(true);
 }
 $('#seq-next').onclick = nextFrame;
+$('#seq-del').onclick = () => requestSetup(false);
 $('#seq-prev').onclick = prevFrame;
 $('#seq-play').onclick = () => { if (player.stopped) return; player.playing = !player.playing; renderBanner(); };
 $('#seq-speed').onchange = e => player.speed = +e.target.value;
-$('#seq-close').onclick = () => { if (player.kind === 'boot') powerOff(); else stopSeq(); };
+$('#seq-close').onclick = () => { if (player.kind === 'boot') hideBootPanel(); else stopSeq(); };
+$('#seq-off').onclick = () => { if (player.kind === 'boot') powerOff(); else stopSeq(); };
+$('#status-box').onclick = () => { if (player.kind && !$('#seq-banner').classList.contains('open')) { $('#seq-banner').classList.add('open'); $('#seq-banner').classList.remove('min'); } };
+// Start-Fenster nur ausblenden – der PC bleibt an. Über „⏻ PC ausschalten“ oder den Status wieder einblenden.
+function hideBootPanel() { $('#seq-banner').classList.remove('open'); $('#seq-banner').classList.add('min'); toast('Fenster ausgeblendet – der PC bleibt an. Wieder einblenden: oben auf den Status klicken. Ausschalten: „⏻ PC ausschalten“.', 'info'); }
 
 // ================================================================ Einschalten / Ausschalten
 function powerOn(opts = {}) {
@@ -1008,6 +1171,7 @@ $('#opt-sound').checked = soundOn;
 $('#opt-sound').onchange = (e) => { soundOn = e.target.checked; try { localStorage.setItem('mb3d-sound', soundOn ? 'on' : 'off'); } catch (er) { } if (soundOn) playBeep('K'); };
 
 // ================================================================ BIOS-Setup
+let osReturn = null;   // Installations-Auftrag, der nach dem BIOS wieder geöffnet wird
 const bios = createBios({
   onEvent: (t) => act('BIOS: ' + t),
   onClose: ({ saved, changes, override }) => {
@@ -1018,6 +1182,7 @@ const bios = createBios({
       toast(changes.length ? `Gespeichert (${changes.length} Änderung${changes.length > 1 ? 'en' : ''}). Neustart …` : 'Setup beendet. Neustart …', 'info');
     } else { act('BIOS-Setup ohne Speichern verlassen'); toast('Änderungen verworfen. Neustart …', 'info'); }
     powerOff(); bootOnce = override;
+    if (osReturn) { const id = osReturn; osReturn = null; setTimeout(() => { toast('Neustart vom USB-Stick – das Setup startet wieder.', 'info'); osInstall.openOrder(id); }, 700); return; }
     setTimeout(() => powerOn(), 700);
   },
 });
@@ -1034,6 +1199,7 @@ function requestSetup(restart) {
   powerOn(); wantSetup = true; player.playing = true; renderBanner(); toast('Neustart – Entf wird gedrückt …', 'info');
 }
 function enterSetup() {
+  document.activeElement?.blur?.();   // Fokus nicht im Hintergrund lassen (z. B. Tempo-Auswahl)
   taskEvent('bios-open');
   wantSetup = false; player.playing = false;
   stats.biosSeen = true; act('BIOS-Setup geöffnet'); refresh();
@@ -1042,7 +1208,7 @@ function enterSetup() {
   bios.open({
     biosOld: faults.biosOld, cpu: s.cpu ? `Intel(R) Core(TM) ${m.name}` : null, cpuMHz: s.cpu ? Math.round(parseFloat(String(m.pBase).replace(',', '.')) * 1000) : 0,
     ramGB: s.ram.length * 16 - (s.bent ? s.ram.filter(n => n[0] === 'B').length * 16 : 0), temp: cpuTemp(), fanOk: S.cooler.occupant && !faults.fanUnplugged,
-    today: new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' }), time: '',
+    today: new Date().toLocaleDateString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric' }), time: new Date().toLocaleTimeString('en-GB'),
     devs: bootDevices(),
   }, { ...cmos, dateOk: cmos.dateOk && !faults.cmosEmpty && s.bat });
 }
@@ -1098,6 +1264,34 @@ $('#route-list').querySelectorAll('.route-btn').forEach(b => b.onclick = () => {
 });
 renderLegend();
 
+// ================================================================ Sprung-Ziele (Knöpfe „→“ in Aufträgen)
+function goTo(kind, arg) {
+  const lk = (k, id) => { const l = locked(k, id); if (l) { toast(l.msg, 'warn'); return true; } return false; };
+  if (document.body.classList.contains('ui-narrow') || document.body.classList.contains('ui-phone')) $('#side').classList.remove('open');
+  switch (kind) {
+    case 'page': return openDetail(arg);
+    case 'select': return arg && select(arg);
+    case 'quiz': return openQuizTopic(arg);
+    case 'scen': { const d = SCENARIOS.find(x => x.id === arg); return d ? startScenario(d) : null; }
+    case 'route': { const b = document.querySelector(`.route-btn[data-r="${arg}"]`); if (b) b.click(); return; }
+    case 'bench': if (lk('feat', 'psu')) return; return psuBench.open(arg || 'meter');
+    case 'boot': if (powered) return toast('Der PC läuft schon.', 'info'); return powerOn();
+    case 'flow': if (!allBuses) document.querySelector('[data-toggle="flow"]')?.click(); return;
+    case 'bios': return requestSetup(true);
+    case 'case': if (!caseMode) $('#btn-case').click(); return;
+    case 'os': return $('#btn-os').click();
+    case 'konfig': return $('#btn-konfig').click();
+  }
+}
+
+// Sprung-Knopf für eine Szenario-Aufgabe (nur wo es eindeutig ist)
+function scenGo(t) {
+  if (/BIOS|UEFI|XMP|Secure Boot|Boot-Reihenfolge|Bootreihenfolge/i.test(t)) return ['bios', '⚙ BIOS →'];
+  if (/Gehäuse|Luftstrom|Lüfter/i.test(t) && !caseMode) return ['case', '🖥 →'];
+  if (/starten|einschalten|bootet|hochfahren/i.test(t) && !powered) return ['boot', '⏻ →'];
+  if (/Netzteil.*(mess|prüf)/i.test(t)) return ['bench', '🔌 →'];
+  return null;
+}
 // ================================================================ Lernszenarien
 let scenario = null; // { def, shown hints }
 function startScenario(def, mystery = false, comp = null) {
@@ -1162,7 +1356,7 @@ function renderScenario() {
     <div class="scen-track">${d.local ? '<span class="off">Übungsaufbau – ohne Wertung</span>' : scenario.tracked ? `<span class="live">● wird gewertet</span> <span id="sc-timer">${scenario.result ? fmtTime(scenario.result.duration) : ''}</span>` : isOnline() ? '<span class="off">nicht angemeldet – wird nicht gewertet</span>' : '<span class="off">Gastmodus – ohne Wertung</span>'}</div>
     <p class="story">${esc(scenario.mystery ? SCENARIOS.find(x => x.id === 'mystery').story : d.story)}</p>
     <h4>Aufgaben</h4>
-    <ul class="tasks">${tasks.map(([t, fn]) => `<li class="${fn(s, stats.lastOk, stats) ? 'done' : ''}"><span></span>${esc(t)}</li>`).join('')}</ul>
+    <ul class="tasks">${tasks.map(([t, fn]) => { const ok = fn(s, stats.lastOk, stats), g = ok ? null : scenGo(t); return `<li class="${ok ? 'done' : ''}"><span></span><div style="flex:1">${esc(t)}</div>${g ? `<button class="tk-go" data-go="${g[0]}" title="Direkt dorthin">${g[1]}</button>` : ''}</li>`; }).join('')}</ul>
     <div class="hints">${d.hints.slice(0, scenario.hints).map((h, i) => `<p><b>Hinweis ${i + 1}:</b> ${esc(h)}</p>`).join('')}</div>
     ${scenario.comp?.kind === 'exam' ? `<div class="scen-comp">📝 Prüfung: <b>${esc(scenario.comp.title)}</b> · Aufgabe ${(scenario.comp.examTask?.idx ?? 0) + 1} von ${scenario.comp.tasks}</div>` : ''}
     ${scenario.solved ? `<div class="solved"><b>Auftrag erfüllt!</b><small>Starts: ${stats.boots} · Hinweise genutzt: ${scenario.hints}</small>${scenario.tracked ? (scenario.result ? resultHTML(scenario.result) : '<div class="res-note">Ergebnis wird gespeichert …</div>') : resultHTML(null)}</div>` : ''}
@@ -1176,6 +1370,7 @@ function renderScenario() {
       <button id="sc-end">✕ ${scenario.comp ? 'Schließen' : 'Beenden'}</button>
     </div>`;
   $('#sc-hint') && ($('#sc-hint').onclick = () => { scenario.hints++; scenarioEvent('hint'); renderScenario(); });
+  $('#scen-active')?.querySelectorAll('[data-go]').forEach(b => b.onclick = () => goTo(b.dataset.go));
   $('#sc-solution') && ($('#sc-solution').onclick = () => {
     if (!scenario.showSolution && !scenario.solved && scenario.tracked && !confirm('Wenn du dir die Lösung ansiehst, gibt es für diesen Versuch keine Sterne. Trotzdem anzeigen?')) return;
     if (!scenario.showSolution && !scenario.solved) scenarioEvent('solution');
@@ -1192,7 +1387,7 @@ function renderScenario() {
   $('#sc-end').onclick = endScenario;
 }
 function renderScenList() {
-  if (IS_B550) { $('#scen-list').innerHTML = '<p class="mini-note">Die Fehler-Szenarien gibt es nur für das B760 DS3H GEN5. Mit „🔁 Board“ oben wechselst du zurück. Beim B550 kannst du frei bauen, starten und den Datenfluss vergleichen.</p>'; return; }
+  if (IS_B550) { $('#scen-list').innerHTML = '<p class="mini-note">Die Fehler-Szenarien gibt es nur für das B760 DS3H GEN5. Mit „🔁 Board“ in der Leiste wechselst du zurück. Beim B550 kannst du frei bauen, starten und den Datenfluss vergleichen.</p>'; return; }
   $('#scen-list').innerHTML = SCENARIOS.map(d => {
     const best = bestFor(d.id);
     const lk = locked('scen', d.id);
@@ -1366,6 +1561,7 @@ const toggles = {
 document.querySelectorAll('[data-toggle]').forEach(b => b.onclick = () => b.classList.toggle('active', toggles[b.dataset.toggle]()));
 $('#btn-reset').onclick = () => {
   if (powered) return toast('Erst den PC ausschalten!', 'warn');
+  if (scenario && !scenario.solved) return toast('Im Szenario baust du selbst – „⬇ Einbauen“ ist gesperrt. Setze die Teile einzeln ein.', 'warn');
   applyLayout(scenario ? { ...DEFAULT_LAYOUT, gpu: partById.gpu.slot } : DEFAULT_LAYOUT); toast('Standard-Bestückung wiederhergestellt.', 'info');
 };
 $('#btn-strip').onclick = () => {
@@ -1398,14 +1594,14 @@ function toast(msg, kind = 'info') { if (window.__qxr?.active) window.__qxr.say(
 
 // ================================================================ Render-Schleife
 addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight; camera.fov = fitFov(); camera.updateProjectionMatrix();
+  camera.aspect = innerWidth / innerHeight; camera.fov = fitFov(); camera.updateProjectionMatrix(); if (viewShift) camera.setViewOffset(innerWidth, innerHeight, viewShift, 0, innerWidth, innerHeight);
   renderer.setSize(innerWidth, innerHeight); labelRenderer.setSize(innerWidth, innerHeight);
 });
 const timer = new THREE.Timer();
 const tmpV = new THREE.Vector3();
 let cardboard = null, questXR = null, osUI = null;
 function loop() {
-  timer.update(); const dt = Math.min(timer.getDelta(), 0.05);
+  timer.update(); const rdt = Math.min(timer.getDelta(), 0.5), dt = Math.min(rdt, 0.05);
   if (osUI && !osUI.hidden) return;   // Installation läuft im Vollbild – 3D-Szene pausieren
   for (let i = tweens.length - 1; i >= 0; i--) {
     const tw = tweens[i]; tw.t += dt; const k = Math.min(1, tw.t / tw.dur); tw.update(k);
@@ -1423,11 +1619,12 @@ function loop() {
     if (partById.gpu.slot) partById.gpu.obj.userData.fans.forEach(f => f.rotation.z += dt * 8);
   }
   if (player.kind && player.playing && !player.stopped) {
-    player.t += dt * player.speed;
+    player.t += rdt * player.speed;   // Echtzeit: läuft auch auf langsamen Geräten im richtigen Tempo
     const f = player.frames[player.i];
     if (f && player.t > (wantSetup ? 0.6 : f.dur)) nextFrame();
   }
   flow.update(dt);
+  applyViewShift(rdt);
   if (selBox.visible && selBox.userData.id) {
     const bx = new THREE.Box3(); pickParts.filter(m => m.userData.id === selBox.userData.id && (!selBox.userData.installed || partById[m.userData.part].slot)).forEach(m => bx.expandByObject(m));
     if (!bx.isEmpty()) selBox.box.copy(bx).expandByScalar(0.15);
@@ -1486,7 +1683,7 @@ function startCustomBuild(c) {
   ];
   const def = {
     id: 'custom', local: true, level: 1, title: 'Aufbau: ' + c.title,
-    story: `Baue deine Konfiguration auf: ${c.cpu}, ${c.ram} × 16 GB DDR5 (im Modell), ${c.nvme} NVMe-SSD${c.gpu ? ', Grafikkarte (' + c.gpuName + ')' : ', ohne Grafikkarte'}. Teile, die nicht gebraucht werden, bleiben auf der Ablage.`,
+    story: `Baue deine Konfiguration auf: ${c.cpu}, ${c.ram} RAM-Module (im 3D-Modell sind es immer 16-GB-Module, auch wenn du kleinere gewählt hast), ${c.nvme} NVMe-SSD${c.gpu ? ', Grafikkarte (' + c.gpuName + ')' : ', ohne Grafikkarte'}. Teile, die nicht gebraucht werden, bleiben auf der Ablage.`,
     layout: Object.fromEntries(Object.keys(DEFAULT_LAYOUT).map(k => [k, null])), cpu: c.cpu, faults: {},
     tasks, hints: ['Reihenfolge: CPU → Kühler → RAM → SSD → Kühlkörper → (Grafikkarte) → Batterie → Stromstecker.'],
     solution: 'Alle Teile in die vorgesehenen Steckplätze einbauen, Strom zuletzt anschließen und den PC starten.',
@@ -1513,6 +1710,7 @@ const osInstall = createOsInstall({
   onInstalled: ({ os, diskId, name, label }) => { diskInfo[diskId] = { name: `${name} (${label})`, os: true }; refresh(); },
   toast,
   submit: (d) => isOnline() && currentUser() ? api('osinstall/submit', d) : Promise.resolve({ offline: true }),
+  onBios: (orderId) => { osReturn = orderId; toast('Neustart – Entf wird gedrückt. Nach „Save & Exit“ startet das Setup wieder.', 'info'); requestSetup(true); },
 });
 osUI = document.getElementById('osui');
 $('#btn-os').onclick = () => { if (IS_B550) return toast(B760_ONLY, 'warn'); if (powered) return toast('Erst den PC ausschalten – die Installation startet vom USB-Stick.', 'warn'); if (!state().ram.length || !S.socket.occupant) return toast('Der PC ist nicht vollständig bestückt (CPU, RAM).', 'warn'); osInstall.open(); };
@@ -1525,7 +1723,7 @@ $('#btn-case').onclick = () => {
 // Handbuch: lokale PDF (Docker), sonst das offizielle Handbuch bei GIGABYTE
 const MANUAL_WEB = 'https://download.gigabyte.com/FileList/Manual/mb_manual_b760-ds3h-wifi6e-gen5_1002_e.pdf';
 let manualUrl = IS_B550 ? 'https://download.gigabyte.com/FileList/Manual/mb_manual_b550-gaming-x-v2_e_1301.pdf' : MANUAL_WEB;
-fetch(BD.manual, { method: 'HEAD' }).then(r => { if (r.ok && (r.headers.get('content-type') || '').includes('pdf')) manualUrl = BD.manual; }).catch(() => { });
+manualUrl = BD.manual;   // Handbücher liegen im Image (Ordner handbuch/)
 $('#btn-manual').onclick = () => window.open(manualUrl, '_blank', 'noopener');
 {
   const b = document.createElement('button'); b.id = 'btn-board'; b.title = 'Board wechseln: B760 DS3H GEN5 (Intel) oder B550 GAMING X V2 (AMD)';
@@ -1626,7 +1824,7 @@ document.addEventListener('mb3d-user', applyLocks);
 setInterval(applyLocks, 5000);
 const taskBoard = createTasks({
   getState: () => ({ ram: Object.keys(S).filter(k => k.startsWith('dimm') && S[k].occupant), cpu: !!S.socket.occupant, cmos }),
-  api, isOnline, currentUser, toast, esc,
+  api, isOnline, currentUser, toast, esc, go: goTo,
 });
 taskBoard.load(); window.__tasks = taskBoard;
 applyLocks();
@@ -1659,4 +1857,4 @@ initI18n();
   addEventListener('offline', () => { status(); toast('Offline – die App läuft weiter. Anmelden, Bestenliste und Ergebnisse speichern gehen erst wieder mit Netz.', 'warn'); });
   status();
 }
-window.__app = { renderer, get xrHands() { return questXR.hands; }, questXR, ar, cardboard, konfig, caseObj, boardFly, screwM2, setCaseMode, get caseMode() { return caseMode; }, get cmos() { return cmos; }, bios, requestSetup, openDetail, parts: partById, slots: S, select, toggle, powerOn, camera, controls, startScenario, SCENARIOS, player, flow, faults, state };
+window.__app = { showTargets, placeInto, get target() { return target; }, goTo, renderCaseGuide, renderer, get xrHands() { return questXR.hands; }, questXR, ar, cardboard, konfig, caseObj, boardFly, screwM2, setCaseMode, get caseMode() { return caseMode; }, get cmos() { return cmos; }, bios, requestSetup, openDetail, parts: partById, slots: S, select, toggle, powerOn, camera, controls, startScenario, SCENARIOS, player, flow, faults, state };

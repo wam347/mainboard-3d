@@ -28,7 +28,7 @@
   <div class="vignette"></div>
 
   <header class="top glass">
-    <div class="status"><span class="status-led" id="power-led"></span><span id="system-status-text">SYSTEM AUS</span></div>
+    <div class="status" id="status-box" title="Start-Fenster einblenden"><span class="status-led" id="power-led"></span><span id="system-status-text">SYSTEM AUS</span></div>
     <h1>GIGABYTE B760 DS3H GEN5</h1>
     <p>Bauteile anklicken, herausziehen, einsetzen · Start-Ablauf und Datenwege beobachten</p>
     <div id="account"></div>
@@ -90,12 +90,12 @@
       </div>
       <button class="close-btn" id="btn-close" title="Schließen (Esc)">✕</button>
     </div>
+    <div id="inspector-actions"></div>
     <div class="insp-body">
       <p id="inspector-desc"></p>
       <div id="inspector-extra"></div>
       <div id="specs-grid"></div>
       <p id="inspector-tip" class="tip" hidden></p>
-      <div id="inspector-actions"></div>
     </div>
   </aside>
 
@@ -116,7 +116,8 @@
       <select id="seq-speed" title="Tempo">
         <option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option>
       </select>
-      <button id="seq-close" class="seq-close" title="Beenden">✕ Beenden</button>
+      <button id="seq-off" class="seq-close" title="PC ausschalten">⏻ Ausschalten</button>
+      <button id="seq-close" class="seq-close" title="Fenster ausblenden">✕</button>
     </div>
   </section>
 

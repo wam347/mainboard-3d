@@ -188,7 +188,7 @@ li.err .ico { background: #7f1d1d; color: #f87171; }
 .tray-label { font-size: 11px; letter-spacing: .2em; color: #64748b; font-weight: 700; pointer-events: none; }
 
 /* Toast */
-.toast { position: fixed; top: 76px; left: 50%; transform: translate(-50%, -10px); z-index: 30; padding: 10px 16px; border-radius: 10px; font-size: 14px;
+.toast { position: fixed; top: calc(var(--hdr, 64px) + 14px); left: 50%; transform: translate(-50%, -10px); z-index: 1000; padding: 10px 16px; border-radius: 10px; font-size: 14px;
   background: #0f172a; border: 1px solid var(--border); opacity: 0; pointer-events: none; transition: .3s; max-width: 560px; text-align: center; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 .toast.warn { border-color: #facc15aa; color: #fef08a; }
@@ -767,3 +767,43 @@ body.board-b550 .dbg-row i { display: none; }
 body.board-b550 #btn-case, body.board-b550 #btn-os, body.board-b550 #btn-konfig { opacity: .45; }
 #btn-board { font-weight: 700; }
 .d-b550 { margin: 8px 0; }
+#status-box { cursor: pointer; }
+.kf-copy { margin-left: 8px; font-size: 12px; color: var(--text2); } .kf-copy button { margin-left: 4px; }
+
+/* Klick-und-Ziel: Steckplatz-Markierungen */
+.slot-target { pointer-events: auto; cursor: pointer; font: 700 12px/1 system-ui, sans-serif; padding: 5px 9px; border-radius: 999px; border: 1px solid #38bdf8; background: rgba(8, 47, 73, .92); color: #e0f2fe; white-space: nowrap; transform: translateY(-14px); box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+.slot-target.best { border-color: #22c55e; background: rgba(5, 46, 22, .94); color: #dcfce7; animation: tgtPulse 1.4s ease-in-out infinite; }
+.slot-target.bad { border-color: #ef4444; background: rgba(69, 10, 10, .9); color: #fecaca; opacity: .85; }
+.slot-target:hover { filter: brightness(1.25); }
+@keyframes tgtPulse { 50% { box-shadow: 0 0 0 6px rgba(34,197,94,.25); } }
+body.ui-touch .slot-target { font-size: 14px; padding: 8px 12px; }
+
+/* Aktionen immer sichtbar oben im Info-Fenster */
+#inspector #inspector-actions { margin: 4px 0 8px; padding: 0 18px; flex: 0 0 auto; max-height: 40%; overflow-y: auto; }
+#inspector #inspector-actions:empty { display: none; }
+#inspector .act-btn.more { opacity: .9; }
+#inspector-actions .act-btn.more { order: 2; }
+
+/* Rechte Leiste: Menü-Knopf bleibt oben, Ausblenden zeigt, dass man scrollen kann */
+body.ui-compact .controls > [data-toggle="side"] { position: sticky; top: -4px; z-index: 2; background: #101826; }
+body.ui-compact .controls.more-down { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 46px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 46px), transparent); }
+body.ui-compact .controls.more-up.more-down { -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 46px), transparent); }
+.ctl-more { display: none; }
+body.ui-compact .ctl-more { display: block; position: fixed; right: 10px; width: 72px; bottom: 12px; z-index: 11; text-align: center; font-size: 11px; color: #cbd5e1; pointer-events: none; text-shadow: 0 1px 3px #000; }
+body.ui-compact .ctl-more[hidden] { display: none; }
+
+/* Gehäuse-Modus: Führung */
+#case-guide { position: fixed; top: calc(var(--hdr, 64px) + 12px); left: 50%; transform: translateX(-50%); z-index: 13; display: flex; align-items: center; gap: 10px; padding: 9px 12px; max-width: min(760px, calc(100vw - 32px)); border-left: 4px solid #facc15; font-size: 14px; }
+#case-guide.done { border-left-color: #22c55e; }
+#case-guide .cg-k { font-weight: 800; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #facc15; white-space: nowrap; }
+#case-guide.done .cg-k { color: #22c55e; }
+#case-guide .cg-t { flex: 1; }
+#case-guide .cg-b { white-space: nowrap; padding: 6px 10px; border-radius: 8px; border: 1px solid #facc15; background: rgba(250,204,21,.12); color: #fef9c3; font-weight: 700; cursor: pointer; }
+body.ui-compact #case-guide { left: 10px; right: 92px; transform: none; max-width: none; top: auto; bottom: 64px; }
+.tk-go { margin-left: auto; align-self: center; flex: 0 0 auto; padding: 4px 8px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #e2e8f0; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.tk-go:hover { border-color: #38bdf8; }
+.close-btn { width: 30px; min-width: 30px; padding: 0; display: inline-grid; place-items: center; }
+#auth .modal-box { position: relative; }
+#auth-close { position: absolute; top: 12px; right: 12px; }
+.op-box { max-height: calc(100dvh - 32px); }
+.os-proto { overflow: auto; align-items: start; }

@@ -123,7 +123,7 @@ export function createPsuBench({ toast, getLoad }) {
         <div class="pb-dial">${[['off', 'OFF'], ['dc', 'V⎓ 20 V'], ['ac', 'V~ 200 V'], ['ohm', 'Ω 2 kΩ']].map(([k, t]) => `<button data-mode="${k}" class="${st.mode === k ? 'on' : ''}">${t}</button>`).join('')}</div>
         <div class="pb-probes"><button data-p="black" class="${st.next === 'black' ? 'on' : ''}">⚫ schwarz (COM)</button><button data-p="red" class="${st.next === 'red' ? 'on' : ''}">🔴 rot (V/Ω)</button><button data-p="clear">Spitzen weg</button></div>
         <table class="pb-tol"><tr><th>Spannung</th><th>Soll</th><th>Toleranz (ATX)</th></tr>
-          ${['12v', '5v', '3v3', '5vsb', '-12v'].map(k => `<tr><td><i style="background:${WIRE[k]}"></i>${RAIL[k]}</td><td>${de(NOM[k], NOM[k] % 1 ? 1 : 0)} V</td><td>±${TOL[k] * 100} % (${de(Math.abs(NOM[k]) * (1 - TOL[k]))}–${de(Math.abs(NOM[k]) * (1 + TOL[k]))} V)</td></tr>`).join('')}
+          ${['12v', '5v', '3v3', '5vsb', '-12v'].map(k => `<tr><td><i style="background:${WIRE[k]}"></i>${RAIL[k]}</td><td>${de(NOM[k], NOM[k] % 1 ? 1 : 0)} V</td><td>±${TOL[k] * 100} % (${NOM[k] < 0 ? `−${de(Math.abs(NOM[k]) * (1 - TOL[k]))} bis −${de(Math.abs(NOM[k]) * (1 + TOL[k]))}` : `${de(NOM[k] * (1 - TOL[k]))}–${de(NOM[k] * (1 + TOL[k]))}`} V)</td></tr>`).join('')}
           <tr><td><i style="background:${WIRE.pg}"></i>PWR_OK</td><td>ca. 5 V</td><td>100–500 ms nach dem Einschalten</td></tr></table>
       </div></div>`;
   }

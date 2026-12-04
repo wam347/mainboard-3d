@@ -31,7 +31,7 @@ const validUser = (n) => /^[a-z_][a-z0-9_-]{0,31}$/.test(n);
 const ip2n = (ip) => { const p = String(ip).trim().split('.'); if (p.length !== 4 || p.some(x => !/^\d{1,3}$/.test(x) || +x > 255)) return null; return p.reduce((a, x) => a * 256 + +x, 0); };
 const sameNet = (a, b, pre) => { const x = ip2n(a), y = ip2n(b); if (x == null || y == null) return false; const m = pre ? 2 ** 32 - 2 ** (32 - pre) : 0; return Math.floor(x / 2 ** (32 - pre)) === Math.floor(y / 2 ** (32 - pre)) || (m === 0); };
 
-export function createOsInstall({ getEnv, onInstalled, toast, submit }) {
+export function createOsInstall({ getEnv, onInstalled, toast, submit, onBios }) {
   let st = null;
   const ui = document.createElement('div'); ui.id = 'osui'; ui.hidden = true; document.body.appendChild(ui);
 
@@ -56,6 +56,7 @@ export function createOsInstall({ getEnv, onInstalled, toast, submit }) {
   function back() { if (st.step > 0) { st.step--; render(); } }
   function close() { ui.hidden = true; ui.innerHTML = ''; st = null; }
 
+  function openOrder(id) { open(); ui.querySelector(`[data-o="${id}"]`)?.click(); }
   function open() {
     ui.hidden = false;
     const env = getEnv();
@@ -67,6 +68,7 @@ export function createOsInstall({ getEnv, onInstalled, toast, submit }) {
     ui.querySelectorAll('[data-o]').forEach(b => b.onclick = () => {
       const o = OS_ORDERS.find(x => x.id === b.dataset.o);
       if (o.target === 'pc' && !env.disks.length) return toast('In diesem PC steckt keine SSD – erst eine NVMe-SSD einbauen.', 'warn');
+      if (o.target === 'vm' && !env.vtx && onBios) { if (confirm('VirtualBox meldet: „VT-x is disabled in the BIOS“.\n\nJetzt neu starten und im BIOS-Setup die Virtualisierung einschalten?\n(Settings → Miscellaneous → Intel Virtualization Technology)')) { close(); onBios(o.id); } return; }
       if (o.target === 'vm' && !env.vtx) return toast('VirtualBox: „VT-x is disabled in the BIOS“ – erst im BIOS (Settings → Miscellaneous → Intel Virtualization Technology) die Virtualisierung aktivieren.', 'warn');
       st = fresh({ ...o, target: o.target }); st.env.target = o.target; render();
     });
@@ -138,8 +140,8 @@ export function createOsInstall({ getEnv, onInstalled, toast, submit }) {
     st.reqOk = req.every(r => r[1]);
     if (!st.reqOk) return frameWin('Windows 11-Setup', `<h3>Dieser PC kann Windows 11 nicht ausführen</h3><p>Dieser PC erfüllt nicht die Mindestsystemanforderungen für die Installation dieser Windows-Version.</p>
       <ul class="ow-req">${req.map(([n, ok]) => `<li class="${ok ? 'ok' : 'no'}">${ok ? '✓' : '✕'} ${n}</li>`).join('')}</ul>
-      <p class="os-p">${vm ? 'Ändere die VM-Einstellungen (EFI, TPM 2.0, Secure Boot, RAM, Festplatte).' : 'Öffne das BIOS-Setup (Entf beim Start): Settings → Intel PTT und Secure Boot aktivieren, CSM aus.'}</p>`,
-      `<button class="ow-btn" data-close>Setup beenden</button>`);
+      <p class="os-p">${vm ? 'Ändere die VM-Einstellungen (EFI, TPM 2.0, Secure Boot, RAM, Festplatte).' : 'Im BIOS-Setup (Entf beim Start): <b>Settings → Miscellaneous → Intel Platform Trust Technology (PTT)</b> auf Enabled, im Reiter <b>Boot</b> CSM Support auf Disabled und Secure Boot auf Enabled.'}</p>`,
+      `${vm || !onBios ? '' : '<button class="ow-btn pri" data-bios>⚙ Neu starten ins BIOS-Setup</button>'}<button class="ow-btn" data-close>Setup beenden</button>`);
     return frameWin('Windows 11-Setup', `<h3>Systemanforderungen geprüft</h3><ul class="ow-req">${req.map(([n]) => `<li class="ok">✓ ${n}</li>`).join('')}</ul>`);
   };
   S['w-req'].bind = () => ({ next: () => { L('Systemanforderungen erfüllt (TPM 2.0, Secure Boot, UEFI)'); return true; } });
@@ -435,6 +437,7 @@ export function createOsInstall({ getEnv, onInstalled, toast, submit }) {
     const k = cur(); ui.innerHTML = S[k]();
     const h = S[k].bind ? S[k].bind() : {};
     ui.querySelectorAll('[data-close]').forEach(b => b.onclick = () => { if (k !== 'proto' && !st.done && !confirm('Installation abbrechen?')) return; close(); });
+    ui.querySelectorAll('[data-bios]').forEach(b => b.onclick = () => { const id = st.order.id; close(); onBios?.(id); });
     ui.querySelectorAll('[data-back]').forEach(b => b.onclick = back);
     ui.querySelectorAll('[data-next]').forEach(b => b.onclick = () => { if (h?.next && h.next() === false) return; if (h?.next && h.next !== undefined) { /* ok */ } next(); });
   }
@@ -443,7 +446,7 @@ export function createOsInstall({ getEnv, onInstalled, toast, submit }) {
     const tick = () => { if (!st || !$(bar)) return; p += 9 + Math.random() * 14; if (p >= 100) { $(ids[i]).textContent = '✓'; i++; p = 0; } else $(ids[i]).textContent = Math.round(p) + ' %'; $(bar).style.width = Math.round((i * 100 + p) / ids.length) + '%'; if (i < ids.length) setTimeout(tick, 160); else done(); };
     tick();
   }
-  return { open, close, get open_() { return !ui.hidden; } };
+  return { open, openOrder, close, get open_() { return !ui.hidden; } };
 }
 
 export function protoHTML(d) {

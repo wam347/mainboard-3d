@@ -249,6 +249,18 @@ Aufträge: **Kassen-PC für Marios Pizza** (Windows 11 auf diesem PC), **Bestell
 - **Installationsprotokoll:** wird automatisch aus allen Schritten erstellt, mit Prüfung gegen den Auftrag (Punkte), eigenen Bemerkungen, Druck/PDF und Abgabe an die Lehrkraft. In der Lehrer-Ansicht: Karte „💿 Installationsprotokolle“.
 - Nach einer Installation auf diesem PC bootet das Modell von der neuen SSD (Boot-Reihenfolge im BIOS).
 
+## Bedienung und Fehlerbehebungen nach dem Testbericht (v26)
+- **Klick-und-Ziel:** Bauteil auf der Ablage antippen → passende Steckplätze leuchten (grün = empfohlen, blau = möglich, rot = passt gerade nicht) → Steckplatz antippen. Das Info-Fenster zeigt, wohin „⬇ Einsetzen“ steckt (z. B. „RAM 3 → DDR5_B2“), RAM wird nach Handbuch zuerst in A2/B2 gesteckt.
+- Info-Fenster: Aktionen stehen oben, das 3D-Bild rückt nach links, damit die Ablage sichtbar bleibt.
+- Start-Ablauf: „✕“ blendet nur das Fenster aus (Klick auf den Status oben holt es zurück), „⏻ Ausschalten“ schaltet aus. „Entf: BIOS-Setup öffnen“ ist anklickbar. Der Ablauf läuft in Echtzeit (auch nach F10 → Yes).
+- „⬇ Einbauen“ ist in Szenarien gesperrt. Gehäuse-Modus: Stromstecker werden beim Verlassen wieder angesteckt; außerhalb von Szenarien zeigt „👉 Nächster Schritt“ die Reihenfolge.
+- Sprung-Knöpfe „→“ bei den Aufträgen (Lernpfad) und Szenario-Aufgaben; im Windows-Setup „⚙ Neu starten ins BIOS-Setup“ mit Rückkehr ins Setup.
+- Kleinere Korrekturen: Hinweis PTT/CSM/Secure Boot, −12-V-Toleranz, DDR5-Werte im Start-Ablauf, System Time im BIOS, XMP-Zeile, Quiz-Anmeldelink, Konfigurator-Kopieren ohne Popup, Hinweise über Vollbild-Fenstern, Scroll-Hinweis an der rechten Leiste, Start-Fenster neben der Seitenleiste.
+
+## Anmeldeschutz (v25)
+- Früher zählte der Server jede Anmeldung pro IP-Adresse (max. 15 in 5 Minuten). Hinter dem Reverse Proxy bzw. im Schulnetz haben aber alle Schüler dieselbe IP – deshalb kam bei vielen Anmeldungen „Zu viele Versuche“.
+- Jetzt zählen nur **falsche** Passwörter: höchstens 8 pro Schülername in 5 Minuten (nur dieser Name wird gesperrt), 5 pro Lehrerkonto, und als Notbremse 150 Fehlversuche pro IP. Richtige Anmeldungen und Registrierungen sind unbegrenzt.
+
 ## Offline-Betrieb und zweiter M.2-Kühler (v24)
 - **Offline:** Beim ersten Aufruf über https speichert der Browser die ganze App (ca. 4 MB, Service Worker). Danach laufen Bauen, Start-Ablauf, Datenfluss, Lexikon, Werkbank und beide Boards auch ohne Netz – auch als App vom iPad-Homebildschirm. Der Knopf „📥 Offline“ zeigt den Stand und speichert auf Wunsch zusätzlich die Handbücher (ca. 30 MB). Anmelden, Bestenliste, Aufträge und Ergebnisse brauchen weiter den Server.
 - Updates: Ändert sich eine Datei auf dem Server, lädt der Service Worker die neue Version automatisch nach (Hinweis „neu laden“).

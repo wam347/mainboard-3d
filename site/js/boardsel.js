@@ -20,4 +20,4 @@ export function switchBoard(id) {
   const u = new URL(location.href); u.searchParams.set('board', id); u.hash = ''; location.href = u.toString();
 }
 // Funktionen, die es nur für das B760 gibt
-export const B760_ONLY = 'Diese Funktion gibt es nur für das B760 DS3H GEN5. Wechsle oben mit „🔁 Board“ zurück zum B760.';
+export const B760_ONLY = 'Diese Funktion gibt es nur für das B760 DS3H GEN5. Wechsle mit dem Knopf „🔁 Board“ in der Leiste zurück zum B760.';

@@ -44,7 +44,7 @@ function tabs(x, p) {
       { label: 'CPU Base Clock (BCLK)', info: '100.00 MHz', help: 'Grundtakt, aus dem CPU-, Speicher- und PCIe-Takt abgeleitet werden. Nicht verändern!' },
       { label: 'CPU Clock Ratio', info: 'Auto', help: 'Multiplikator der CPU. Bei K-Modellen frei einstellbar (Übertakten). „Auto“ lässt den Turbo automatisch arbeiten.' },
       { h: 'Arbeitsspeicher' },
-      { key: 'xmp', label: 'Extreme Memory Profile (X.M.P.)', opts: [{ v: false, l: 'Disabled' }, { v: true, l: `Profile1 (DDR5-${KIT_MT} 36-36-36-76 1.35V)` }],
+      { key: 'xmp', label: 'Extreme Memory Profile (X.M.P.)', opts: [{ v: false, l: 'Disabled' }, { v: true, l: `Profile1 (DDR5-${KIT_MT} 36-36-36-76 1.35V)`, s: `Profile1 (DDR5-${KIT_MT})` }],
         help: `XMP ist ein Profil im SPD-Chip des RAM-Moduls. Es enthält höheren Takt, Timings und Spannung, die der Hersteller getestet hat.\n\nOhne XMP läuft DDR5 nur mit dem Standardtakt ${JEDEC_MT} MT/s – auch wenn das Kit für ${KIT_MT} MT/s gekauft wurde.` },
       { key: 'memFreq', label: 'System Memory Multiplier', opts: [{ v: 'auto', l: 'Auto' }, ...['4800', '5200', '5600', '6000', '6400', '7200'].map(v => ({ v, l: 'DDR5-' + v }))],
         help: 'Speichertakt von Hand einstellen. „Auto“ nimmt den Standardtakt oder – mit XMP – den Wert aus dem Profil.\n\nZu hoher Takt = Speichertraining schlägt fehl → PC piept und startet nicht. Dann hilft nur noch Clear CMOS.' },
@@ -105,7 +105,7 @@ export function createBios({ onClose, onEvent }) {
     if (it.info !== undefined) return it.info;
     if (it.bootIdx !== undefined) { const id = order()[it.bootIdx]; return x.devs.find(d => d.id === id)?.name || '–'; }
     if (it.value) return it.value();
-    if (it.opts) return it.opts.find(o => o.v === p[it.key])?.l ?? String(p[it.key]);
+    if (it.opts) { const o = it.opts.find(o => o.v === p[it.key]); return o ? (o.s ?? o.l) : String(p[it.key]); }
     return '';
   }
   function setOpt(it, v) {
@@ -166,7 +166,7 @@ export function createBios({ onClose, onEvent }) {
           const i = s.indexOf(it), lk = it.lock && it.lock();
           const ch = it.key && orig[it.key] !== undefined && orig[it.key] !== p[it.key];
           return `<div class="b-row ${i === row ? 'on' : ''} ${it.info !== undefined ? 'ro' : ''} ${lk ? 'lk' : ''} ${it.act ? 'act' : ''}" data-r="${i}">
-            <span class="b-l">${it.act && !it.value ? '▸ ' : ''}${esc(it.label)}</span><span class="b-v ${ch ? 'ch' : ''}">${esc(value(it))}</span></div>`;
+            <span class="b-l">${it.act && !it.value ? '▸ ' : ''}${esc(it.label)}</span><span class="b-v ${ch ? 'ch' : ''}" ${it.label === 'System Time' ? 'data-systime' : ''}>${esc(value(it))}</span></div>`;
         }).join('')}</div>
         <aside class="b-help">
           <h4>${esc(cur?.label || '')}</h4>
@@ -197,6 +197,8 @@ export function createBios({ onClose, onEvent }) {
     const secs = Math.floor((Date.now() - t0) / 1000);
     x.secs = secs % 60; x.jit = Math.round(Math.random() * 30 - 15); x.uptime = Math.floor(secs / 60);
     el.textContent = p.dateOk ? new Date().toLocaleTimeString('de-DE') : `00:0${Math.min(9, x.uptime)}:${String(x.secs).padStart(2, '0')}`;
+    x.time = new Date().toLocaleTimeString('en-GB');
+    const tc = root.querySelector('[data-systime]'); if (tc) tc.textContent = p.dateOk ? x.time : `00:0${Math.min(9, x.uptime)}:${String(x.secs).padStart(2, '0')}`;
   }
   function enter() {
     const it = sel()[row]; if (!it) return;

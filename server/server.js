@@ -116,13 +116,19 @@ const NAME_RE = /^[A-Za-zÄÖÜäöüßÀ-ÖØ-öø-ÿ' -]{2,30}$/;
 function cleanFirst(s) { s = String(s || '').trim().replace(/\s+/g, ' '); if (!NAME_RE.test(s)) return null; return s.charAt(0).toUpperCase() + s.slice(1); }
 function cleanLast(s) { s = String(s || '').trim().replace(/\.$/, ''); if (!/^[A-Za-zÄÖÜäöüß]{1,2}$/.test(s)) return null; return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase(); }
 
-// Einfacher Schutz gegen Passwort-Raten
-const tries = new Map();
-function limited(ip) {
-  const t = now(), arr = (tries.get(ip) || []).filter(x => t - x < 5 * 60e3);
-  arr.push(t); tries.set(ip, arr);
-  return arr.length > 15;
+// Schutz gegen Passwort-Raten: gezählt werden nur FEHLVERSUCHE, und zwar je Name (Konto) und großzügig je IP.
+// (Früher zählte jede Anmeldung je IP – hinter Reverse Proxy oder Schul-NAT haben aber alle Schüler dieselbe IP.)
+const fails = new Map();
+const FAIL_WIN = 5 * 60e3, MAX_PER_NAME = 8, MAX_PER_IP = 150;
+function failCount(key) { const t = now(), arr = (fails.get(key) || []).filter(x => t - x < FAIL_WIN); if (arr.length) fails.set(key, arr); else fails.delete(key); return arr.length; }
+function noteFail(...keys) { const t = now(); for (const k of keys) fails.set(k, [...(fails.get(k) || []), t]); }
+function blocked(req, nameKey) {
+  if (failCount('ip:' + req.socket.remoteAddress) >= MAX_PER_IP) return 'Zu viele falsche Anmeldungen von diesem Netzwerk. Bitte warte ein paar Minuten.';
+  if (nameKey && failCount(nameKey) >= MAX_PER_NAME) return 'Zu viele falsche Passwörter für diesen Namen. Warte 5 Minuten oder lass dein Passwort von der Lehrkraft zurücksetzen.';
+  return null;
 }
+const nameKey = (classId, first, last) => `n:${classId}:${String(first || '').toLowerCase()}:${String(last || '').toLowerCase()}`;
+setInterval(() => { for (const k of fails.keys()) failCount(k); }, 10 * 60e3).unref();
 
 // ---------------------------------------------------------------- HTTP
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8', '.pdf': 'application/pdf' };
@@ -233,9 +239,9 @@ route('GET', '/api/classes', (req, res) => send(res, 200, qa('SELECT id, name, y
 route('GET', '/api/years', (req, res) => send(res, 200, qa('SELECT DISTINCT year FROM classes ORDER BY year DESC').map(r => r.year)));
 
 route('POST', '/api/register', async (req, res, b) => {
-  if (limited(req.socket.remoteAddress)) return err(res, 429, 'Zu viele Versuche. Bitte warte ein paar Minuten.');
+  { const bl = blocked(req); if (bl) return err(res, 429, bl); }
   const cls = q1('SELECT * FROM classes WHERE code = ? AND active = 1', String(b.code || '').trim().toUpperCase());
-  if (!cls) return err(res, 400, 'Der Klassencode stimmt nicht. Frag deine Lehrkraft.');
+  if (!cls) { noteFail('ip:' + req.socket.remoteAddress); return err(res, 400, 'Der Klassencode stimmt nicht. Frag deine Lehrkraft.'); }
   const first = cleanFirst(b.first), last = cleanLast(b.last);
   if (!first) return err(res, 400, 'Bitte gib deinen Vornamen ein (nur Buchstaben).');
   if (!last) return err(res, 400, 'Bitte gib den ersten Buchstaben deines Nachnamens ein.');
@@ -253,10 +259,11 @@ route('GET', '/api/register/check', (req, res, b, q) => {
   send(res, 200, { classOk: true, cls: cls.name, year: cls.year, exists: !!(first && last && findStudent(cls.id, first, last)) });
 });
 route('POST', '/api/login', async (req, res, b) => {
-  if (limited(req.socket.remoteAddress)) return err(res, 429, 'Zu viele Versuche. Bitte warte ein paar Minuten.');
-  const first = cleanFirst(b.first), last = cleanLast(b.last);
+  const first = cleanFirst(b.first), last = cleanLast(b.last), key = nameKey(+b.classId, first, last);
+  { const bl = blocked(req, key); if (bl) return err(res, 429, bl); }
   const u = first && last && findStudent(+b.classId, first, last);
-  if (!u || !checkPw(String(b.password || ''), u.pw)) return err(res, 401, 'Name, Klasse oder Passwort stimmen nicht.');
+  if (!u || !checkPw(String(b.password || ''), u.pw)) { noteFail('ip:' + req.socket.remoteAddress, ...(u ? [key] : [])); return err(res, 401, 'Name, Klasse oder Passwort stimmen nicht.'); }
+  fails.delete(key);
   run('UPDATE users SET last_login = ? WHERE id = ?', now(), u.id);
   send(res, 200, { ok: true }, { 'Set-Cookie': makeSession(res, 'student', u.id) });
 });
@@ -274,12 +281,12 @@ route('GET', '/api/me', (req, res) => {
 // --- Gemeinsam an einem PC (Partner im selben Browser)
 route('POST', '/api/partner/add', async (req, res, b) => {
   const u = currentUser(req); if (!u) return err(res, 401, 'nicht angemeldet');
-  if (limited(req.socket.remoteAddress)) return err(res, 429, 'Zu viele Versuche. Bitte warte ein paar Minuten.');
   const s = session(req, 'student'); const ids = JSON.parse(s.partners || '[]');
   if (ids.length >= 2) return err(res, 400, 'Höchstens 3 Personen an einem PC.');
-  const first = cleanFirst(b.first), last = cleanLast(b.last);
+  const first = cleanFirst(b.first), last = cleanLast(b.last), key = nameKey(u.class_id, first, last);
+  { const bl = blocked(req, key); if (bl) return err(res, 429, bl); }
   const p = first && last && findStudent(u.class_id, first, last);
-  if (!p || !checkPw(String(b.password || ''), p.pw)) return err(res, 401, 'Name oder Passwort stimmen nicht (Partner muss in derselben Klasse sein).');
+  if (!p || !checkPw(String(b.password || ''), p.pw)) return noteFail('ip:' + req.socket.remoteAddress, ...(p ? [key] : [])), err(res, 401, 'Name oder Passwort stimmen nicht (Partner muss in derselben Klasse sein).');
   if (p.id === u.id || ids.includes(p.id)) return err(res, 400, 'Ist schon angemeldet.');
   ids.push(p.id); run('UPDATE sessions SET partners = ? WHERE token = ?', JSON.stringify(ids), s.token);
   run('UPDATE users SET last_login = ? WHERE id = ?', now(), p.id);
@@ -671,9 +678,12 @@ const ownsStudent = (t, uid) => { const u = q1('SELECT class_id FROM users WHERE
 const inList = (ids) => ids.length ? ids.map(() => '?').join(',') : 'NULL';
 
 route('POST', '/api/admin/login', (req, res, b) => {
-  if (limited(req.socket.remoteAddress)) return err(res, 429, 'Zu viele Versuche. Bitte warte ein paar Minuten.');
+  const key = 't:' + String(b.username || 'admin').trim().toLowerCase();
+  if (failCount(key) >= 5) return err(res, 429, 'Zu viele falsche Passwörter für dieses Lehrerkonto. Bitte 5 Minuten warten.');
+  { const bl = blocked(req); if (bl) return err(res, 429, bl); }
   const t = q1('SELECT * FROM teachers WHERE username = ?', String(b.username || 'admin').trim());
-  if (!t || !checkPw(String(b.password || ''), t.pw)) return err(res, 401, 'Benutzername oder Passwort falsch.');
+  if (!t || !checkPw(String(b.password || ''), t.pw)) { noteFail(key, 'ip:' + req.socket.remoteAddress); return err(res, 401, 'Benutzername oder Passwort falsch.'); }
+  fails.delete(key);
   send(res, 200, { ok: true }, { 'Set-Cookie': makeSession(res, 'admin', t.id) });
 });
 route('POST', '/api/admin/logout', (req, res) => { const t = cookies(req).mb3d_admin; if (t) run('DELETE FROM sessions WHERE token = ?', t); send(res, 200, { ok: true }, { 'Set-Cookie': 'mb3d_admin=; Path=/; Max-Age=0' }); });

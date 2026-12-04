@@ -656,7 +656,7 @@ export const PAGES = [
     lead: 'Zwei ATX-Mainboards von GIGABYTE, zwei Plattformen: Intel mit LGA1700 und DDR5, AMD mit AM4 und DDR4. Vieles ist gleich – die Unterschiede zeigen, worauf man beim Planen achten muss.',
     manual: [[4, 'B760: Board-Layout'], [7, 'B760: Technische Daten']],
     sections: [
-      { h: 'Was kann ich in der App machen?', html: `<p>Oben in der Leiste wechselst du mit <b>„🔁 Board“</b> zwischen dem <b>B760 DS3H GEN5</b> und dem <b>B550 GAMING X V2</b>. Beim B550 kannst du alle Bauteile anklicken, CPU, RAM, SSD und Grafikkarte ein- und ausbauen, den PC starten und den Datenfluss beobachten.</p>
+      { h: 'Was kann ich in der App machen?', html: `<p>Mit dem Knopf <b>„🔁 Board“</b> in der Leiste wechselst du zwischen dem <b>B760 DS3H GEN5</b> und dem <b>B550 GAMING X V2</b>. Beim B550 kannst du alle Bauteile anklicken, CPU, RAM, SSD und Grafikkarte ein- und ausbauen, den PC starten und den Datenfluss beobachten.</p>
         <p>Szenarien, BIOS-Simulation, Konfigurator, Gehäuse-Modus und Installation gibt es nur beim B760.</p>
         <p class="d-actions"><button class="d-btn" data-open="board:b760">🔁 B760 anzeigen</button> <button class="d-btn" data-open="board:b550">🔁 B550 anzeigen</button></p>` },
       { h: 'Gegenüberstellung', html: table(['Merkmal', 'B760 DS3H GEN5', 'B550 GAMING X V2'], [

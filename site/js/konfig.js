@@ -56,7 +56,7 @@ export function initKonfig({ api, getUser, toast, onBuild3D }) {
           <button data-v="submit" class="${view === 'submit' ? 'on' : ''}">3 · Abgeben</button>
         </div>
         ${view === 'parts' ? `<div class="kf-vars">Variante: ${VARS.map(v => `<button data-var="${v}" class="${st.active === v ? 'on' : ''}">${v}<small>${eur(evaluate(cat, st.variants[v], null).total)}</small></button>`).join('')}
-          <button id="kf-copy" title="Aktuelle Variante in eine andere kopieren">⧉ kopieren</button></div>` : ''}
+          <span class="kf-copy">⧉ kopieren nach ${VARS.filter(v => v !== st.active).map(v => `<button data-copy="${v}" title="Variante ${st.active} nach ${v} kopieren">${v}</button>`).join('')}</span></div>` : ''}
       </nav>
       <div class="kf-body">${view === 'parts' ? partsView(ev) : view === 'matrix' ? matrixView() : submitView()}</div>
       <footer class="kf-foot">${esc(cat.note || '')}</footer>
@@ -185,10 +185,9 @@ export function initKonfig({ api, getUser, toast, onBuild3D }) {
       render();
     });
     $('#kf-compat', root) && ($('#kf-compat', root).onchange = (e) => { showCompat = e.target.checked; render(); });
-    $('#kf-copy', root) && ($('#kf-copy', root).onclick = () => {
-      const to = prompt(`Variante ${st.active} kopieren nach (A, B oder C)?`, st.active === 'A' ? 'B' : 'A');
-      const t = (to || '').trim().toUpperCase(); if (!VARS.includes(t) || t === st.active) return;
-      st.variants[t] = { ...sel() }; st.active = t; save(); render(); toast(`Kopiert – du bearbeitest jetzt Variante ${t}.`, 'info');
+    root.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => {
+      const t = b.dataset.copy; if (!VARS.includes(t) || t === st.active) return;
+      st.variants[t] = { ...sel() }; st.active = t; save(); render(); toast(`Variante kopiert – du bearbeitest jetzt Variante ${t}.`, 'info');
     });
     $('#kf-3d', root) && ($('#kf-3d', root).onclick = () => {
       const s = sel(), ram = P[s.ram];

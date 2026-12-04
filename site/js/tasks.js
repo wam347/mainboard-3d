@@ -67,7 +67,7 @@ export const TASKS = [
 export const taskEvent = (type, d = {}) => document.dispatchEvent(new CustomEvent('mb3d-task', { detail: { type, ...d } }));
 
 /** Lernpfad-Steuerung: hört auf Ereignisse, merkt sich Erledigtes (Server oder lokal) und zeichnet die Liste */
-export function createTasks({ getState, api, isOnline, currentUser, toast, esc }) {
+export function createTasks({ getState, api, isOnline, currentUser, toast, esc, go}) {
   let done = new Set();
   const LS = 'mb3d-tasks';
   const loadLocal = () => { try { done = new Set(JSON.parse(localStorage.getItem(LS) || '[]')); } catch { done = new Set(); } };
@@ -94,6 +94,26 @@ export function createTasks({ getState, api, isOnline, currentUser, toast, esc }
   });
   document.addEventListener('mb3d-user', load);
 
+  // Sprungziel für einen Auftrag (Knopf „→“ neben dem Auftrag)
+  function goOf(t) {
+    const src = t.test ? String(t.test) : '';
+    const m = (re) => (src.match(re) || [])[1];
+    switch (t.on) {
+      case 'page': return ['page', m(/e\.page === '(\w+)'/) || 'board', '📖'];
+      case 'select': return ['select', m(/e\.id === '(\w+)'/), '🔍'];
+      case 'quiz': return ['quiz', m(/e\.topic === '(\w+)'/), '🧠'];
+      case 'scen': return ['scen', m(/e\.id === '(\w+)'/), '🛠'];
+      case 'route': return ['route', m(/e\.id === '(\w+)'/), '🔀'];
+      case 'bench': return ['bench', /eff/.test(src) ? 'eff' : /diag/.test(src) ? 'diag' : 'meter', '🔌'];
+      case 'boot': return ['boot', null, '⏻'];
+      case 'flow': return ['flow', null, '🔀'];
+      case 'bios-open': case 'bios-save': return ['bios', null, '⚙'];
+      case 'case-air': return ['case', null, '🖥'];
+      case 'os-done': case 'os-cmd': case 'os-submit': return ['os', null, '💿'];
+      case 'konfig': return ['konfig', null, '🧩'];
+      default: return null;
+    }
+  }
   function render() {
     const box = document.querySelector('#task-list'); if (!box) return;
     const n = TASKS.filter(t => done.has(t.id)).length;
@@ -104,8 +124,9 @@ export function createTasks({ getState, api, isOnline, currentUser, toast, esc }
       const lk = locked('stage', s.n), k = list.filter(t => done.has(t.id)).length;
       return `<details class="tk-stage ${lk ? 'locked' : ''}" ${lk ? `data-lock="${esc(lk.msg)}"` : ''} ${!lk && k < list.length ? 'open' : ''}>
         <summary><span class="tk-n">${s.n}</span><b>${esc(s.title)}</b><em>${k}/${list.length}</em></summary>
-        <ul>${list.map(t => `<li class="${done.has(t.id) ? 'ok' : ''}"><span class="tk-c">${done.has(t.id) ? '✓' : '○'}</span><div><b>${esc(t.title)}</b><small>${esc(t.text)}</small></div></li>`).join('')}</ul></details>`;
+        <ul>${list.map(t => `<li class="${done.has(t.id) ? 'ok' : ''}"><span class="tk-c">${done.has(t.id) ? '✓' : '○'}</span><div><b>${esc(t.title)}</b><small>${esc(t.text)}</small></div>${!done.has(t.id) && !lk && go && goOf(t) ? `<button class="tk-go" data-task="${t.id}" title="Direkt dorthin">${goOf(t)[2]} →</button>` : ''}</li>`).join('')}</ul></details>`;
     }).join('');
+    box.querySelectorAll('.tk-go').forEach(b => b.onclick = (e) => { e.preventDefault(); const t = TASKS.find(x => x.id === b.dataset.task); const g = goOf(t); if (g) go(g[0], g[1]); });
   }
   return { load, render, done: () => done };
 }

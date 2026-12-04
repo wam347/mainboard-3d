@@ -194,6 +194,7 @@ async function loadOfflineQuiz() {
   try { offlineQuiz = await (await fetch('data/quiz-offline.json')).json(); } catch { offlineQuiz = null; }
   return offlineQuiz;
 }
+export async function openQuizTopic(topic) { await openQuiz(); if (topic) startQuiz(topic); }
 async function openQuiz() {
   $('#quiz').hidden = false;
   const box = $('#quiz-body');
@@ -201,9 +202,10 @@ async function openQuiz() {
   if (online) topics = await api('quiz/topics');
   else { const off = await loadOfflineQuiz(); if (!off) { box.innerHTML = '<p class="q-info">Das Quiz braucht den Server (Docker-Version).</p>'; return; } topics = off.topics; }
   const best = stats?.quiz || {};
-  box.innerHTML = `<p class="q-info">${online ? (me ? `Jede richtige Antwort bringt Punkte für die Bestenliste. Es zählt dein <b>bestes Ergebnis je Thema</b>.` : 'Du spielst als Gast – <b>melde dich an</b>, damit deine Punkte zählen.') : 'Übungsmodus ohne Wertung.'}</p>
+  box.innerHTML = `<p class="q-info">${online ? (me ? `Jede richtige Antwort bringt Punkte für die Bestenliste. Es zählt dein <b>bestes Ergebnis je Thema</b>.` : 'Du spielst als Gast – <a href="#" class="q-login">melde dich an</a>, damit deine Punkte zählen.') : 'Übungsmodus ohne Wertung.'}</p>
     <div class="q-topics">${topics.map(t => `<button class="q-topic ${t.id === 'mix' ? 'mix' : ''} ${locked('topic', t.id) ? 'locked' : ''}" data-t="${t.id}" ${locked('topic', t.id) ? `data-lock="${esc(locked('topic', t.id).msg)}"` : ''}><b>${esc(t.name)}</b><span>${t.count} Fragen</span>${best[t.id] ? `<em>Bestes: ${best[t.id].best} / ${best[t.id].total}</em>` : ''}</button>`).join('')}</div>`;
   box.querySelectorAll('.q-topic').forEach(b => b.onclick = () => startQuiz(b.dataset.t));
+  box.querySelector('.q-login')?.addEventListener('click', (e) => { e.preventDefault(); $('#quiz').hidden = true; openAuth('login'); });
 }
 async function startQuiz(topic) {
   let r;
