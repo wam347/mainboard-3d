@@ -370,3 +370,21 @@ site/data/components.json  Texte und technische Daten der Bauteile
 - Bedienung: Knopf anschauen, bis sich der Ring füllt (1,6 s). Danach ist der Knopf gesperrt, bis man kurz wegschaut. So wird z. B. „Einschalten“ nicht gleich wieder zu „Ausschalten“.
 - Die Tafeln zeigen dieselben Knöpfe wie die normale Ansicht, aber nur Funktionen, die im 3D-Bild wirken. Lexikon, Quiz, Netzteil-Werkbank, Installation, Konfigurator und BIOS öffnen eigene Fenster und fehlen deshalb im Cardboard.
 - Hinweise (z. B. „Erst die CPU einsetzen“) erscheinen im Cardboard unter dem Fadenkreuz.
+
+## Ablage, Lüfter und Cardboard-Bewegung (v35)
+- Ablage (ESD-Matte):
+  - Die RAM-Module liegen 2 cm tiefer.
+  - Der 2. M.2-Kühler liegt zwischen dem 1. Kühler und dem RAM; beide Kühler sind 1 cm nach links gerückt.
+  - Die 24-Pin-Adern sind rechts um ein Drittel kürzer.
+- Gehäuse:
+  - Das PCIe-Kabel der Grafikkarte (hinter dem Träger verlegt) kommt aus der Tülle unter dem Frontlüfter heraus. Es läuft an der Kartenrückseite hoch, dann quer und von oben auf den Stecker – nicht mehr durch den Lüfter.
+  - Ausgebaute Lüfter liegen flach neben dem Gehäuse. Einbauen geht per Klick oder durch Hineinziehen auf den Platzhalter; dabei werden Front-Lüfter zu Zuluft, Heck- und Deckel-Lüfter zu Abluft. Ein Klick auf einen eingebauten Lüfter dreht die Luftrichtung um, ausbauen geht durch Herausziehen.
+- Cardboard:
+  - Startabstand 290 %.
+  - Die Tafeln stehen weiter hinten und höher, ihre Unterkante liegt immer über Gehäuse und Teilen.
+  - Neue Gehäuse-Tafel mit dem „Nächsten Schritt“, links hinter dem Gehäuse. Rechts steht die Bauteil-Tafel mit RAM, Chipsatz usw.
+  - Menü ohne Einschalten, Drehen und Ansicht, dafür „Bewegen“: links/rechts drehen, steiler/flacher, schieben, näher/weiter, Mitte.
+  - „Namen“ funktioniert jetzt auch im Cardboard (als 3D-Schilder).
+  - Der Fokusring hat eine sichtbare Spur und läuft bis zum Auslösen voll.
+  - Gehäuse-Teile wie Lüfter, Netzteil, Schrauben, Kabel und die Taster lassen sich jetzt auch per Blick anklicken.
+  - Die HTML-Hinweise sind im Cardboard ausgeblendet; die Einstellleiste unten ist flacher und ohne näher/weiter.

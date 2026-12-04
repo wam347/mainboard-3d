@@ -215,10 +215,17 @@ export function createCase(scene, deps) {
     const arrow = new THREE.Group(); grp.add(arrow);
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 4, 10), arrowMatIn); shaft.rotation.z = Math.PI / 2; shaft.position.x = 2.2; arrow.add(shaft);
     const head = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2, 14), arrowMatIn); head.rotation.z = -Math.PI / 2; head.position.x = 5; arrow.add(head);
-    const ghost = new THREE.Mesh(new THREE.BoxGeometry(2.4, 11.6, 11.6), new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.35 })); grp.add(ghost);
+    // Platzhalter bleibt am Einbauplatz, der Lüfter selbst liegt ausgebaut auf der Matte
+    const ghost = new THREE.Mesh(new THREE.BoxGeometry(2.4, 11.6, 11.6), new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.35 })); ghost.position.copy(d.pos); ghost.quaternion.copy(grp.quaternion); g.add(ghost);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(5.6, 0.25, 6, 40), M.plastic); ring.rotation.y = Math.PI / 2; grp.add(ring);
     const hit = new THREE.Mesh(new THREE.BoxGeometry(3, 12, 12), new THREE.MeshBasicMaterial({ visible: false })); grp.add(hit); hit.userData.cid = 'fan:' + k; pick.push(hit);
-    fanObjs[k] = { grp, frame, rotor, arrow, shaft, head, ghost, hit };
+    fanObjs[k] = { grp, frame, rotor, arrow, shaft, head, ghost, hit, ring, slotQ: grp.quaternion.clone() };
   }
+  // Ablage der ausgebauten Lüfter: flach auf der Matte, feste Weltposition (zwischen Gehäuse und Board)
+  const FAN_MAT = { front1: [-31, -15], front2: [-31, -1.5], rear: [-31, 12], top: [-31, 25.5] };
+  const flatQ = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0));
+  const fanOut = k => new THREE.Vector3(FAN_MAT[k][0] - g.position.x, -1.2 + 1.2 - g.position.y, FAN_MAT[k][1] - g.position.z);
+  const FAN_DEF = { front1: 'in', front2: 'in', rear: 'out', top: 'out' };
 
   // ---- Durchführungen (Gummitüllen) im Mainboard-Träger für das Kabelmanagement
   const GX = 13.8;
@@ -280,7 +287,8 @@ const FRESH = () => ({ inCase: false, io: false, psu: false, psuScrews: 0, stand
     // Lüfter
     for (const [k, o] of Object.entries(fanObjs)) {
       const d = st.fans[k];
-      o.frame.visible = o.rotor.visible = !!d; o.ghost.visible = !d && st.on && !st.side;
+      o.frame.visible = true; o.ghost.visible = !d && st.on && !st.side;
+      if (!o.grp.userData.moving) { if (d) { o.grp.position.copy(FAN_SLOTS[k].pos); o.grp.quaternion.copy(o.slotQ); } else { o.grp.position.copy(fanOut(k)); o.grp.quaternion.copy(flatQ); } }
       o.arrow.visible = !!d && (st.air || !st.side);
       o.arrow.rotation.set(0, d === 'out' ? Math.PI : 0, 0); o.arrow.position.x = d === 'out' ? -1 : 1;
       o.shaft.material = o.head.material = d === 'out' ? arrowMatOut : arrowMatIn;
@@ -308,7 +316,9 @@ const FRESH = () => ({ inCase: false, io: false, psu: false, psuScrews: 0, stand
       const gp = st.gpuPower && deps.gpuPlug();
       if (gp) {
         const top = gp.y + 1.9;   // Kabel endet über dem gesteckten Stecker
-        if (back('pcie')) { const gz = Math.max(-15, Math.min(10, gp.z)); cab('pcie', [[RX + 10, 6, 17.5], [RX + 10, YT - 1.3, 17.5], [GX, YT - 1.3, gz], [GX, YT + 0.4, gz], [GX - 1, top + 1, gp.z + 1], [gp.x, top + 0.6, gp.z], [gp.x, top, gp.z]], 0.42); }
+        if (back('pcie')) {   // hinter dem Träger zur Tülle, unter dem Frontlüfter heraus, an der Kartenrückseite hoch, dann quer und von oben auf den Stecker
+          const gz = Math.max(-15, Math.min(10, gp.z)), rz = gp.z - 1.6, ux = Math.min(11.9, gp.x + 4.5), H = top + 1.4;
+          cab('pcie', [[RX + 10, 6, 17.5], [RX + 10, YT - 1.3, 17.5], [GX, YT - 1.3, gz], [GX, YT + 0.4, gz], [GX - 0.8, 1.3, gz], [ux, 1.6, rz], [ux, H - 1, rz], [ux - 0.6, H, rz], [gp.x + 0.8, H, gp.z], [gp.x, top + 0.6, gp.z], [gp.x, top, gp.z]], 0.42); }
         else cab('pcie', [[RX + 10, 6, 17.5], [gp.x + 1, top + 3, gp.z + 4], [gp.x, top + 0.6, gp.z], [gp.x, top, gp.z]], 0.42);
       }
     }
@@ -359,9 +369,11 @@ const FRESH = () => ({ inCase: false, io: false, psu: false, psuScrews: 0, stand
       deps.act(`Slotblende ${i + 1} ${st.cover[i] ? 'eingesetzt' : 'entfernt'}`); sync(); deps.onChange(); return true;
     }
     if (kind === 'fan') {
-      const k = idxS, cur = st.fans[k], next = cur == null ? 'in' : cur === 'in' ? 'out' : null;
+      const k = idxS, cur = st.fans[k];
+      if (cur == null) { moveFan(k, true); return true; }   // liegt auf der Matte → einbauen
+      const next = cur === 'in' ? 'out' : 'in';   // eingebaut → Richtung umdrehen (ausbauen: herausziehen)
       st.fans[k] = next; sound('click');
-      deps.act(next ? `Lüfter ${FAN_SLOTS[k].name}: ${next === 'in' ? 'saugt Luft ins Gehäuse (Zuluft)' : 'bläst Luft hinaus (Abluft)'}` : `Lüfter ${FAN_SLOTS[k].name} ausgebaut`);
+      deps.act(`Lüfter ${FAN_SLOTS[k].name}: ${next === 'in' ? 'saugt Luft ins Gehäuse (Zuluft)' : 'bläst Luft hinaus (Abluft)'} – umgedreht`);
       sync(); deps.onChange(); return true;
     }
     if (kind === 'cable') {
@@ -416,15 +428,29 @@ const FRESH = () => ({ inCase: false, io: false, psu: false, psuScrews: 0, stand
   const psuGhost = new THREE.Mesh(new THREE.BoxGeometry(14, 15, 8.6), ghostMat()); psuGhost.position.copy(psuIn); psuGhost.visible = false; psuGhost.renderOrder = 9; g.add(psuGhost);
   const ioGhost = new THREE.Mesh(new THREE.BoxGeometry(0.2, ioH, ioW), ghostMat()); ioGhost.position.copy(ioIn.pos); ioGhost.visible = false; ioGhost.renderOrder = 9; g.add(ioGhost);
   const DRAGS = {
-    psu: { obj: psu, inPos: psuIn, outPos: psuOut, snap: 5, lift: YH - YT + 1, ghost: psuGhost, has: () => st.psu },
-    ioshield: { obj: io, inPos: ioIn.pos, outPos: ioOut.pos, snap: 3.5, lift: YH - 4, ghost: ioGhost, has: () => st.io },
+    psu: { obj: psu, inPos: psuIn, outPos: psuOut, snap: 5, lift: YH - YT + 1, ghost: psuGhost, has: () => st.psu, set: v => { st.psu = v; }, name: v => v ? 'Netzteil ins Gehäuse geschoben' : 'Netzteil ausgebaut' },
+    ioshield: { obj: io, inPos: ioIn.pos, outPos: ioOut.pos, snap: 3.5, lift: YH - 4, ghost: ioGhost, has: () => st.io, set: v => { st.io = v; }, name: v => v ? 'I/O-Blende eingedrückt' : 'I/O-Blende entfernt' },
   };
+  for (const k of Object.keys(FAN_SLOTS)) {
+    const o = fanObjs[k];
+    DRAGS['fan:' + k] = { obj: o.grp, inPos: FAN_SLOTS[k].pos, get outPos() { return fanOut(k); }, snap: 5, lift: YH - YT + 2, ghost: o.ghost, fan: k, qIn: o.slotQ, qOut: flatQ,
+      has: () => !!st.fans[k], set: v => { st.fans[k] = v ? (st.fans[k] || FAN_DEF[k]) : null; },
+      name: v => v ? `Lüfter ${FAN_SLOTS[k].name} eingebaut (${FAN_DEF[k] === 'in' ? 'Zuluft' : 'Abluft'})` : `Lüfter ${FAN_SLOTS[k].name} ausgebaut` };
+  }
+  // Lüfter per Klick ein-/ausbauen (mit Flug-Animation)
+  function moveFan(k, on) {
+    const D = DRAGS['fan:' + k], o = D.obj, a = o.position.clone(), b = on ? D.inPos.clone() : D.outPos, qa = o.quaternion.clone(), qb = on ? D.qIn : D.qOut;
+    o.userData.moving = true; sound('click');
+    tween(0.8, k2 => { o.position.lerpVectors(a, b, k2); o.position.y += Math.sin(k2 * Math.PI) * 8; o.quaternion.slerpQuaternions(qa, qb, k2); }, () => { o.userData.moving = false; D.set(on); sync(); deps.onChange(); });
+    deps.act(D.name(on));
+  }
   let cd = null;
   function dragStart(id) {
     const D = DRAGS[id]; if (!D || !st.on) return false;
     if (deps.isPowered()) { deps.toast('Erst den PC ausschalten!', 'warn'); return false; }
     if (st.side) { deps.toast('Erst das Seitenteil abnehmen.', 'warn'); return false; }
     if (id === 'psu' && st.psu && (st.psuScrews || deps.cablesIn())) { deps.toast(st.psuScrews ? 'Erst die 4 Schrauben an der Rückwand lösen.' : 'Erst die Stromkabel vom Mainboard abziehen.', 'warn'); return false; }
+    if (id.startsWith('fan:') && st.fans[id.slice(4)] == null && !D.obj.visible) return false;
     if (id === 'ioshield' && st.inCase) { deps.toast(st.io ? 'Die I/O-Blende kommt nur raus, wenn das Mainboard ausgebaut ist.' : 'Die I/O-Blende muss vor dem Mainboard eingesetzt werden – erst das Mainboard ausbauen.', 'warn'); return false; }
     cd = { id, D, near: D.has() }; D.obj.userData.moving = true; D.ghost.visible = true; return true;
   }
@@ -436,19 +462,18 @@ const FRESH = () => ({ inCase: false, io: false, psu: false, psuScrews: 0, stand
     const k = cd.near ? 0.5 : 0;   // in Zielnähe sanft einrasten
     D.obj.position.set(pt.x + (D.inPos.x - pt.x) * k, D.inPos.y + e * e * (3 - 2 * e) * D.lift, pt.z + (D.inPos.z - pt.z) * k);
     if (cd.id === 'ioshield') D.obj.rotation.set(0, 0, e * Math.PI / 2);
+    if (D.fan) D.obj.quaternion.slerpQuaternions(D.qIn, D.qOut, e);
     D.ghost.material.color.set(cd.near ? 0x22c55e : 0x38bdf8);
   }
   function dragEnd() {
     if (!cd) return; const { id, D, near } = cd; cd = null; D.ghost.visible = false;
     const was = D.has();
     const to = near ? D.inPos : D.outPos, rz = id === 'ioshield' && !near ? Math.PI / 2 : 0;
-    const a = D.obj.position.clone(), r0 = D.obj.rotation.z;
-    tween(0.45, k => { const e = k * k * (3 - 2 * k); D.obj.position.lerpVectors(a, to, e); D.obj.rotation.z = r0 + (rz - r0) * e; }, () => {
-      D.obj.userData.moving = false;
-      if (id === 'psu') st.psu = near; else st.io = near;
-      sync(); deps.onChange();
+    const a = D.obj.position.clone(), r0 = D.obj.rotation.z, qa = D.obj.quaternion.clone(), qb = D.fan ? (near ? D.qIn : D.qOut) : null;
+    tween(0.45, k => { const e = k * k * (3 - 2 * k); D.obj.position.lerpVectors(a, to, e); if (qb) D.obj.quaternion.slerpQuaternions(qa, qb, e); else if (id === 'ioshield') D.obj.rotation.z = r0 + (rz - r0) * e; }, () => {
+      D.obj.userData.moving = false; D.set(near); sync(); deps.onChange();
     });
-    if (near !== was) { sound('click'); deps.act(id === 'psu' ? (near ? 'Netzteil ins Gehäuse geschoben' : 'Netzteil ausgebaut') : (near ? 'I/O-Blende eingedrückt' : 'I/O-Blende entfernt')); }
+    if (near !== was) { sound('click'); deps.act(D.name(near)); }
   }
   function press(which) { pressAnim(which === 'reset' ? rbtn : btn); sound('click'); }
 
@@ -513,6 +538,7 @@ const FRESH = () => ({ inCase: false, io: false, psu: false, psuScrews: 0, stand
 
   function update(dt) {
     for (let i = tweens.length - 1; i >= 0; i--) { const t = tweens[i]; t.t += dt; const k = Math.min(1, t.t / t.dur); t.upd(k); if (k >= 1) { tweens.splice(i, 1); t.done && t.done(); } }
+    for (const [k, o] of Object.entries(fanObjs)) if (!st.fans[k] && !o.grp.userData.moving) o.grp.position.copy(fanOut(k));   // Ablage bleibt an ihrer Weltposition, auch wenn das Gehäuse wandert
     if (g.visible && deps.isPowered()) for (const [k, o] of Object.entries(fanObjs)) if (st.fans[k]) o.rotor.rotation.x += dt * (st.fans[k] === 'in' ? 14 : -14);
     if (airMesh.visible && airPaths.length) {
       airT += dt * (deps.isPowered() ? 1 : 0.6);

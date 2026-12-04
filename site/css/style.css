@@ -869,3 +869,9 @@ body.ui-phone .seq-ctrl { gap: 5px; }
 body.ui-phone .seq-ctrl button { padding: 5px 8px; white-space: nowrap; }
 body.ui-phone #seq-speed { min-width: 56px; padding: 4px 2px; font-size: 13px; }
 body.ui-phone #seq-off .sq-l { display: none; }
+
+/* Cardboard: HTML-Hinweise ausblenden (die Inhalte stehen auf den 3D-Tafeln), Einstellleiste flach */
+body.vr-on #case-guide, body.vr-on #detail, body.vr-on .slot-target { display: none !important; }
+#vr-set { padding: 3px 4px; gap: 4px; }
+#vr-set button { padding: 3px 8px; font-size: 11px; line-height: 1.15; min-height: 0; white-space: nowrap; }
+#vr-set span { font-size: 10px; }

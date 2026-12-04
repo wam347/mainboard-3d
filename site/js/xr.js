@@ -194,12 +194,12 @@ function vrPanel(widthU, cols) {
   return P;
 }
 
-export function createCardboard({ renderer, scene, camera, controls, labelEl, pick, priority, nameOf, act, toast, vrModels }) {
+export function createCardboard({ renderer, scene, camera, controls, labelEl, pick, priority, nameOf, act, toast, vrModels, anchors, labels3d }) {
   // Eigene Stereo-Darstellung: Bildabstand (Mitte links ↔ Mitte rechts) passend zu den Linsen, Augenabstand einstellbar
   const stereo = new THREE.StereoCamera();
   const load = (k, d) => { try { const v = parseFloat(localStorage.getItem(k)); return isFinite(v) ? v : d; } catch { return d; } };
   const PX_PER_MM = 6.0;                                     // CSS-Pixel je mm (iPhone/Android ca. 6)
-  let lensMM = load('mb3d-vr-lens2', 60), depth = load('mb3d-vr-depth2', 0.6), dist = load('mb3d-vr-dist2', 1.7);
+  let lensMM = load('mb3d-vr-lens2', 60), depth = load('mb3d-vr-depth2', 0.6), dist = load('mb3d-vr-dist3', 2.9);
   const vsize = new THREE.Vector2();
   function stereoRender() {
     renderer.getSize(vsize); const W = vsize.x, H = vsize.y;
@@ -217,15 +217,28 @@ export function createCardboard({ renderer, scene, camera, controls, labelEl, pi
   }
   function adj(kind, d) {
     if (kind === 'lens') { lensMM = Math.max(50, Math.min(75, lensMM + d)); try { localStorage.setItem('mb3d-vr-lens2', lensMM); } catch { } }
-    else if (kind === 'dist') { dist = Math.max(0.8, Math.min(3, +(dist + d).toFixed(1))); try { localStorage.setItem('mb3d-vr-dist2', dist); } catch { } if (on) { placeCam(); placePanels(); } }
+    else if (kind === 'dist') { dist = Math.max(0.8, Math.min(4, +(dist + d).toFixed(1))); try { localStorage.setItem('mb3d-vr-dist3', dist); } catch { } if (on) { placeCam(); placePanels(); } }
     else { depth = Math.max(0.2, Math.min(2, +(depth + d).toFixed(1))); try { localStorage.setItem('mb3d-vr-depth2', depth); } catch { } }
     const el = document.getElementById('vr-val'); if (el) el.textContent = `Bildabstand ${lensMM} mm · 3D ${Math.round(depth * 100)} % · Abstand ${Math.round(dist * 100)} %`;
   }
-  // Betrachtungsabstand: Blickpunkt Board-Mitte, Kamera schräg darüber; dist skaliert den Abstand
-  const VR_T = new THREE.Vector3(6, 0, 4), VR_OFF = new THREE.Vector3(0, 24, 23);
+  // Betrachtungsabstand: Blickpunkt (Board-Mitte + Verschiebung), Kamera auf einer Kugel darum (Drehung az, Neigung el); dist skaliert den Abstand
+  const VR_T0 = new THREE.Vector3(6, 0, 4), VR_OFF = new THREE.Vector3(0, 24, 23), EL0 = Math.atan2(24, 23);
+  const VR_T = VR_T0.clone(), camPos = new THREE.Vector3();
+  let az = 0, el = EL0;
   function placeCam() {
-    camera.position.copy(VR_T).addScaledVector(VR_OFF, dist); camera.updateMatrixWorld();
-    const z = VR_OFF.length() * dist * 0.9; hud.position.z = -z; hud.scale.setScalar(5 * z / 30);   // Fadenkreuz etwa in Board-Tiefe
+    const r = VR_OFF.length() * dist;
+    camPos.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(r).add(VR_T);
+    camera.position.copy(camPos); camera.updateMatrixWorld();
+    const z = r * 0.9; hud.position.z = -z; hud.scale.setScalar(5 * z / 30);   // Fadenkreuz etwa in Board-Tiefe
+  }
+  // Bewegung in Schritten (Tafel-Knöpfe): drehen, neigen, verschieben, zurücksetzen
+  function move(kind, v) {
+    if (kind === 'az') az += v;
+    else if (kind === 'el') el = Math.max(0.2, Math.min(1.45, el + v));
+    else if (kind === 'pan') { const side = new THREE.Vector3(Math.cos(az), 0, -Math.sin(az)); VR_T.addScaledVector(side, v); }
+    else if (kind === 'fwd') { const f = new THREE.Vector3(-Math.sin(az), 0, -Math.cos(az)); VR_T.addScaledVector(f, v); }
+    else { az = 0; el = EL0; VR_T.copy(VR_T0); }
+    placeCam(); yaw0 = null; placePanels();   // Blick neu auf die Mitte ausrichten
   }
   let on = false, dev = null, yaw0 = null, saved = null, wake = null;
   let gaze = null, gazeT = 0;
@@ -236,39 +249,49 @@ export function createCardboard({ renderer, scene, camera, controls, labelEl, pi
   // Fadenkreuz mit Fortschrittsring, hängt vor der Kamera
   const hud = new THREE.Group();
   const dot = new THREE.Mesh(new THREE.RingGeometry(0.05, 0.09, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true }));
-  const prog = new THREE.Mesh(new THREE.RingGeometry(0.13, 0.19, 48, 1, 0, 0.001), new THREE.MeshBasicMaterial({ color: 0x38bdf8, depthTest: false, transparent: true }));
-  dot.renderOrder = prog.renderOrder = 999;
+  const prog = new THREE.Mesh(new THREE.RingGeometry(0.15, 0.25, 48, 1, 0, 0.001), new THREE.MeshBasicMaterial({ color: 0x38bdf8, depthTest: false, transparent: true }));
+  const track = new THREE.Mesh(new THREE.RingGeometry(0.15, 0.25, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true, opacity: 0.18 }));
+  dot.renderOrder = track.renderOrder = 998; prog.renderOrder = 999; track.visible = false;
   const label = textSprite(); label.position.set(0, -0.75, 0);
-  hud.add(dot, prog, label); hud.position.set(0, 0, -30); hud.scale.setScalar(5); hud.visible = false;
+  hud.add(dot, track, prog, label); hud.position.set(0, 0, -30); hud.scale.setScalar(5); hud.visible = false;
   camera.add(hud);
 
   // Tafeln im Hintergrund: links Menü, Mitte Start-Ablauf, rechts nächster Schritt / Bauteil
-  const panels = { menu: vrPanel(24, 2), boot: vrPanel(30, 3), ctx: vrPanel(24, 1) };
+  const panels = { menu: vrPanel(34, 3), boot: vrPanel(40, 3), ctx: vrPanel(32, 1), case: vrPanel(32, 1) };
   const panelRoot = new THREE.Group(); panelRoot.visible = false; scene.add(panelRoot);
   Object.values(panels).forEach(p => panelRoot.add(p.mesh));
   function placePanels() {
     const cam = camera.position, d = new THREE.Vector3(VR_T.x - cam.x, 0, VR_T.z - cam.z).normalize(), side = new THREE.Vector3(-d.z, 0, d.x);
-    const base = VR_T.clone().addScaledVector(d, 16);
-    const put = (p, s, up) => { p.mesh.position.copy(base).addScaledVector(side, s).setY(up); p.mesh.lookAt(cam.x, cam.y, cam.z); };
-    put(panels.menu, -27, 14); put(panels.boot, 0, 22); put(panels.ctx, 27, 14);
+    const base = VR_T.clone().addScaledVector(d, 34);   // weit hinter dem Board, über allen Teilen
+    const put = (p, s, up) => { p.mesh.position.copy(base).addScaledVector(side, s).setY(up + p.mesh.scale.y / 2); p.mesh.lookAt(cam.x, cam.y, cam.z); };   // up = Unterkante
+    put(panels.menu, -42, 21); put(panels.boot, 0, 24); put(panels.ctx, 42, 21);   // Unterkanten über Gehäuse (17) und Teilen
+    // Gehäuse-Tafel: hinter dem Gehäuse (oder ganz links, wenn das Gehäuse nicht bekannt ist)
+    const c = anchors?.().case;
+    if (c) { panels.case.mesh.position.copy(c).addScaledVector(d, 30).addScaledVector(side, -24).setY(21 + panels.case.mesh.scale.y / 2); panels.case.mesh.lookAt(cam.x, cam.y, cam.z); }
+    else put(panels.case, -84, 21);
   }
-  let models = { menu: [], boot: [], ctx: [] }, modelT = 0, panelGaze = null;
+  let models = { menu: [], boot: [], ctx: [], case: [] }, modelT = 0, panelGaze = null, lastCase = null;
+  const R = Math.PI / 6;
   const vrExtra = () => [
-    { label: '🔍 näher', run: () => adj('dist', -0.2) }, { label: '🔭 weiter weg', run: () => adj('dist', 0.2) },
-    { label: '✕ Cardboard beenden', run: () => exit() },
+    { label: '⟲ links', run: () => move('az', -R) }, { label: '▲ steiler', run: () => move('el', 0.17) }, { label: '⟳ rechts', run: () => move('az', R) },
+    { label: '⇠ schieben', run: () => move('pan', -8) }, { label: '▼ flacher', run: () => move('el', -0.17) }, { label: 'schieben ⇢', run: () => move('pan', 8) },
+    { label: '🔍 näher', run: () => adj('dist', -0.2) }, { label: '⌂ Mitte', run: () => move('reset') }, { label: '🔭 weiter', run: () => adj('dist', 0.2) },
   ];
   function refreshPanels(force) {
     if (!force && modelT > 0) return; modelT = 0.3;
-    const m = vrModels ? vrModels() : { menu: [], boot: [], ctx: [] };
-    m.menu = [...(m.menu || []), { title: 'Cardboard', buttons: vrExtra() }];
+    const m = vrModels ? vrModels() : { menu: [], boot: [], ctx: [], case: [] };
+    m.menu = [...(m.menu || []), { title: 'Bewegen', buttons: vrExtra() }, { buttons: [{ label: '✕ Cardboard beenden', run: () => exit() }], cols: 1 }];
     models = m;
+    const ck = JSON.stringify(anchors?.().case?.toArray?.() || null); if (ck !== lastCase) { lastCase = ck; placePanels(); }
+    const hs = Object.values(panels).map(p => p.mesh.scale.y).join();
     for (const k of Object.keys(panels)) panels[k].draw(models[k] || [], panelGaze && panelGaze.k === k ? panelGaze.b.idx : -1);
+    if (Object.values(panels).map(p => p.mesh.scale.y).join() !== hs) placePanels();   // Höhe geändert → Unterkante neu ausrichten
   }
 
   const ui = document.createElement('div');
   ui.id = 'vr-ui'; ui.hidden = true;
   ui.innerHTML = `<div class="vr-mid"></div><button id="vr-exit">✕ Cardboard beenden</button><div id="vr-turn">📱↻ Handy quer halten</div>
-    <div id="vr-set"><button data-a="lens:-1">◀▶ enger</button><button data-a="lens:1">◀ ▶ weiter</button><span id="vr-val"></span><button data-a="depth:-0.1">3D −</button><button data-a="depth:0.1">3D +</button><button data-a="dist:-0.2">näher</button><button data-a="dist:0.2">weiter weg</button></div>`;
+    <div id="vr-set"><button data-a="lens:-1">◀▶ enger</button><button data-a="lens:1">◀ ▶ weiter</button><span id="vr-val"></span><button data-a="depth:-0.1">3D −</button><button data-a="depth:0.1">3D +</button></div>`;
   document.body.appendChild(ui);
   ui.addEventListener('click', e => {
     const a = e.target.closest?.('[data-a]');
@@ -280,16 +303,40 @@ export function createCardboard({ renderer, scene, camera, controls, labelEl, pi
 
   function setProgress(k) {
     prog.geometry.dispose();
-    prog.geometry = new THREE.RingGeometry(0.13, 0.19, 48, 1, Math.PI / 2, -Math.max(0.001, k) * Math.PI * 2);
+    prog.geometry = new THREE.RingGeometry(0.15, 0.25, 48, 1, Math.PI / 2, -Math.max(0.001, k) * Math.PI * 2);
+  }
+  // „Namen“ im Cardboard: die HTML-Beschriftungen sind hier unsichtbar → als 3D-Schilder nachbauen
+  const lblRoot = new THREE.Group(); scene.add(lblRoot); lblRoot.visible = false;
+  const lblMap = new Map(); let lblT = 0;
+  function lblSprite(text) {
+    const cv = document.createElement('canvas'), c = cv.getContext('2d'); c.font = '600 44px Calibri, system-ui, sans-serif';
+    const w = Math.min(900, Math.ceil(c.measureText(text).width) + 40); cv.width = w; cv.height = 64;
+    c.font = '600 44px Calibri, system-ui, sans-serif'; c.fillStyle = 'rgba(10,14,24,.82)'; c.beginPath(); c.roundRect(2, 2, w - 4, 60, 18); c.fill();
+    c.strokeStyle = 'rgba(56,189,248,.7)'; c.lineWidth = 3; c.stroke(); c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.fillText(text, 20, 34);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true })); sp.renderOrder = 980;
+    const h = 1.6; sp.scale.set(h * w / 64, h, 1); sp.center.set(0.5, 0); return sp;
+  }
+  function syncLabels(dt) {
+    lblT -= dt; const list = labels3d?.();
+    if (!list) { lblRoot.visible = false; return; }
+    lblRoot.visible = true;
+    if (lblT <= 0) {
+      lblT = 0.5; const seen = new Set();
+      for (const l of list) { seen.add(l.key); if (!lblMap.has(l.key)) { const sp = lblSprite(l.text); lblRoot.add(sp); lblMap.set(l.key, { sp, obj: l.obj, text: l.text }); } }
+      for (const [k, v] of lblMap) if (!seen.has(k)) { lblRoot.remove(v.sp); v.sp.material.map.dispose(); v.sp.material.dispose(); lblMap.delete(k); }
+    }
+    const sc = Math.max(1, dist / 1.7);
+    for (const v of lblMap.values()) { v.obj.getWorldPosition(v.sp.position); v.sp.position.y += 0.6; v.sp.scale.set(1.6 * sc * v.sp.material.map.image.width / 64, 1.6 * sc, 1); }
   }
   function fire(g) {
     if (g.startsWith('vr:')) {   // Knopf auf einer Tafel
-      const b = panelGaze?.b; gazeT = -1e9; setProgress(0);   // erst wieder auslösbar, wenn man kurz wegschaut
+      const b = panelGaze?.b; gazeT = -1e9; setProgress(1); setTimeout(() => setProgress(0), 250);   // Ring kurz voll; erst wieder auslösbar, wenn man kurz wegschaut
       if (b) { label.set(b.label, ''); try { b.run(); } catch (e) { console.warn(e); } }
       refreshPanels(true); return;
     }
     const r = act(g);
-    gazeT = -0.8; setProgress(0);
+    gazeT = -0.8; setProgress(1); setTimeout(() => setProgress(0), 250);
     if (r) label.set(r.t, r.s);
   }
 
@@ -315,7 +362,7 @@ export function createCardboard({ renderer, scene, camera, controls, labelEl, pi
     setTimeout(() => { if (on && !dev) toast('Kein Lagesensor gefunden – Cardboard braucht ein Handy oder Tablet.', 'warn'); }, 1500);
   }
   function exit() {
-    on = false; ui.hidden = true; hud.visible = false; panelRoot.visible = false; document.body.classList.remove('vr-on');
+    on = false; ui.hidden = true; hud.visible = false; panelRoot.visible = false; lblRoot.visible = false; document.body.classList.remove('vr-on');
     removeEventListener('deviceorientation', onOrient);
     labelEl.style.display = '';
     if (saved) { camera.position.copy(saved.pos); camera.quaternion.copy(saved.quat); camera.fov = saved.fov; camera.updateProjectionMatrix(); }
@@ -334,15 +381,15 @@ export function createCardboard({ renderer, scene, camera, controls, labelEl, pi
       if (yaw0 === null) {
         // Blickrichtung beim Start = Richtung zum Mainboard
         const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(devQ); fwd.y = 0;
-        const want = new THREE.Vector3(6 - camera.position.x, 0, 4 - camera.position.z);
+        const want = new THREE.Vector3(VR_T.x - camera.position.x, 0, VR_T.z - camera.position.z);
         yaw0 = Math.atan2(-want.x, -want.z) - Math.atan2(-fwd.x, -fwd.z);
         yawQ.setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw0);
       }
       camera.quaternion.copy(yawQ).multiply(devQ);
     }
-    camera.position.copy(VR_T).addScaledVector(VR_OFF, dist);   // Kamera-Flüge der normalen Ansicht hier ignorieren
+    camera.position.copy(camPos);   // Kamera-Flüge der normalen Ansicht hier ignorieren
     camera.updateMatrixWorld();
-    modelT -= dt; refreshPanels();
+    modelT -= dt; refreshPanels(); syncLabels(dt);
     ray.setFromCamera(center, camera);
     // zuerst die Tafeln (liegen optisch vorne)
     let g = null; const prevPG = panelGaze; panelGaze = null;
@@ -359,10 +406,11 @@ export function createCardboard({ renderer, scene, camera, controls, labelEl, pi
     if (g === 'vr:none') g = null;
     if ((prevPG && prevPG.b.idx) !== (panelGaze && panelGaze.b.idx) || prevPG?.k !== panelGaze?.k) refreshPanels(true);
     if (g !== gaze) {
-      gaze = g; gazeT = 0; setProgress(0);
+      gaze = g; gazeT = 0; setProgress(0); track.visible = !!g;
       const n = !g ? '' : g.startsWith('vr:') ? panelGaze.b.label : nameOf(g); label.set(n, n && !g.startsWith('vr:') ? tr(n) || '' : '');
     } else if (g) {
       gazeT += dt; if (gazeT > 0) setProgress(Math.min(1, gazeT / DWELL));
+      track.visible = gazeT > -1;
       if (gazeT >= DWELL) fire(g);
     }
     dot.material.color.set(g ? 0x38bdf8 : 0xffffff);

@@ -113,13 +113,13 @@ let cpuModelKey = DEF_CPU;
 const parts = [
   { id: 'cooler', info: 'cooler', type: 'cooler', build: buildCooler, tray: T(19.5, -1.2, -11), label: 'CPU-Kühler', lpos: [0, 5.4, 0], off: 11 },
   { id: 'cpu', info: 'cpu', type: 'cpu', build: () => buildCPU(DATA.cpuModels[cpuModelKey]), tray: T(17, -1.2, -3.6), label: 'Prozessor (CPU)', lpos: [0, 1.2, 0], off: 5.5 },
-  { id: 'ram1', info: 'ram', type: 'ram', build: () => buildRAM(0, IS_B550), tray: T(21.5, -1.2, 10.4, 0, Math.PI / 2), label: 'RAM 1', lpos: [0, 3.8, -4], off: 5 },
-  { id: 'ram2', info: 'ram', type: 'ram', build: () => buildRAM(1, IS_B550), tray: T(21.5, -1.2, 11.7, 0, Math.PI / 2), label: 'RAM 2', lpos: [0, 3.8, -4], off: 5 },
-  { id: 'ram3', info: 'ram', type: 'ram', build: () => buildRAM(2, IS_B550), tray: T(21.5, -1.2, 13.0, 0, Math.PI / 2), label: 'RAM 3', lpos: [0, 3.8, -4], off: 5 },
-  { id: 'ram4', info: 'ram', type: 'ram', build: () => buildRAM(3, IS_B550), tray: T(21.5, -1.2, 14.3, 0, Math.PI / 2), label: 'RAM 4', lpos: [0, 3.8, -4], off: 5 },
+  { id: 'ram1', info: 'ram', type: 'ram', build: () => buildRAM(0, IS_B550), tray: T(21.5, -1.2, 12.4, 0, Math.PI / 2), label: 'RAM 1', lpos: [0, 3.8, -4], off: 5 },
+  { id: 'ram2', info: 'ram', type: 'ram', build: () => buildRAM(1, IS_B550), tray: T(21.5, -1.2, 13.7, 0, Math.PI / 2), label: 'RAM 2', lpos: [0, 3.8, -4], off: 5 },
+  { id: 'ram3', info: 'ram', type: 'ram', build: () => buildRAM(2, IS_B550), tray: T(21.5, -1.2, 15.0, 0, Math.PI / 2), label: 'RAM 3', lpos: [0, 3.8, -4], off: 5 },
+  { id: 'ram4', info: 'ram', type: 'ram', build: () => buildRAM(3, IS_B550), tray: T(21.5, -1.2, 16.3, 0, Math.PI / 2), label: 'RAM 4', lpos: [0, 3.8, -4], off: 5 },
   { id: 'gpu', info: 'gpu', type: 'gpu', build: buildGPU, tray: T(39.5, -0.89, 0.2, -Math.PI / 2, Math.PI / 2), label: 'Grafikkarte', lpos: [2.7, 13.2, 1.5], off: 4 },
-  { id: 'm2hs', info: 'm2hs', type: 'm2hs', build: buildM2Heatsink, tray: T(24.6, -1.64, 6.2), label: 'M.2-Kühler', lpos: [-4, 1.6, 0], off: 6 },
-  { id: 'm2hs2', info: 'm2hs', type: 'm2hs', build: buildM2Heatsink, tray: T(27.5, -1.64, -6.2), label: 'M.2-Kühler 2', lpos: [-4, 1.6, 0], off: 6 },
+  { id: 'm2hs', info: 'm2hs', type: 'm2hs', build: buildM2Heatsink, tray: T(23.6, -1.64, 6.0), label: 'M.2-Kühler', lpos: [-4, 1.6, 0], off: 6 },
+  { id: 'm2hs2', info: 'm2hs', type: 'm2hs', build: buildM2Heatsink, tray: T(23.6, -1.64, 9.2), label: 'M.2-Kühler 2', lpos: [-4, 1.6, 0], off: 6 },
   { id: 'nvme1', info: 'nvme', type: 'nvme', build: () => buildNVMe(1), tray: T(24, -1.15, 0.2), label: 'NVMe-SSD', lpos: [-4, 0.8, 0], off: 3 },
   { id: 'nvme2', info: 'nvme', type: 'nvme', build: () => buildNVMe(2), tray: T(24, -1.15, 3.0), label: 'NVMe-SSD 2', lpos: [-4, 0.8, 0], off: 3 },
   { id: 'bat', info: 'cmos', type: 'bat', build: buildBattery, tray: T(22.3, -1.2, -3.6), label: 'CMOS-Batterie', lpos: [0, 0.9, 0], off: 3 },
@@ -380,6 +380,21 @@ function pressReset() {
   if (!powered) return toast('Reset startet nur einen laufenden PC neu – der PC ist aus.', 'info');
   act('Reset-Taster gedrückt: Neustart'); toast('Reset: Der PC startet neu.', 'info');
   powerOff(); setTimeout(() => powerOn(), 600);
+}
+// Klick auf ein Gehäuse-Teil (Maus, Finger oder Blick im Cardboard)
+function caseClick(c) {
+  if (c === 'pwrbtn') return pressPower('case');
+  if (c === 'rstbtn') return pressReset();
+  if (c.startsWith('m2screw:')) return screwM2(c.split(':')[1]);
+  if (!caseObj.click(c)) select(c.split(':')[0] === 'cover' ? 'slotcover' : c.split(':')[0], false);
+}
+const CASE_NAMES = { case: 'Gehäuse', psu: 'Netzteil', ioshield: 'I/O-Blende', pwrbtn: 'Power-Taster', rstbtn: 'Reset-Taster', gpupow: 'PCIe-Stromkabel (Grafikkarte)', hole: 'Abstandsbolzen', bscrew: 'Mainboard-Schraube', cover: 'Slotblende', gscrew: 'Schraube Slotblech', fp: 'Front-Panel-Kabel', side: 'Seitenteil' };
+function caseName(c) {
+  const [k, a] = c.split(':');
+  if (k === 'fan') return `Lüfter ${caseObj.FAN_SLOTS[a]?.name || ''}${caseObj.st.fans[a] ? (caseObj.st.fans[a] === 'in' ? ' (Zuluft)' : ' (Abluft)') : ' – einbauen'}`;
+  if (k === 'cable') return 'Kabel: ' + (caseObj.CABLE_NAME[a] || a);
+  if (k === 'm2screw') return `M.2-Schraube (${S[a]?.name || ''})`;
+  return CASE_NAMES[k] || k;
 }
 function setBadBolt(on) {
   badBolt.visible = on; badBolt.userData.ring.visible = false;
@@ -850,7 +865,7 @@ renderer.domElement.addEventListener('pointerdown', e => {
   const hit = hitPartFull(); const ch = hitCase();
   if (ch && (!hit || ch.distance < ray.ray.origin.distanceTo(hit.point) - 0.05)) {
     downCase = ch.object.userData.cid;
-    if (downCase === 'psu' || downCase === 'ioshield') { caseDrag = { id: downCase, started: false }; controls.enabled = false; }
+    if (downCase === 'psu' || downCase === 'ioshield' || downCase.startsWith('fan:')) { caseDrag = { id: downCase, started: false }; controls.enabled = false; }
     return;
   }
   const p = hit?.p;
@@ -906,11 +921,7 @@ window.addEventListener('pointerup', e => {
   if (!drag) {
     if (downCase && downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 5) {
       const c = downCase; downCase = null; downAt = null;
-      if (c === 'pwrbtn') return pressPower('case');
-      if (c === 'rstbtn') return pressReset();
-      if (c.startsWith('m2screw:')) screwM2(c.split(':')[1]);
-      else if (!caseObj.click(c)) select(c.split(':')[0] === 'cover' ? 'slotcover' : c.split(':')[0], false);
-      return;
+      caseClick(c); return;
     }
     if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 5 && e.target === renderer.domElement) {
       setNDC(e); const tk = hitTarget(); if (tk) { placeInto(tk); downAt = null; return; }
@@ -1901,9 +1912,8 @@ function vrModels() {
   const btn = (sel, label) => { const el = $(sel); if (!el || el.hidden) return null; return { label: label || vrText(el), run: () => el.click(), active: el.classList.contains('active'), dis: el.disabled || el.classList.contains('locked') }; };
   const caseB = areaNav.querySelector('[data-area="case"]');
   menu.push({ title: 'Menü', buttons: [
-    { label: powered ? '⏻ Ausschalten' : '⏻ Einschalten', run: () => $('#btn-power').click(), active: powered },
-    ...(caseB && !IS_B550 ? [{ label: caseMode ? '🖥 Gehäuse verlassen' : '🖥 Gehäuse', run: () => caseB.click(), active: caseMode }] : []),
-    ...['[data-toggle="flow"]', '[data-toggle="explode"]', '[data-toggle="labels"]', '[data-toggle="rotate"]', '#btn-overview', '#btn-strip', '#btn-reset'].map(x => btn(x)).filter(Boolean),
+    ...(caseB && !IS_B550 ? [{ label: caseMode ? '🖥 Gehäuse aus' : '🖥 Gehäuse', run: () => caseB.click(), active: caseMode }] : []),
+    ...['[data-toggle="flow"]', '[data-toggle="explode"]', '[data-toggle="labels"]', '#btn-strip', '#btn-reset'].map(x => btn(x)).filter(Boolean),
   ] });
   const bn = $('#seq-banner');
   if (bn.classList.contains('open')) {
@@ -1917,21 +1927,31 @@ function vrModels() {
       { label: '✕ Ausblenden', run: () => $('#seq-close').click() },
     ] });
   } else if (player.kind) boot.push({ title: 'Start-Ablauf', buttons: [{ label: '▶ Start-Ablauf einblenden', run: () => $('#status-box').click() }] });
-  const cg = $('#case-guide');
-  if (cg && !cg.hidden) { const b = cg.querySelector('.cg-b'); ctx.push({ title: vrText(cg.querySelector('.cg-k')), text: vrText(cg.querySelector('.cg-t')), maxLines: 5, buttons: b ? [{ label: vrText(b), run: () => b.click() }] : [] }); }
+  const cg = $('#case-guide'), cs = [];
+  if (cg && !cg.hidden) { const b = cg.querySelector('.cg-b'); cs.push({ title: vrText(cg.querySelector('.cg-k')), text: vrText(cg.querySelector('.cg-t')), maxLines: 5, buttons: b ? [{ label: vrText(b), run: () => b.click() }] : [] }); }
   if ($('#inspector').classList.contains('open')) {
-    const acts = [...document.querySelectorAll('#inspector-actions button')].filter(b => !b.hidden && !/^(📖|📘)/.test(vrText(b)))   // Lexikon/Handbuch öffnen Fenster – im Cardboard nicht sichtbar.map(b => ({ label: vrText(b), run: () => b.click(), dis: b.disabled }));
+    const acts = [...document.querySelectorAll('#inspector-actions button')].filter(b => !b.hidden && !/^(📖|📘|🎯)/.test(vrText(b))) /* Lexikon/Handbuch öffnen Fenster – im Cardboard nicht sichtbar */.map(b => ({ label: vrText(b), run: () => b.click(), dis: b.disabled }));
     ctx.push({ title: vrText($('#inspector-tag')), head: vrText($('#inspector-title')), text: vrText($('#inspector-subtitle')), maxLines: 2, buttons: [...acts, { label: '✕ Schließen', run: () => $('#btn-close').click() }] });
   }
-  return { menu, boot, ctx };
+  return { menu, boot, ctx, case: cs };
+}
+// Beschriftungen als Liste für die 3D-Schilder im Cardboard (nur wenn „Namen“ an ist)
+function vrLabels() {
+  if (labelRenderer.domElement.classList.contains('hidden')) return null;
+  const out = [];
+  scene.traverse(o => { if (o.isCSS2DObject && o.element?.classList.contains('pin-label') && o.visible) { let p = o.parent, vis = true; while (p) { if (!p.visible) { vis = false; break; } p = p.parent; } if (vis) out.push({ key: o.uuid, text: (o.element.textContent || '').trim(), obj: o }); } });
+  return out.filter(l => l.text);
 }
 cardboard = createCardboard({
-  renderer, scene, camera, controls, labelEl: labelRenderer.domElement, vrModels,
-  pick: () => [...pickParts, ...board.pick],
+  renderer, scene, camera, controls, labelEl: labelRenderer.domElement, vrModels, labels3d: vrLabels,
+  anchors: () => ({ case: caseMode && !caseObj.st.inCase ? caseObj.group.getWorldPosition(new THREE.Vector3()) : null }),
+  // im Gehäuse-Modus auch die sichtbaren Gehäuse-Teile (Lüfter, Netzteil, Schrauben, Kabel …)
+  pick: () => [...pickParts, ...board.pick, ...(caseMode ? caseObj.pick.filter(m => { let o = m; while (o) { if (!o.visible) return false; o = o.parent; } return true; }) : [])],
   // M.2-Schrauben haben Vorrang: wer auf das Schraubenende schaut, schraubt – und baut die SSD nicht versehentlich aus
   priority: () => ['m2a', 'm2p'].filter(k => m2Hot[k].hit.visible).map(k => m2Hot[k].vr),
-  nameOf: g => g === 'id:pwrsw' ? 'Ein/Aus-Taster' : g.startsWith('cid:m2screw:') ? `M.2-Schraube (${S[g.split(':')[2]].name})` : g.startsWith('part:') ? titleOf(partById[g.slice(5)]?.info) : titleOf(g.slice(3)),
+  nameOf: g => g === 'id:pwrsw' ? 'Ein/Aus-Taster' : g.startsWith('cid:') && !g.startsWith('cid:m2screw:') ? caseName(g.slice(4)) : g.startsWith('cid:m2screw:') ? `M.2-Schraube (${S[g.split(':')[2]].name})` : g.startsWith('part:') ? titleOf(partById[g.slice(5)]?.info) : titleOf(g.slice(3)),
   act: g => {
+    if (g.startsWith('cid:') && !g.startsWith('cid:m2screw:')) { const c = g.slice(4); caseClick(c); return { t: caseName(c), s: '' }; }
     if (g === 'id:pwrsw') { if (!benchSw.visible) return null; const was = powered; pressPower('bench'); return { t: 'Ein/Aus-Taster', s: was ? '⏻ PC aus' : '⏻ PC startet' }; }
     if (g.startsWith('cid:m2screw:')) {
       const k = g.split(':')[2], p = S[k].occupant ? partById[S[k].occupant] : null; if (!p) return null;

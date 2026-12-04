@@ -218,7 +218,7 @@ export function buildATXPlug() {
     const col = ATX_COLORS[i]; if (!col) continue;
     const row = i < 12 ? 1 : -1, k = i < 12 ? i : 23 - i;
     const x = row * 0.21, z = 2.3 - k * 0.42;
-    const pts = [new THREE.Vector3(x, 1.5, z), new THREE.Vector3(x, 2.5, z), new THREE.Vector3(x + 2.0, 3.0, z * 0.6), new THREE.Vector3(x + 5.0, 2.0, z * 0.45), new THREE.Vector3(x + 7.5, -1.6, z * 0.35)];
+    const pts = [new THREE.Vector3(x, 1.5, z), new THREE.Vector3(x, 2.5, z), new THREE.Vector3(x + 1.6, 2.9, z * 0.6), new THREE.Vector3(x + 3.4, 1.9, z * 0.45), new THREE.Vector3(x + 5.0, -1.4, z * 0.35)]   // rechts um ca. 1/3 gekürzt;
     const t = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.075, 6), new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 }));
     t.castShadow = true; t.userData.wire = true; g.add(t);
   }
