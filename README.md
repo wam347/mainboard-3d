@@ -249,6 +249,11 @@ Aufträge: **Kassen-PC für Marios Pizza** (Windows 11 auf diesem PC), **Bestell
 - **Installationsprotokoll:** wird automatisch aus allen Schritten erstellt, mit Prüfung gegen den Auftrag (Punkte), eigenen Bemerkungen, Druck/PDF und Abgabe an die Lehrkraft. In der Lehrer-Ansicht: Karte „💿 Installationsprotokolle“.
 - Nach einer Installation auf diesem PC bootet das Modell von der neuen SSD (Boot-Reihenfolge im BIOS).
 
+## iPhone und Cardboard (v30)
+- iPhone: Kopfbereich, Tabs und rechte Leiste halten Abstand zu Uhr, Kamera-Insel und Home-Balken. Hochkant beginnt die rechte Leiste unter den Tabs, die Tabs starten links.
+- Cardboard: Seitenverhältnis je Auge korrigiert (Board war gestaucht).
+- „Kamera folgt“ ist beim Start aus.
+
 ## Leiste oben und Werkbank (v28/v29)
 - Oben: **⏻ Einschalten/Ausschalten** (immer erreichbar) und die Bereiche Gehäuse · Netzteil · Installation · Konfigurator · Lexikon · Quiz. Ein zweiter Klick auf den aktiven Bereich führt zurück zum Mainboard (z. B. Gehäuse-Modus verlassen).
 - Lernpfad Stufe 2: Reihenfolge CPU ausbauen → Sockel untersuchen → CPU und Kühler einbauen (wird so geprüft).

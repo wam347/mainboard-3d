@@ -144,7 +144,7 @@ export function createCardboard({ renderer, scene, camera, controls, labelEl, pi
     const sep = Math.min(W / 2, lensMM * PX_PER_MM);          // Abstand der Bildmitten in px
     const eyeW = Math.min(W / 2, sep);                         // Breite je Auge
     const cxL = W / 2 - sep / 2, cxR = W / 2 + sep / 2;
-    stereo.aspect = eyeW / H; stereo.eyeSep = 6.4 * depth;     // Welt in cm → echter Augenabstand 6,4 cm
+    stereo.aspect = (eyeW / H) / camera.aspect; stereo.eyeSep = 6.4 * depth;   // StereoCamera multipliziert mit camera.aspect     // Welt in cm → echter Augenabstand 6,4 cm
     camera.focus = 32;                                         // Konvergenz in Board-Entfernung (sonst Doppelbilder)
     stereo.update(camera);
     const ac = renderer.autoClear; renderer.autoClear = false; renderer.setScissorTest(true);

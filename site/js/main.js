@@ -1326,12 +1326,18 @@ areaNav.addEventListener('click', (e) => {
 function placeAreas() {
   const top = document.querySelector('header.top'), ctr = document.querySelector('.controls');
   if (!top) return;
-  const t = top.getBoundingClientRect(), R = (ctr?.getBoundingClientRect().left || innerWidth) - 10;
+  const phoneP = document.body.classList.contains('ui-phone') && document.body.classList.contains('ui-portrait');
+  const t = top.getBoundingClientRect(), R = phoneP ? innerWidth - 6 : (ctr?.getBoundingClientRect().left || innerWidth) - 10;
   const L = t.right + 10, need = Math.min(areaNav.scrollWidth, 900);
   document.body.classList.toggle('areas-below', R - L < Math.min(need, 520));
   if (R - L >= Math.min(need, 520)) { areaNav.style.left = L + 'px'; areaNav.style.right = (innerWidth - R) + 'px'; areaNav.style.top = '10px'; }
   else { areaNav.style.left = '10px'; areaNav.style.right = (innerWidth - R) + 'px'; areaNav.style.top = (t.bottom + 8) + 'px'; }
   document.documentElement.style.setProperty('--areas-h', document.body.classList.contains('areas-below') ? (areaNav.offsetHeight + 8) + 'px' : '0px');
+  // Handy hochkant: rechte Leiste erst unter Kopf und Tabs beginnen lassen, damit nichts verdeckt wird
+  if (ctr) {
+    const below = document.body.classList.contains('areas-below') && document.body.classList.contains('ui-phone');
+    ctr.style.top = below ? Math.round(areaNav.getBoundingClientRect().bottom + 6) + 'px' : '';
+  }
   window.__fitSide?.();
   areaNav.classList.remove('tight'); if (areaNav.scrollWidth > areaNav.clientWidth + 2) areaNav.classList.add('tight');
 }

@@ -840,3 +840,15 @@ body.ui-touch .pb-pin { cursor: pointer; }
 #areas .area-power.on::after { display: none; }
 #areas .area-sep { flex: 0 0 1px; align-self: stretch; margin: 4px 4px; background: var(--border); }
 #areas.tight .area-power .lb { display: none; }
+
+/* ================= iPhone: sichere Bereiche (Uhr, Kamera-Insel, Home-Balken) ================= */
+:root { --sat: env(safe-area-inset-top, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); --sar: env(safe-area-inset-right, 0px); }
+.top { top: calc(16px + var(--sat)); left: calc(16px + var(--sal)); }
+body.ui-compact .controls { top: calc(10px + var(--sat)); bottom: calc(10px + var(--sab)); right: calc(10px + var(--sar)); }
+body.ui-phone .top { top: calc(6px + var(--sat)); left: calc(6px + var(--sal)); }
+body.ui-phone .controls { top: calc(6px + var(--sat)); bottom: calc(6px + var(--sab)); right: calc(6px + var(--sar)); }
+body.ui-compact #bottom-dock { bottom: calc(10px + var(--sab)); }
+/* Tabs: links beginnen, mittig nur wenn Platz ist (auto-Ränder statt „safe center“ – Safari) */
+#areas { justify-content: flex-start; }
+#areas > :first-child { margin-left: auto; }
+#areas > :last-child { margin-right: auto; }
