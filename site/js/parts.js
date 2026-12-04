@@ -117,7 +117,7 @@ export function buildRAM(idx = 0, ddr4 = false) {
 export function buildGPU() {
   const g = new THREE.Group();
   const x0 = -9.3, len = 24, h = 11, x1 = x0 + len, cx = (x0 + x1) / 2;
-  const pcb = box(len - 0.6, h, 0.16, M.blackPcb); pcb.position.set(cx + 0.3, 1.1 + h / 2, 0); g.add(pcb);
+  const pcb = box(len - 0.2, h, 0.16, M.blackPcb); pcb.position.set(cx + 0.1, 1.1 + h / 2, 0); g.add(pcb);
   // PCIe-Kontaktleiste
   const tab = texFaceBox(8.4, 0.9, 0.17, M.blackPcb, goldFingerTexture(40), 4); tab.position.set(0.25, 0.75, 0); g.add(tab);
   // Kühler-Abdeckung (Shroud) auf der +Z-Seite
@@ -143,11 +143,25 @@ export function buildGPU() {
   });
   // Backplate (-Z)
   const bp = box(len - 0.8, h - 0.4, 0.12, M.heatsinkGrey); bp.position.set(cx + 0.4, 1.1 + h / 2, -0.25); g.add(bp);
-  // Slotblech mit Anschlüssen (HDMI/DP)
-  const br = texFaceBox(0.1, 12.0, 4.2, M.steel, portFaceTexture('gpuio', 256, 512), 1, { metalness: 0.9, roughness: 0.3 });
-  br.position.set(x0 - 0.1, 1.1 + 5.6, 1.3); g.add(br);
-  // 8-Pin-PCIe-Stromanschluss oben
-  const pw = box(1.9, 0.9, 0.85, M.plastic); pw.position.set(x1 - 4.5, 1.1 + h + 0.2, 0.6); g.add(pw);
+  // Slotblech (2 Slots breit) mit Anschlüssen (HDMI/DP): sitzt bündig vor der Platine,
+  // oben zur Karte hin umgebogen – dort greifen die Schrauben am Gehäuse
+  const BRZ = 2.0, BRW = 4.0;                       // Mitte und Breite (deckt genau 2 Slotblenden ab)
+  const br = texFaceBox(0.1, 12.4, BRW, M.steel, portFaceTexture('gpuio', 256, 512), 1, { metalness: 0.9, roughness: 0.3 });
+  br.position.set(x0 - 0.1, 6.9, BRZ); g.add(br);
+  const steelB = new THREE.MeshStandardMaterial({ color: 0xb8bec6, metalness: 0.9, roughness: 0.3 });
+  const fold = box(0.75, 0.08, BRW, steelB); fold.position.set(x0 - 0.1 + 0.37, 13.06, BRZ); g.add(fold);
+  // Schraubschlitze in der Umbiegung
+  [BRZ - 1.0, BRZ + 1.0].forEach(z => { const sl = box(0.3, 0.1, 0.36, M.plastic); sl.position.set(x0 + 0.42, 13.07, z); g.add(sl); });
+  // Halterungswinkel: verbinden Slotblech und Platine / Kühler
+  [2.2, 10.2].forEach(y => { const t = box(1.3, 0.9, 0.08, steelB); t.position.set(x0 + 0.55, y, 0.13); g.add(t); });
+  const sideFoot = box(0.9, 10.8, 0.1, steelB); sideFoot.position.set(x0 + 0.4, 1.1 + h / 2, 3.45); g.add(sideFoot);
+  // 8-Pin-PCIe-Stromanschluss oben: Buchse mit Rastnase und 2×4 Kontaktöffnungen
+  const PW = new THREE.Vector3(x1 - 4.5, 1.1 + h, 0.6);
+  const pw = box(2.0, 1.0, 0.95, M.plastic); pw.position.set(PW.x, PW.y + 0.5, PW.z); g.add(pw);
+  const holeM = new THREE.MeshStandardMaterial({ color: 0x000000, roughness: 1 });
+  for (let i = 0; i < 8; i++) { const hh = box(0.32, 0.03, 0.3, holeM); hh.position.set(PW.x - 0.72 + (i % 4) * 0.48, PW.y + 1.005, PW.z + (i < 4 ? -0.22 : 0.22)); g.add(hh); }
+  const nose = box(0.5, 0.35, 0.18, M.plastic); nose.position.set(PW.x, PW.y + 0.65, PW.z + 0.56); g.add(nose);
+  g.userData.plug = PW.clone().setY(PW.y + 1.0);   // Oberkante der Buchse (für das PCIe-Kabel)
   // GPU-Chip & VRAM auf der Rückseite angedeutet (durch Backplate verdeckt)
   g.userData.fans = fans;
   return g;
@@ -206,7 +220,7 @@ export function buildATXPlug() {
     const x = row * 0.21, z = 2.3 - k * 0.42;
     const pts = [new THREE.Vector3(x, 1.5, z), new THREE.Vector3(x, 2.5, z), new THREE.Vector3(x + 2.0, 3.0, z * 0.6), new THREE.Vector3(x + 5.0, 2.0, z * 0.45), new THREE.Vector3(x + 7.5, -1.6, z * 0.35)];
     const t = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.075, 6), new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 }));
-    t.castShadow = true; g.add(t);
+    t.castShadow = true; t.userData.wire = true; g.add(t);
   }
   return g;
 }
@@ -219,7 +233,7 @@ export function buildEPSPlug() {
     const col = i < 4 ? '#f5d000' : '#151515';
     const pts = [new THREE.Vector3(x, 1.4, z), new THREE.Vector3(x, 2.4, z), new THREE.Vector3(x * 0.7, 3.0, z - 2.0), new THREE.Vector3(x * 0.5, 2.0, z - 4.5), new THREE.Vector3(x * 0.4, -1.6, z - 6.5)];
     const t = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.08, 6), new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 }));
-    t.castShadow = true; g.add(t);
+    t.castShadow = true; t.userData.wire = true; g.add(t);
   }
   return g;
 }

@@ -352,3 +352,12 @@ site/data/components.json  Texte und technische Daten der Bauteile
 - Cardboard startet mit einem Abstand von 170 %.
 - Cardboard: Wer auf das Schraubenende der NVMe schaut, zieht die M.2-Schraube fest oder löst sie. Die Schraube hat Vorrang vor der SSD, mit größerer Trefferfläche.
 - Kühler ohne CPU: Statt „Kein freier Steckplatz“ erscheint jetzt der echte Grund: „Erst die CPU einsetzen (und Wärmeleitpaste auftragen)“. Das gilt im Cardboard und am PC.
+
+## Taster, Grafikkarte, I/O-Blende (v33)
+- Die Bauteilnamen sind beim Start ausgeblendet („🏷 Namen“ blendet sie ein). Steckplatz-Ziele und Datenweg-Hinweise bleiben trotzdem sichtbar.
+- Werkbank: An den PW-Pins von F_PANEL hängt ein kleiner Ein/Aus-Taster am Kabel; anklicken schaltet den PC ein oder aus (auch im Cardboard). Sobald das Board im Gehäuse liegt, verschwindet er.
+- Gehäuse: Der Power-Taster vorne schaltet ein und aus, der rote Reset-Taster startet einen laufenden PC neu. Beide funktionieren nur mit angeschlossenem Front-Panel-Kabel.
+- Grafikkarte: Das Slotblech ist genau 2 Slots breit, sitzt bündig an der Platine und ist oben für die Schrauben umgebogen. Die Slotblenden des Gehäuses sind um einen halben Slot korrigiert. Die 8-Pin-Buchse hat Kontaktöffnungen und Rastnase; gesteckt ist ein echter Stecker mit Adern zu sehen.
+- Gehäuse-Kabel: Sobald das Netzteil eingebaut ist, kommen 24-Pin und 8-Pin aus dem Netzteilkabel; die losen bunten Adern verschwinden. Das Kabel von Heck- und Deckellüfter läuft an der Board-Oberkante entlang statt quer über RAM und CPU.
+- I/O-Blende: Die Öffnungen werden aus den echten Anschlüssen des Boards berechnet (B760 und B550). Eingebaut sieht man die Anschlüsse durch die Blende.
+- Netzteil und I/O-Blende lassen sich ins Gehäuse ziehen (Zielrahmen wird grün) oder wieder herausziehen. Die Knöpfe gibt es weiterhin.

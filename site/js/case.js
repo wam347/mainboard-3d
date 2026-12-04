@@ -12,7 +12,8 @@ export const HOLES = [
   { px: [392, 705], board: false }, { px: [470, 250], board: false }, { px: [700, 860], board: false },
 ];
 const SLOT_PY = [498, 559, 620, 680, 741, 802, 862];   // 7 Slotblenden, Index 1 = PCIEX16
-const coverZ = (k) => L(0, SLOT_PY[k]).z + 1.3;
+// Slotblende k liegt auf der Bauteilseite der Karte in Slot k (Platine an der Oberkante der Blende)
+const coverZ = (k) => L(0, SLOT_PY[k]).z + 1.0;
 
 function screwMesh(len = 0.6, head = 0.32) {
   const g = new THREE.Group();
@@ -46,11 +47,19 @@ function psuLabelTex() {
   ['650 W · 80 PLUS Gold', 'AC In: 230 V ~ 50 Hz', '+12 V  54 A', '+5 V  20 A   +3,3 V  20 A', '+5 VSB 3 A   −12 V 0,3 A'].forEach((t, i) => g.fillText(t, 64, 170 + i * 38));
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-function ioShieldTex() {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 1024; const g = c.getContext('2d');
-  g.fillStyle = '#9ca3af'; g.fillRect(0, 0, 256, 1024);
-  g.fillStyle = '#111';
-  [[40, 40, 70, 120], [140, 40, 70, 120], [60, 200, 140, 70], [60, 320, 140, 60], [40, 430, 80, 140], [140, 430, 80, 140], [50, 640, 150, 110], [60, 820, 140, 150]].forEach(([x, y, w, h]) => g.fillRect(x, y, w, h));
+// I/O-Blende: Blech mit Prägung, Öffnungen genau dort, wo das Board seine Anschlüsse hat (Alpha = Loch)
+function ioShieldTex(holes, W, H) {
+  const sc = 64, c = document.createElement('canvas'); c.width = Math.round(W * sc); c.height = Math.round(H * sc); const g = c.getContext('2d');
+  g.fillStyle = '#a8adb4'; g.fillRect(0, 0, c.width, c.height);
+  g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 3; g.strokeRect(6, 6, c.width - 12, c.height - 12);
+  g.globalCompositeOperation = 'destination-out';
+  for (const h of holes) {   // u0..u1 / y0..y1 in Blech-Einheiten (u von links, y von unten)
+    const x = h.u0 * sc, y = (H - h.y1) * sc, w = (h.u1 - h.u0) * sc, hh = (h.y1 - h.y0) * sc;
+    g.fillRect(x, y, w, hh);
+  }
+  g.globalCompositeOperation = 'source-over';
+  g.strokeStyle = 'rgba(40,44,52,.9)'; g.lineWidth = 4;
+  for (const h of holes) g.strokeRect(h.u0 * sc - 2, (H - h.y1) * sc - 2, (h.u1 - h.u0) * sc + 4, (h.y1 - h.y0) * sc + 4);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
@@ -89,11 +98,16 @@ export function createCase(scene, deps) {
   // Frontpanel außen (Taster, USB)
   const fp = W(0.4, 9, 4, FX + 0.5, 8, -16);
   const btn = cyl(0.9, 0.3, new THREE.MeshStandardMaterial({ color: 0x9ca3af, metalness: 0.8, roughness: 0.3 }), 24); btn.rotation.z = Math.PI / 2; btn.position.set(FX + 0.8, 10.5, -16); g.add(btn);
+  { const sym = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.06, 6, 24, Math.PI * 1.6), new THREE.MeshBasicMaterial({ color: 0x1f2937 })); sym.rotation.set(0, Math.PI / 2, Math.PI * 0.7); sym.position.set(FX + 0.96, 10.5, -16); g.add(sym);
+    const bar = box(0.02, 0.45, 0.1, new THREE.MeshBasicMaterial({ color: 0x1f2937 })); bar.position.set(FX + 0.96, 10.75, -16); g.add(bar); }
+  // Reset-Taster (klein, versenkt)
+  const rbtn = cyl(0.36, 0.25, new THREE.MeshStandardMaterial({ color: 0xb91c1c, metalness: 0.3, roughness: 0.5 }), 20); rbtn.rotation.z = Math.PI / 2; rbtn.position.set(FX + 0.75, 7.6, -16); g.add(rbtn);
+  const pressAnim = (m) => { const x0 = m.position.x; tween(0.25, k => { m.position.x = x0 - Math.sin(k * Math.PI) * 0.18; }, () => { m.position.x = x0; }); };
   const pled = cyl(0.18, 0.1, new THREE.MeshStandardMaterial({ color: 0x0a2a14, emissive: 0x000000 })); pled.rotation.z = Math.PI / 2; pled.position.set(FX + 0.75, 8.6, -16); g.add(pled);
   [6.3, 5.0].forEach(y => { const u = box(0.1, 0.5, 1.3, M.plastic); u.position.set(FX + 0.75, y, -16); g.add(u); });
   // Netzteil-Abdeckung (niedrige Kante)
   W(FX - RX - 13.6, 5, 0.25, (RX + 13.6 + FX) / 2, YT + 2.5, 16.9, coatIn);
-  reg(body, 'case'); [fp, btn].forEach(o => reg(o, 'case'));
+  reg(body, 'case'); reg(fp, 'case'); reg(btn, 'pwrbtn'); reg(rbtn, 'rstbtn');
   const caseLabel = new THREE.Group(); g.add(caseLabel);
 
   // ---- Abstandsbolzen + Board-Schrauben
@@ -117,12 +131,13 @@ export function createCase(scene, deps) {
     const c = new THREE.Group(); c.position.set(RX - 0.05, 0, coverZ(k)); g.add(c);
     const plate = box(0.08, 12.4, 1.8, M.steel); plate.position.y = 6.9; c.add(plate);
     for (let i = 0; i < 6; i++) { const s = box(0.1, 1.2, 0.25, M.steelDark); s.position.set(0, 2.5 + i * 1.6, 0); c.add(s); }
-    const sc = screwMesh(0.4, 0.3); sc.position.set(0.25, 13.1, 0); c.add(sc);
+    const fold = box(0.7, 0.08, 1.8, M.steel); fold.position.set(0.33, 13.06, 0); c.add(fold);   // oben umgebogen, mit Schraube
+    const sc = screwMesh(0.4, 0.3); sc.position.set(0.3, 13.1, 0); c.add(sc);
     reg(c, 'cover:' + k);
     return { k, g: c, home: c.position.clone() };
   });
   const gpuScrews = SLOT_PY.map((py, k) => {
-    const sc = screwMesh(0.4, 0.3); sc.position.set(RX + 0.2, 13.1, coverZ(k)); sc.visible = false; g.add(sc);
+    const sc = screwMesh(0.4, 0.3); sc.position.set(RX + 0.25, 13.1, coverZ(k)); sc.visible = false; g.add(sc);
     sc.traverse(m => { if (m.isMesh) { m.userData.cid = 'gscrew:' + k; pick.push(m); } });
     const hit = hitDisc(0.8); hit.position.set(RX + 0.2, 13.2, coverZ(k)); g.add(hit); hit.userData.cid = 'gscrew:' + k; pick.push(hit);
     const ring = ringMesh(0.55); ring.rotation.x = Math.PI / 2; ring.position.set(RX + 0.2, 13.25, coverZ(k)); g.add(ring);
@@ -131,8 +146,17 @@ export function createCase(scene, deps) {
 
   // ---- I/O-Blende
   const io = new THREE.Group(); g.add(io);
-  const ioPlate = new THREE.Mesh(new THREE.BoxGeometry(0.06, 4.6, io1 - io0 - 0.3), [new THREE.MeshStandardMaterial({ map: ioShieldTex(), metalness: 0.6, roughness: 0.4 }), M.steel, M.steel, M.steel, M.steel, M.steel]);
-  io.add(ioPlate); reg(io, 'ioshield');
+  const ioW = io1 - io0 - 0.3, ioH = 4.6, ioZc = (io0 + io1) / 2;
+  // Öffnungen aus den echten Anschluss-Positionen des Boards (Weltkoordinaten bei eingebautem Board)
+  const ioHoles = (deps.ioPorts?.() || []).map(b => ({ u0: (b.z0 - (ioZc - ioW / 2)) - 0.08, u1: (b.z1 - (ioZc - ioW / 2)) + 0.08, y0: Math.max(0.12, b.y0 - 2.3 + ioH / 2 + 0.1), y1: Math.min(ioH - 0.12, b.y1 - 2.3 + ioH / 2 + 0.08) }))
+    .map(h => ({ ...h, u0: Math.max(0.12, h.u0), u1: Math.min(ioW - 0.12, h.u1) })).filter(h => h.u1 > h.u0 && h.y1 > h.y0);
+  const ioTex = ioShieldTex(ioHoles, ioW, ioH);
+  const ioPlate = new THREE.Mesh(new THREE.PlaneGeometry(ioW, ioH), new THREE.MeshStandardMaterial({ map: ioTex, metalness: 0.6, roughness: 0.45, alphaTest: 0.5, side: THREE.DoubleSide }));
+  ioPlate.rotation.y = -Math.PI / 2;   // Ebene zeigt nach außen (−x); u läuft mit +z
+  io.add(ioPlate);
+  const ioRim = box(0.5, 0.06, ioW, M.steel); ioRim.position.set(0.25, ioH / 2, 0); io.add(ioRim);   // umlaufender Rand (Rastfedern)
+  const ioRim2 = ioRim.clone(); ioRim2.position.y = -ioH / 2; io.add(ioRim2);
+  reg(io, 'ioshield');
   const ioIn = { pos: new THREE.Vector3(RX - 0.1, 2.3, (io0 + io1) / 2), rot: new THREE.Euler(0, 0, 0) };
   const ioOut = { pos: new THREE.Vector3(RX - 9, YT - 0.35 + 0.03, -6), rot: new THREE.Euler(0, 0, Math.PI / 2) };
 
@@ -163,6 +187,14 @@ export function createCase(scene, deps) {
   const fanCableMat = new THREE.MeshStandardMaterial({ color: 0x2b2b2b, roughness: 0.8 });
   const gpuRing = ringMesh(0.6); gpuRing.rotation.x = Math.PI / 2; gpuRing.visible = false; g.add(gpuRing);
   const gpuHit = hitDisc(0.9); gpuHit.userData.cid = 'gpupow'; gpuHit.visible = false; g.add(gpuHit); pick.push(gpuHit);
+  // PCIe-Stecker (8-Pin) des Netzteilkabels: Gehäuse mit Rastnase, kurze Adern zum Kabelbündel
+  const pciePlug = new THREE.Group(); pciePlug.visible = false; g.add(pciePlug);
+  { const hs = box(2.0, 1.3, 0.95, M.plastic); hs.position.y = 0.65; pciePlug.add(hs);
+    const lt = box(0.5, 0.9, 0.22, M.plastic); lt.position.set(0, 0.75, 0.58); pciePlug.add(lt);
+    for (let i = 0; i < 8; i++) { const x = -0.72 + (i % 4) * 0.48, z = i < 4 ? -0.22 : 0.22;
+      const w = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(x, 1.25, z), new THREE.Vector3(x * 0.8, 1.6, z * 0.8), new THREE.Vector3(x * 0.2, 1.95, z * 0.2)]), 8, 0.08, 6), new THREE.MeshStandardMaterial({ color: i < 4 ? 0xf5d000 : 0x151515, roughness: 0.6 }));
+      pciePlug.add(w); } }
+  pciePlug.traverse(m => { if (m.isMesh) { m.userData.cid = 'gpupow'; pick.push(m); } });
 
 
   // ---- Lüfterplätze (Front oben/unten, Heck, Deckel). n = Richtung nach innen
@@ -241,7 +273,7 @@ const FRESH = () => ({ inCase: false, io: false, psu: false, psuScrews: 0, stand
     covers.forEach((c, i) => { c.g.visible = st.cover[i]; });
     const gc = st.inCase ? deps.gpuCovers() : [];
     gpuScrews.forEach(s => { const on = gc.includes(s.k); s.sc.visible = on && !!st.gscrew[s.k]; s.ring.visible = on && !st.gscrew[s.k]; s.hit.visible = on; });
-    io.position.copy(st.io ? ioIn.pos : ioOut.pos); io.rotation.copy(st.io ? ioIn.rot : ioOut.rot);
+    if (!io.userData.moving) { io.position.copy(st.io ? ioIn.pos : ioOut.pos); io.rotation.copy(st.io ? ioIn.rot : ioOut.rot); }
     if (!psu.userData.moving) psu.position.copy(st.psu ? psuIn : psuOut);
     psuScrews.forEach((s, i) => s.visible = st.psu && i < st.psuScrews);
     side.visible = st.side;
@@ -275,8 +307,9 @@ const FRESH = () => ({ inCase: false, io: false, psu: false, psuScrews: 0, stand
         : cab('eps8', [[RX + 2, 9, 17.5], [RX + 1.5, 9, 0], [e.x - 2, 4.5, e.z + 2], [e.x, 2.2, e.z]], 0.4);
       const gp = st.gpuPower && deps.gpuPlug();
       if (gp) {
-        if (back('pcie')) { const gz = Math.max(-15, Math.min(10, gp.z)); cab('pcie', [[RX + 10, 6, 17.5], [RX + 10, YT - 1.3, 17.5], [GX, YT - 1.3, gz], [GX, YT + 0.4, gz], [GX - 1, gp.y, gp.z + 1], [gp.x, gp.y + 0.8, gp.z]], 0.42); }
-        else cab('pcie', [[RX + 10, 6, 17.5], [gp.x + 1, gp.y + 3, gp.z + 4], [gp.x, gp.y + 0.8, gp.z]], 0.42);
+        const top = gp.y + 1.9;   // Kabel endet über dem gesteckten Stecker
+        if (back('pcie')) { const gz = Math.max(-15, Math.min(10, gp.z)); cab('pcie', [[RX + 10, 6, 17.5], [RX + 10, YT - 1.3, 17.5], [GX, YT - 1.3, gz], [GX, YT + 0.4, gz], [GX - 1, top + 1, gp.z + 1], [gp.x, top + 0.6, gp.z], [gp.x, top, gp.z]], 0.42); }
+        else cab('pcie', [[RX + 10, 6, 17.5], [gp.x + 1, top + 3, gp.z + 4], [gp.x, top + 0.6, gp.z], [gp.x, top, gp.z]], 0.42);
       }
     }
     const fanList = Object.entries(st.fans).filter(([, d]) => d);
@@ -285,13 +318,17 @@ const FRESH = () => ({ inCase: false, io: false, psu: false, psuScrews: 0, stand
       for (const [k] of fanList) {
         const p = FAN_SLOTS[k].pos, start = [p.x + (k === 'rear' ? 1.3 : k.startsWith('front') ? -1.3 : 0), p.y - 5.5, p.z + (k === 'top' ? 1.3 : 0)];
         if (back('fan')) cab('fan', [start, [start[0], YT - 1.3, start[2]], [GX, YT - 1.3, hdr.z], [GX, YT + 0.4, hdr.z], [hdr.x, 1.2, hdr.z]], 0.16, fanCableMat);
-        else cab('fan', [start, [(start[0] + hdr.x) / 2, 6, (start[2] + hdr.z) / 2], [hdr.x, 1.2, hdr.z]], 0.16, fanCableMat);
+        else if (k === 'rear' || k === 'top') {   // Heck/Deckel: an der Board-Oberkante entlang, nicht quer über RAM und CPU
+          const ez = -16.6;
+          cab('fan', [start, [start[0] + 0.3, 1.2, ez + 0.6], [start[0] + 1.2, 0.5, ez], [hdr.x + 0.6, 0.5, ez], [hdr.x + 0.6, 0.9, hdr.z - 1.2], [hdr.x, 1.2, hdr.z]], 0.16, fanCableMat);
+        } else cab('fan', [start, [(start[0] + hdr.x) / 2, 4, (start[2] + hdr.z) / 2], [hdr.x, 1.2, hdr.z]], 0.16, fanCableMat);
       }
     }
     // GPU-Stromanschluss: Klickpunkt
     const gpp = deps.gpuPlug();
     gpuRing.visible = !!gpp && st.inCase && st.psu && !st.gpuPower && !st.side; gpuHit.visible = !!gpp && st.inCase && st.psu && !st.side;
-    if (gpp) { gpuRing.position.set(gpp.x, gpp.y + 0.3, gpp.z); gpuHit.position.set(gpp.x, gpp.y + 0.3, gpp.z); }
+    if (gpp) { gpuRing.position.set(gpp.x, gpp.y + 0.3, gpp.z); gpuHit.position.set(gpp.x, gpp.y + 0.3, gpp.z); pciePlug.position.copy(gpp); }
+    pciePlug.visible = !!gpp && st.inCase && st.psu && st.gpuPower;
     buildAir();
   }
   // ---- Klick-Logik
@@ -367,11 +404,54 @@ const FRESH = () => ({ inCase: false, io: false, psu: false, psuScrews: 0, stand
   }
   function setIO(on) {
     if (on === st.io) return;
+    if (on && st.inCase) return deps.toast('Die I/O-Blende muss vor dem Mainboard eingesetzt werden – erst das Mainboard ausbauen.', 'warn');
     if (!on && st.inCase) return deps.toast('Die I/O-Blende kommt nur raus, wenn das Mainboard ausgebaut ist.', 'warn');
     const a = io.position.clone(), b = on ? ioIn.pos : ioOut.pos, ra = io.rotation.z, rb = on ? 0 : Math.PI / 2;
-    tween(0.8, k => { io.position.lerpVectors(a, b, k); io.position.y += Math.sin(k * Math.PI) * 5; io.rotation.z = ra + (rb - ra) * k; }, () => { st.io = on; sync(); deps.onChange(); });
+    io.userData.moving = true;
+    tween(0.8, k => { io.position.lerpVectors(a, b, k); io.position.y += Math.sin(k * Math.PI) * 5; io.rotation.z = ra + (rb - ra) * k; }, () => { io.userData.moving = false; st.io = on; sync(); deps.onChange(); });
     sound('click'); deps.act(on ? 'I/O-Blende eingedrückt' : 'I/O-Blende entfernt');
   }
+  // ---- Netzteil und I/O-Blende mit der Maus/dem Finger hineinschieben
+  const ghostMat = () => new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.5, depthTest: false });
+  const psuGhost = new THREE.Mesh(new THREE.BoxGeometry(14, 15, 8.6), ghostMat()); psuGhost.position.copy(psuIn); psuGhost.visible = false; psuGhost.renderOrder = 9; g.add(psuGhost);
+  const ioGhost = new THREE.Mesh(new THREE.BoxGeometry(0.2, ioH, ioW), ghostMat()); ioGhost.position.copy(ioIn.pos); ioGhost.visible = false; ioGhost.renderOrder = 9; g.add(ioGhost);
+  const DRAGS = {
+    psu: { obj: psu, inPos: psuIn, outPos: psuOut, snap: 5, lift: YH - YT + 1, ghost: psuGhost, has: () => st.psu },
+    ioshield: { obj: io, inPos: ioIn.pos, outPos: ioOut.pos, snap: 3.5, lift: YH - 4, ghost: ioGhost, has: () => st.io },
+  };
+  let cd = null;
+  function dragStart(id) {
+    const D = DRAGS[id]; if (!D || !st.on) return false;
+    if (deps.isPowered()) { deps.toast('Erst den PC ausschalten!', 'warn'); return false; }
+    if (st.side) { deps.toast('Erst das Seitenteil abnehmen.', 'warn'); return false; }
+    if (id === 'psu' && st.psu && (st.psuScrews || deps.cablesIn())) { deps.toast(st.psuScrews ? 'Erst die 4 Schrauben an der Rückwand lösen.' : 'Erst die Stromkabel vom Mainboard abziehen.', 'warn'); return false; }
+    if (id === 'ioshield' && st.inCase) { deps.toast(st.io ? 'Die I/O-Blende kommt nur raus, wenn das Mainboard ausgebaut ist.' : 'Die I/O-Blende muss vor dem Mainboard eingesetzt werden – erst das Mainboard ausbauen.', 'warn'); return false; }
+    cd = { id, D, near: D.has() }; D.obj.userData.moving = true; D.ghost.visible = true; return true;
+  }
+  function dragMove(pt) {
+    if (!cd) return;
+    const D = cd.D, dx = pt.x - D.inPos.x, dz = pt.z - D.inPos.z, d = Math.hypot(dx, dz);
+    cd.near = d < D.snap;
+    const e = Math.min(1, Math.max(0, (d - 0.5) / (D.snap * 1.4)));   // 0 = am Ziel, 1 = weit weg (angehoben)
+    const k = cd.near ? 0.5 : 0;   // in Zielnähe sanft einrasten
+    D.obj.position.set(pt.x + (D.inPos.x - pt.x) * k, D.inPos.y + e * e * (3 - 2 * e) * D.lift, pt.z + (D.inPos.z - pt.z) * k);
+    if (cd.id === 'ioshield') D.obj.rotation.set(0, 0, e * Math.PI / 2);
+    D.ghost.material.color.set(cd.near ? 0x22c55e : 0x38bdf8);
+  }
+  function dragEnd() {
+    if (!cd) return; const { id, D, near } = cd; cd = null; D.ghost.visible = false;
+    const was = D.has();
+    const to = near ? D.inPos : D.outPos, rz = id === 'ioshield' && !near ? Math.PI / 2 : 0;
+    const a = D.obj.position.clone(), r0 = D.obj.rotation.z;
+    tween(0.45, k => { const e = k * k * (3 - 2 * k); D.obj.position.lerpVectors(a, to, e); D.obj.rotation.z = r0 + (rz - r0) * e; }, () => {
+      D.obj.userData.moving = false;
+      if (id === 'psu') st.psu = near; else st.io = near;
+      sync(); deps.onChange();
+    });
+    if (near !== was) { sound('click'); deps.act(id === 'psu' ? (near ? 'Netzteil ins Gehäuse geschoben' : 'Netzteil ausgebaut') : (near ? 'I/O-Blende eingedrückt' : 'I/O-Blende entfernt')); }
+  }
+  function press(which) { pressAnim(which === 'reset' ? rbtn : btn); sound('click'); }
+
   function setSide(on) {
     if (on === st.side) return;
     if (on && !st.inCase) return deps.toast('Zuerst alles einbauen – das Seitenteil kommt zum Schluss.', 'warn');
@@ -462,5 +542,5 @@ const FRESH = () => ({ inCase: false, io: false, psu: false, psuScrews: 0, stand
     gpuScrewed: (() => { const c = deps.gpuCovers(); return c.length > 0 && c.every(k => st.gscrew[k]); })(), psuReady: st.psu && st.psuScrews === 4,
     gpuPower: !!st.gpuPower, air: airflow(),
   });
-  return { group: g, pick, st, sync, click, update, reset, setOn, installPSU, screwPSU, setIO, setSide, setFP, info, sound, RX, setAir, FAN_SLOTS, CABLE_NAME };
+  return { group: g, pick, st, sync, click, update, reset, setOn, installPSU, screwPSU, setIO, setSide, setFP, info, sound, RX, YT, setAir, FAN_SLOTS, CABLE_NAME, dragStart, dragMove, dragEnd, get dragging() { return !!cd; }, press };
 }

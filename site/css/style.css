@@ -16,8 +16,9 @@ button, select { font-family: inherit; }
 .vignette { position: fixed; inset: 0; pointer-events: none; z-index: 2;
   background: radial-gradient(ellipse at center, transparent 62%, rgba(2,4,9,0.55) 100%); }
 #labels-layer { position: fixed; inset: 0; pointer-events: none; z-index: 5; transition: opacity .3s; }
-#labels-layer.hidden { opacity: 0; }
-#labels-layer.hidden .pin-label { pointer-events: none; }
+/* „Namen“ aus: nur die Bauteil-Namen ausblenden – Steckplatz-Ziele und Datenweg-Hinweise bleiben */
+#labels-layer.hidden .pin-label { opacity: 0; pointer-events: none; }
+.pin-label { transition: opacity .3s; }
 
 .glass { background: var(--bg-panel); backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%);
   border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 12px 40px rgba(0,0,0,.45); }

@@ -7,7 +7,7 @@ import { buildBoardB550, BUSES_B550 } from './board-b550.js';
 import { BOARDS, BOARD_ID, IS_B550, BD, switchBoard, B760_ONLY } from './boardsel.js';
 import { buildCPU, buildCooler, buildRAM, buildGPU, buildNVMe, buildM2Heatsink, buildBattery, buildATXPlug, buildEPSPlug } from './parts.js';
 import { setAniso } from './textures.js';
-import { L, M } from './layout.js';
+import { L, M, BOARD, box, cyl } from './layout.js';
 import { createFlow, BUSES as BUSES_B760, BUS_TYPES } from './flow.js';
 import { bootSteps, ROUTES, SCENARIOS, DEFAULT_LAYOUT } from './sim.js';
 import { PAGES, PAGE_OF, MANUAL as MANUAL_B760, MANUAL_B550, PAGE_MANUAL_B550 } from './details.js';
@@ -54,7 +54,7 @@ setAniso(renderer.capabilities.getMaxAnisotropy());
 
 const labelRenderer = new CSS2DRenderer();
 labelRenderer.setSize(innerWidth, innerHeight);
-labelRenderer.domElement.id = 'labels-layer';
+labelRenderer.domElement.id = 'labels-layer'; labelRenderer.domElement.classList.add('hidden');   // Bauteilnamen beim Start aus
 document.body.appendChild(labelRenderer.domElement);
 
 const scene = new THREE.Scene();
@@ -348,6 +348,39 @@ const badBolt = new THREE.Group(); const badBoltHome = new THREE.Vector3();
   badBolt.userData.ring = ring; badBolt.userData.mesh = m;
   badBolt.position.set(p.x, 0, p.z); badBolt.visible = false; scene.add(badBolt); badBoltHome.set(p.x, 0, p.z);
 }
+// Ein/Aus-Taster auf der Werkbank: kleiner Taster am Kabel an den PW-Pins von F_PANEL (nur ohne Gehäuse)
+const benchSw = new THREE.Group(); scene.add(benchSw);
+{
+  const fl = board.labels.find(l => l.id === 'fpanel'), f = fl ? fl.pos.clone() : L(672, 893);
+  const pin = new THREE.Vector3(f.x + 0.3, 0.55, f.z - 0.13), sw = new THREE.Vector3(f.x + 2.2, -0.05, BOARD.h / 2 + 3.2);
+  const wire = (dz, col) => { const c = new THREE.CatmullRomCurve3([new THREE.Vector3(pin.x + dz, pin.y + 0.2, pin.z), new THREE.Vector3(pin.x + dz, 1.4, pin.z + 0.6), new THREE.Vector3(pin.x + 0.8 + dz, 0.6, BOARD.h / 2 + 0.6), new THREE.Vector3(sw.x - 0.6 + dz, 0.1, sw.z - 1.2), new THREE.Vector3(sw.x + dz * 0.5, 0.25, sw.z - 0.4)]);
+    const m = new THREE.Mesh(new THREE.TubeGeometry(c, 40, 0.07, 6), new THREE.MeshStandardMaterial({ color: col, roughness: 0.6 })); benchSw.add(m); };
+  wire(0, 0xf5f5f5); wire(0.25, 0x151515);
+  const plugH = box(0.6, 0.45, 0.3, M.plastic); plugH.position.set(pin.x + 0.12, pin.y + 0.15, pin.z); benchSw.add(plugH);
+  const base = box(1.6, 0.6, 1.1, M.plastic); base.position.set(sw.x, 0.25, sw.z); benchSw.add(base);
+  const cap = cyl(0.36, 0.3, new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 }), 20); cap.position.set(sw.x, 0.65, sw.z); benchSw.add(cap);
+  benchSw.userData.cap = cap;
+  benchSw.traverse(m => { if (m.isMesh) { m.userData.id = 'pwrsw'; board.pick.push(m); } });
+}
+function syncBenchSw() { const on = !(caseMode && caseObj.st.inCase); if (benchSw.visible === on) return; benchSw.visible = on; benchSw.traverse(m => m.layers.set(on ? 0 : 1)); }   // Ebene 1: wird weder gezeichnet noch getroffen
+function pressCap(m) { const y0 = m.position.y; tween(0.25, k => { m.position.y = y0 - Math.sin(k * Math.PI) * 0.15; }, () => { m.position.y = y0; }); }
+// Taster: Ein/Aus (kurz drücken) bzw. Reset (Neustart nur bei laufendem PC)
+function pressPower(src) {
+  if (src === 'bench' && !benchSw.visible) return;
+  if (src === 'case') {
+    caseObj.press('power');
+    if (!caseObj.st.fp) return toast('Der Gehäuse-Taster ist noch nicht mit dem Mainboard verbunden – Front-Panel-Kabel an F_PANEL anschließen.', 'warn');
+  } else pressCap(benchSw.userData.cap);
+  act(powered ? 'Ein/Aus-Taster gedrückt (PC aus)' : 'Ein/Aus-Taster gedrückt');
+  powerOn();
+}
+function pressReset() {
+  caseObj.press('reset');
+  if (!caseObj.st.fp) return toast('Der Reset-Taster ist noch nicht verbunden – Front-Panel-Kabel an F_PANEL anschließen.', 'warn');
+  if (!powered) return toast('Reset startet nur einen laufenden PC neu – der PC ist aus.', 'info');
+  act('Reset-Taster gedrückt: Neustart'); toast('Reset: Der PC startet neu.', 'info');
+  powerOff(); setTimeout(() => powerOn(), 600);
+}
 function setBadBolt(on) {
   badBolt.visible = on; badBolt.userData.ring.visible = false;
   const i = board.pick.indexOf(badBolt.userData.mesh);
@@ -366,7 +399,9 @@ const caseObj = createCase(scene, {
   cablesIn: () => !!(S.atx24.occupant || S.eps8.occupant),
   slotPos: (k) => k === 'fpanel' ? L(672, 893) : null,
   plugPos: (k) => S[k].occupant ? S[k].pos : null,
-  gpuPlug: () => { const p = partById.gpu; if (!p.slot || !caseMode || !caseObj.st.inCase || p.moving) return null; const b = new THREE.Box3().setFromObject(p.obj); return new THREE.Vector3(b.max.x - 2.5, b.max.y, (b.min.z + b.max.z) / 2); },
+  gpuPlug: () => { const p = partById.gpu; if (!p.slot || !caseMode || !caseObj.st.inCase || p.moving) return null; p.obj.updateMatrixWorld(true); return p.obj.localToWorld(p.obj.userData.plug.clone()); },
+  // Anschlüsse der Rück-I/O (Weltkoordinaten bei eingebautem Board) → Öffnungen der I/O-Blende
+  ioPorts: () => { const out = []; board.root.updateMatrixWorld(true); board.root.traverse(m => { if (m.isMesh && m.userData.id === 'io') { const b = new THREE.Box3().setFromObject(m); out.push({ z0: b.min.z, z1: b.max.z, y0: b.min.y, y1: b.max.y }); } }); return out; },
   fanHeader: () => L(738, 430),
 });
 const tilt = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -0.16));
@@ -502,22 +537,22 @@ function caseNext() {
   const st = caseObj.st, i = caseObj.info(), gpu = !!partById.gpu.slot;
   if (powered) return null;
   if (st.side && !st.inCase) return { t: 'Seitenteil abnehmen, damit du ins Gehäuse kommst.', b: '🪟 Seitenteil abnehmen', go: () => caseObj.setSide(false) };
-  if (!st.psu) return { t: 'Das Netzteil kommt zuerst ins Gehäuse (unten hinten).', b: '⬇ Netzteil einsetzen', go: () => caseObj.installPSU(true), sel: 'psu' };
+  if (!st.psu) return { t: 'Das Netzteil kommt zuerst ins Gehäuse (unten hinten) – mit der Maus/dem Finger hineinziehen oder den Knopf nutzen.', b: '⬇ Netzteil einsetzen', go: () => caseObj.installPSU(true), sel: 'psu' };
   if (st.psuScrews < 4) return { t: 'Netzteil mit 4 Schrauben an der Rückwand befestigen.', b: '🪛 Festschrauben', go: () => caseObj.screwPSU(true), sel: 'psu' };
-  if (!st.io) return { t: 'I/O-Blende von innen in die Rückwand drücken – vor dem Mainboard!', b: '⬇ I/O-Blende einsetzen', go: () => caseObj.setIO(true), sel: 'ioshield' };
+  if (!st.io) return { t: 'I/O-Blende von innen in die Rückwand drücken (hineinziehen) – vor dem Mainboard!', b: '⬇ I/O-Blende einsetzen', go: () => caseObj.setIO(true), sel: 'ioshield' };
   if (!st.inCase && (!i.standoffsOk || i.wrongStandoff)) return { t: i.wrongStandoff ? 'Ein Abstandsbolzen sitzt an einer Stelle OHNE Montageloch im Board – wieder entfernen (anklicken)!' : 'Abstandsbolzen setzen: auf die gelben Ringe klicken – aber nur dort, wo das Mainboard ein Montageloch hat (6 Stück).', b: '🔦 Mit dem Board vergleichen', go: () => toast(`Das Board hat 6 Montagelöcher. ${i.wrongStandoff ? 'Mindestens ein Bolzen sitzt an einer Stelle OHNE Loch → Kurzschlussgefahr!' : `${st.standoff.filter(Boolean).length} Bolzen gesetzt.`}`, i.wrongStandoff ? 'warn' : 'info') };
   if (!st.inCase && (S.atx24.occupant || S.eps8.occupant)) return { t: 'Stromstecker vom Mainboard abziehen, bevor es ins Gehäuse kommt.', b: null };
   if (!st.inCase && gpu) return { t: 'Grafikkarte erst nach dem Mainboard einbauen – jetzt herausnehmen.', b: null };
   if (!st.inCase) return { t: 'Mainboard ins Gehäuse setzen.', b: '⬇ Mainboard einsetzen', go: () => boardFly(true) };
   if (i.boardScrews < i.boardScrewsMax) return { t: `Mainboard festschrauben: grüne Ringe anklicken (${i.boardScrews}/${i.boardScrewsMax}).`, b: null };
   if (!S.atx24.occupant || !S.eps8.occupant) return { t: '24-Pin- und 8-Pin-Stecker vom Netzteil am Mainboard anstecken (Stecker antippen → Steckplatz antippen).', b: null };
-  if (!st.fp) return { t: 'Front-Panel-Kabel (Power-Taster, LEDs) an F_PANEL anschließen.', b: '🔌 Anschließen', go: () => caseObj.setFP(true) };
+  if (!st.fp) return { t: 'Front-Panel-Kabel (Power-/Reset-Taster, LEDs) an F_PANEL anschließen – dann funktionieren die Taster vorne am Gehäuse.', b: '🔌 Anschließen', go: () => caseObj.setFP(true) };
   if (gpu && !i.gpuScrewed) return { t: 'Grafikkarte am Slotblech festschrauben (grüne Ringe an der Rückwand).', b: null };
   if (gpu && !st.gpuPower) return { t: 'PCIe-Stromkabel an die Grafikkarte anschließen.', b: '🔌 PCIe-Strom anschließen', go: () => caseObj.click('gpupow') };
   if (!i.air.tidy) return { t: 'Kabel hinter den Mainboard-Träger verlegen: Kabel anklicken.', b: null };
   if (i.air.level !== 'gut') return { t: 'Lüfter einsetzen und ausrichten: vorne rein, hinten/oben raus (Lüfter anklicken).', b: st.air ? null : '💨 Luftstrom anzeigen', go: () => { caseObj.setAir(true); stats.airView = true; taskEvent('airview'); refresh(); } };
   if (!st.side) return { t: 'Seitenteil wieder montieren – dann kann der PC starten.', b: '🪟 Seitenteil montieren', go: () => caseObj.setSide(true) };
-  return { t: 'Fertig eingebaut! Jetzt den PC einschalten.', b: '⏻ PC einschalten', go: () => powerOn(), done: true };
+  return { t: 'Fertig eingebaut! Jetzt den PC einschalten – mit dem Taster vorne am Gehäuse.', b: '⏻ PC einschalten', go: () => powerOn(), done: true };
 }
 function renderCaseGuide() {
   let g = $('#case-guide');
@@ -710,7 +745,8 @@ $('#btn-overview').onclick = () => { deselect(); flyTo(HOME.pos, HOME.target, 1)
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 const LIFT = 5;
 const dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -LIFT);
-let drag = null, downAt = null, downCase = null;
+let drag = null, downAt = null, downCase = null, caseDrag = null;
+const caseFloor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const snapMarker = new THREE.Mesh(new THREE.BoxGeometry(1, 0.05, 1), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45, depthWrite: false }));
 snapMarker.visible = false; scene.add(snapMarker);
 const SNAP_SIZE = { cpu: [4.2, 5], cooler: [9, 9], ram: [0.9, 14], gpu: [9.5, 1.1], nvme: [8.2, 2.4], m2hs: [11.2, 2.6], bat: [2.4, 2.4], atx24: [1.4, 4.6], eps8: [2.1, 1.5] };
@@ -812,7 +848,11 @@ renderer.domElement.addEventListener('pointerdown', e => {
   setNDC(e); downAt = { x: e.clientX, y: e.clientY }; downCase = null;
   if (boardFlying) return;
   const hit = hitPartFull(); const ch = hitCase();
-  if (ch && (!hit || ch.distance < ray.ray.origin.distanceTo(hit.point) - 0.05)) { downCase = ch.object.userData.cid; return; }
+  if (ch && (!hit || ch.distance < ray.ray.origin.distanceTo(hit.point) - 0.05)) {
+    downCase = ch.object.userData.cid;
+    if (downCase === 'psu' || downCase === 'ioshield') { caseDrag = { id: downCase, started: false }; controls.enabled = false; }
+    return;
+  }
   const p = hit?.p;
   if (p && !p.moving) {
     const why = p.slot ? canRemove(p) : null;
@@ -824,6 +864,16 @@ renderer.domElement.addEventListener('pointerdown', e => {
 });
 renderer.domElement.addEventListener('pointermove', e => {
   setNDC(e);
+  if (caseDrag) {   // Netzteil / I/O-Blende schieben
+    if (!caseDrag.started) {
+      if (Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6) return;
+      caseDrag.started = caseObj.dragStart(caseDrag.id);
+      if (!caseDrag.started) { caseDrag = null; downCase = null; controls.enabled = true; return; }
+    }
+    caseFloor.constant = -(caseObj.group.position.y + caseObj.YT);
+    const pt = new THREE.Vector3(); if (ray.ray.intersectPlane(caseFloor, pt)) caseObj.dragMove(pt.sub(caseObj.group.position));
+    return;
+  }
   if (!drag) { container.classList.toggle('pointer-hover', !!hitPart() || !!hitCase()); return; }
   if (!drag.started && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 6) return;
   const p = drag.p;
@@ -852,16 +902,19 @@ renderer.domElement.addEventListener('pointermove', e => {
 });
 window.addEventListener('pointerup', e => {
   snapMarker.visible = false;
+  if (caseDrag) { const cdr = caseDrag; caseDrag = null; controls.enabled = true; if (cdr.started) { caseObj.dragEnd(); downCase = null; downAt = null; return; } }
   if (!drag) {
     if (downCase && downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 5) {
       const c = downCase; downCase = null; downAt = null;
+      if (c === 'pwrbtn') return pressPower('case');
+      if (c === 'rstbtn') return pressReset();
       if (c.startsWith('m2screw:')) screwM2(c.split(':')[1]);
       else if (!caseObj.click(c)) select(c.split(':')[0] === 'cover' ? 'slotcover' : c.split(':')[0], false);
       return;
     }
     if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) < 5 && e.target === renderer.domElement) {
       setNDC(e); const tk = hitTarget(); if (tk) { placeInto(tk); downAt = null; return; }
-      clearTargets(); const id = hitAny(); if (id) select(id, false);
+      clearTargets(); const id = hitAny(); if (id === 'pwrsw') { pressPower('bench'); downAt = null; return; } if (id) select(id, false);
     }
     downAt = null; return;
   }
@@ -966,7 +1019,9 @@ function busRates() {
   set('lan', 0.125, '1 Gbit/s ≈ 0,125 GB/s');
 }
 function refresh() {
-  busRates(); syncM2(); if (caseMode) caseObj.sync();
+  busRates(); syncM2(); if (caseMode) caseObj.sync(); syncBenchSw();
+  // Im Gehäuse kommen 24-Pin/8-Pin-Adern vom Netzteilkabel – die losen Adern am Stecker ausblenden
+  for (const id of ['atx24', 'eps8']) { const p = partById[id], hide = caseMode && caseObj.st.psu && !!p.slot; p.obj.traverse(m => { if (m.userData.wire) m.visible = !hide; }); }
   renderCaseGuide(); fixHint();
   // Im Szenario zeigt der Systemcheck nur, was man sehen kann – versteckte Defekte nicht
   $('#check-list').innerHTML = checks().map(([n, st, t]) => `<li class="${st}"><span class="ico">${st === 'ok' ? '✓' : st === 'warn' ? '!' : '✕'}</span><div><b>${esc(n)}</b><small>${esc(t)}</small></div></li>`).join('');
@@ -1655,7 +1710,7 @@ document.querySelectorAll('.tab').forEach(b => b.onclick = () => setTab(b.datase
 let explode = 0, explodeTarget = 0;
 const toggles = {
   explode: () => { explodeTarget = explodeTarget ? 0 : 1; return !!explodeTarget; },
-  labels: () => { const on = labelRenderer.domElement.classList.toggle('hidden') === false; flow.setLabels(on); return on; },
+  labels: () => labelRenderer.domElement.classList.toggle('hidden') === false,
   rotate: () => (controls.autoRotate = !controls.autoRotate),
   side: () => $('#side').classList.toggle('open'),
   flow: () => { if (player.kind === 'boot') { toast('Erst die Start-Simulation beenden.', 'warn'); return false; } stopSeq(); soloBus = null; showAllBuses(!allBuses); return allBuses; },
@@ -1710,7 +1765,7 @@ function loop() {
     if (k >= 1) { tweens.splice(i, 1); tw.done && tw.done(); }
   }
   explode += (explodeTarget - explode) * Math.min(1, dt * 6);
-  board.root.position.copy(asm); flowRoot.position.copy(asm); badBolt.position.set(badBoltHome.x + asm.x, asm.y, badBoltHome.z + asm.z);
+  board.root.position.copy(asm); flowRoot.position.copy(asm); benchSw.position.copy(asm); badBolt.position.set(badBoltHome.x + asm.x, asm.y, badBoltHome.z + asm.z);
   caseObj.update(dt);
   for (const p of parts) {
     tmpV.copy(p.base.pos); if (p.slot) { tmpV.y += p.off * explode; tmpV.add(asm); }
@@ -1844,8 +1899,9 @@ cardboard = createCardboard({
   pick: () => [...pickParts, ...board.pick],
   // M.2-Schrauben haben Vorrang: wer auf das Schraubenende schaut, schraubt – und baut die SSD nicht versehentlich aus
   priority: () => ['m2a', 'm2p'].filter(k => m2Hot[k].hit.visible).map(k => m2Hot[k].vr),
-  nameOf: g => g.startsWith('cid:m2screw:') ? `M.2-Schraube (${S[g.split(':')[2]].name})` : g.startsWith('part:') ? titleOf(partById[g.slice(5)]?.info) : titleOf(g.slice(3)),
+  nameOf: g => g === 'id:pwrsw' ? 'Ein/Aus-Taster' : g.startsWith('cid:m2screw:') ? `M.2-Schraube (${S[g.split(':')[2]].name})` : g.startsWith('part:') ? titleOf(partById[g.slice(5)]?.info) : titleOf(g.slice(3)),
   act: g => {
+    if (g === 'id:pwrsw') { if (!benchSw.visible) return null; const was = powered; pressPower('bench'); return { t: 'Ein/Aus-Taster', s: was ? '⏻ PC aus' : '⏻ PC startet' }; }
     if (g.startsWith('cid:m2screw:')) {
       const k = g.split(':')[2], p = S[k].occupant ? partById[S[k].occupant] : null; if (!p) return null;
       if (powered) return { t: 'Erst den PC ausschalten!', s: '' };
@@ -1969,4 +2025,4 @@ initI18n();
 }
 // Handy: Erklärung im Start-Ablauf nur auf Antippen der Überschrift
 $('#seq-title').addEventListener('click', () => { if (document.body.classList.contains('ui-phone')) $('#seq-banner').classList.toggle('more'); });
-window.__app = { showTargets, placeInto, get target() { return target; }, goTo, renderCaseGuide, renderer, get xrHands() { return questXR.hands; }, questXR, ar, cardboard, konfig, caseObj, boardFly, screwM2, setCaseMode, get caseMode() { return caseMode; }, get cmos() { return cmos; }, bios, requestSetup, openDetail, parts: partById, slots: S, select, toggle, powerOn, camera, controls, startScenario, SCENARIOS, player, flow, faults, state };
+window.__app = { pressPower, pressReset, benchSw, showTargets, placeInto, get target() { return target; }, goTo, renderCaseGuide, renderer, get xrHands() { return questXR.hands; }, questXR, ar, cardboard, konfig, caseObj, boardFly, screwM2, setCaseMode, get caseMode() { return caseMode; }, get cmos() { return cmos; }, bios, requestSetup, openDetail, parts: partById, slots: S, select, toggle, powerOn, camera, controls, startScenario, SCENARIOS, player, flow, faults, state };
