@@ -249,6 +249,11 @@ Aufträge: **Kassen-PC für Marios Pizza** (Windows 11 auf diesem PC), **Bestell
 - **Installationsprotokoll:** wird automatisch aus allen Schritten erstellt, mit Prüfung gegen den Auftrag (Punkte), eigenen Bemerkungen, Druck/PDF und Abgabe an die Lehrkraft. In der Lehrer-Ansicht: Karte „💿 Installationsprotokolle“.
 - Nach einer Installation auf diesem PC bootet das Modell von der neuen SSD (Boot-Reihenfolge im BIOS).
 
+## Leiste oben und Werkbank (v28/v29)
+- Oben: **⏻ Einschalten/Ausschalten** (immer erreichbar) und die Bereiche Gehäuse · Netzteil · Installation · Konfigurator · Lexikon · Quiz. Ein zweiter Klick auf den aktiven Bereich führt zurück zum Mainboard (z. B. Gehäuse-Modus verlassen).
+- Lernpfad Stufe 2: Reihenfolge CPU ausbauen → Sockel untersuchen → CPU und Kühler einbauen (wird so geprüft).
+- Netzteil-Werkbank: Schritt-Anzeige über dem Multimeter; Masse-Pins bekommen automatisch die schwarze, alle anderen die rote Messspitze – die Reihenfolge ist egal. Effizienz-Auftrag zählt bei jeder Eingabe.
+
 ## Bereichs-Tabs, Szenario-Prüfung, Cardboard (v27)
 - **Bereichs-Tabs oben:** Mainboard · System · Gehäuse · Netzteil · Installation · Konfigurator · Lexikon · Quiz. Ein Klick wechselt den Bereich und schließt den vorherigen; der aktive Bereich ist markiert. Die Ansichts-Werkzeuge (Busse, Explosion, Namen, Drehen, AR, Cardboard …) stehen jetzt immer in der Leiste rechts. Bei wenig Platz rutschen die Tabs unter den Kopfbereich bzw. zeigen nur Symbole.
 - **Szenarien:** Die letzte Aufgabe („PC startet …“) gilt erst, wenn der Fehler behoben ist UND danach neu gestartet wurde. Jede Änderung an Hardware, BIOS oder Gehäuse macht den letzten Start ungültig. Ist die Reparatur fertig, kommt der Hinweis „jetzt den PC starten“.

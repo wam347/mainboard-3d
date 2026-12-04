@@ -830,3 +830,13 @@ body.ui-phone #areas button .lb { display: none; }
 body.vr-on #areas { display: none; }
 #areas.tight button:not(.on) .lb { display: none; }
 #areas.tight button { padding: 7px 10px; }
+.pb-steps { list-style: none; margin: 0 0 10px; padding: 8px 10px; display: grid; gap: 3px; font-size: 13px; background: #0b1220; border: 1px solid var(--border); border-radius: 10px; }
+.pb-steps li { color: #94a3b8; }
+.pb-steps li.ok { color: #86efac; }
+.pb-steps li.now { color: #fde68a; font-weight: 700; }
+body.ui-touch .pb-pin { cursor: pointer; }
+#areas .area-power { border-color: rgba(34,197,94,.6); background: rgba(34,197,94,.14); color: #dcfce7; }
+#areas .area-power.on { border-color: rgba(239,68,68,.7); background: rgba(239,68,68,.16); color: #fee2e2; }
+#areas .area-power.on::after { display: none; }
+#areas .area-sep { flex: 0 0 1px; align-self: stretch; margin: 4px 4px; background: var(--border); }
+#areas.tight .area-power .lb { display: none; }

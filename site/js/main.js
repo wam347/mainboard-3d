@@ -1268,8 +1268,6 @@ renderLegend();
 
 // ================================================================ Bereichs-Tabs oben (Paket C)
 const AREAS = [
-  ['board', '🧩', 'Mainboard', 'Mainboard ansehen, Teile ein- und ausbauen'],
-  ['system', '⏻', 'System', 'PC starten, Start-Ablauf, BIOS-Setup'],
   ['case', '🖥', 'Gehäuse', 'Mainboard ins Gehäuse einbauen, Luftstrom', 'btn-case'],
   ['psu', '🔌', 'Netzteil', 'Netzteil-Werkbank: messen, testen, Effizienz', 'btn-psu'],
   ['os', '💿', 'Installation', 'Windows 11 / Ubuntu Server installieren', 'btn-os'],
@@ -1278,7 +1276,7 @@ const AREAS = [
   ['quiz', '🧠', 'Quiz', 'Wissensquiz', 'btn-quiz'],
 ];
 const areaNav = document.createElement('nav'); areaNav.id = 'areas'; areaNav.className = 'glass';
-areaNav.innerHTML = AREAS.map(([id, ic, name, tip]) => `<button data-area="${id}" title="${tip}"><span class="ic no-tl">${ic}</span><span class="lb">${name}</span></button>`).join('');
+areaNav.innerHTML = `<button id="area-power" class="area-power" title="PC ein- oder ausschalten (Taste P)"><span class="ic no-tl">⏻</span><span class="lb">Einschalten</span></button><span class="area-sep"></span>` + AREAS.map(([id, ic, name, tip]) => `<button data-area="${id}" title="${tip}"><span class="ic no-tl">${ic}</span><span class="lb">${name}</span></button>`).join('');
 document.body.appendChild(areaNav);
 for (const a of AREAS) if (a[4]) $('#' + a[4]).classList.add('area-moved');   // alte Knöpfe in der Leiste ausblenden (Funktion bleibt)
 function closeOverlays(except) {
@@ -1302,6 +1300,7 @@ function currentArea() {
 }
 function renderAreas() {
   const cur = currentArea();
+  const pw = $('#area-power'); if (pw) { pw.classList.toggle('on', powered); pw.querySelector('.lb').textContent = powered ? 'Ausschalten' : 'Einschalten'; }
   areaNav.querySelectorAll('[data-area]').forEach(b => {
     const a = AREAS.find(x => x[0] === b.dataset.area), orig = a[4] && $('#' + a[4]);
     b.classList.toggle('on', b.dataset.area === cur);
@@ -1310,10 +1309,12 @@ function renderAreas() {
   });
 }
 areaNav.addEventListener('click', (e) => {
+  if (e.target.closest('#area-power')) { $('#btn-power').click(); setTimeout(renderAreas, 50); return; }
   const b = e.target.closest('[data-area]'); if (!b) return;
   const id = b.dataset.area, a = AREAS.find(x => x[0] === id);
   if (b.classList.contains('locked')) return;   // Schloss-Hinweis kommt über den Klick-Abfang
-  if (id === currentArea() && id !== 'system') { renderAreas(); return; }
+  // nochmal auf den aktiven Bereich = zurück zum Mainboard (z. B. Gehäuse-Modus verlassen)
+  if (id === currentArea()) { closeOverlays(); if (id === 'case') setCaseMode(false); areaPick = 'board'; setTimeout(renderAreas, 50); return; }
   closeOverlays(id); areaPick = id;
   if (id === 'board') { if (caseMode) setCaseMode(false); flyTo(HOME.pos, HOME.target, 0.8); }
   else if (id === 'system') { if (caseMode && !caseObj.st.inCase) setCaseMode(false); $('#side').classList.add('open'); document.querySelector('[data-toggle="side"]')?.classList.add('active'); setTab('sys'); if (!powered) toast('Mit „⏻ PC einschalten“ startest du den PC. Entf beim Start öffnet das BIOS-Setup.', 'info'); }

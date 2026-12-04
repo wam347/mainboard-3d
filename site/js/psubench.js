@@ -105,11 +105,24 @@ export function createPsuBench({ toast, getLoad }) {
   }
   const legend = () => `<div class="pb-legend">${Object.entries(RAIL).map(([k, t]) => `<span><i style="background:${WIRE[k]}"></i>${t}</span>`).join('')}</div>`;
 
+  // Schritt-für-Schritt-Anzeige über dem Multimeter
+  function guideHTML() {
+    const railOf = (p) => p && CONNS.find(c => c.id === p[0]).rail(p[1]);
+    const steps = [
+      ['Netzschalter am Netzteil einschalten (I)', st.sw],
+      ['Büroklammer: PS_ON (grün, Pin 16) mit Masse brücken', st.sw && st.clip],
+      ['Drehschalter auf V⎓ 20 V', st.mode === 'dc'],
+      ['Schwarze Spitze auf einen Masse-Pin (schwarz, z. B. 15)', railOf(st.black) === 'gnd'],
+      ['Rote Spitze auf den Pin, den du messen willst (z. B. 10 = +12 V)', !!st.red && railOf(st.black) === 'gnd'],
+    ];
+    const next = steps.findIndex(x => !x[1]);
+    return `<ol class="pb-steps">${steps.map(([t, ok], i) => `<li class="${ok ? 'ok' : i === next ? 'now' : ''}">${ok ? '✓' : (i + 1) + '.'} ${t}</li>`).join('')}</ol>`;
+  }
   function meterHTML() {
     const r = reading();
     return `<div class="pb-grid">
       <div>
-        <p class="pb-hint">Netzteil einschalten, dann Messspitzen anlegen: zuerst <b>schwarz</b> (Masse), dann <b>rot</b> (zu messender Pin). Erneut klicken versetzt die rote Spitze.</p>
+        ${guideHTML()}
         <div class="pb-psu"><label class="pb-sw"><input type="checkbox" id="pb-sw" ${st.sw ? 'checked' : ''}> Netzschalter (I/O) am Netzteil</label>
           <label class="pb-sw"><input type="checkbox" id="pb-clip" ${st.clip ? 'checked' : ''}> 📎 Büroklammer: PS_ON (grün, Pin 16) mit Masse brücken</label>
           <span class="pb-fan ${st.sw && st.clip && st.dut !== '5vsb' ? 'spin' : ''}" title="Netzteil-Lüfter">✇</span>
@@ -197,12 +210,16 @@ export function createPsuBench({ toast, getLoad }) {
     $('#pb-sw', body) && ($('#pb-sw', body).onchange = e => { st.sw = e.target.checked; render(); });
     $('#pb-clip', body) && ($('#pb-clip', body).onchange = e => { st.clip = e.target.checked; if (st.clip && st.sw) taskEvent('bench', { act: 'clip' }); if (st.clip && st.sw && st.dut === '5vsb') toast('Nichts passiert – das Netzteil springt nicht an.', 'warn'); render(); });
     body.querySelectorAll('.pb-pin').forEach(g => g.onclick = () => {
-      const p = [g.dataset.c, +g.dataset.n];
-      if (st.next === 'black') { st.black = p; st.next = 'red'; } else { st.red = p; }
+      const p = [g.dataset.c, +g.dataset.n], rail = CONNS.find(c => c.id === p[0]).rail(p[1]);
+      // Masse-Pin → schwarze Spitze, sonst → rote Spitze (außer man hat ausdrücklich „schwarz“ gewählt)
+      if (st.next === 'black' && (rail === 'gnd' || st.forceBlack)) { st.black = p; st.next = 'red'; st.forceBlack = false; }
+      else if (rail === 'gnd' && !st.black) { st.black = p; st.next = 'red'; }
+      else { st.red = p; if (!st.black) toast('Rote Spitze liegt. Jetzt die schwarze Spitze auf einen Masse-Pin (schwarz) setzen.', 'info'); }
+      if (!st.sw || !st.clip) toast(!st.sw ? 'Das Netzteil ist noch aus – erst den Netzschalter einschalten.' : 'Das Netzteil steht im Standby – erst PS_ON mit der Büroklammer brücken. Dann liegen die Spannungen an.', 'info');
       render();
     });
     body.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { st.mode = b.dataset.mode; render(); });
-    body.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { if (b.dataset.p === 'clear') { st.black = st.red = null; st.next = 'black'; } else st.next = b.dataset.p; render(); });
+    body.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { if (b.dataset.p === 'clear') { st.black = st.red = null; st.next = 'black'; } else { st.next = b.dataset.p; st.forceBlack = b.dataset.p === 'black'; } render(); });
     body.querySelectorAll('[data-plug]').forEach(b => b.onclick = () => { st.tester[b.dataset.plug] = !st.tester[b.dataset.plug]; render(); });
     $('#pb-new', body) && ($('#pb-new', body).onclick = () => {
       const keys = Object.keys(FAULTS); let k; do { k = keys[Math.floor(Math.random() * keys.length)]; } while (k === st.dut && Math.random() < 0.7);
@@ -218,9 +235,9 @@ export function createPsuBench({ toast, getLoad }) {
       $('#pb-res', body).innerHTML = ok ? `<p class="pb-ok">✓ Richtig! Diagnose: ${FAULTS[st.dut].label}.</p>` : `<p class="pb-no">✕ Leider nicht. Miss noch einmal genau – vergleiche mit den Toleranzen.</p>`;
       if (ok) taskEvent('bench', { act: 'diag', fault: st.dut });
     });
-    const effIn = (id, k, num = true) => { const el = $('#' + id, body); if (el) el.onchange = () => { st.eff[k] = num ? +el.value : el.value; taskEvent('bench', { act: 'eff' }); render(); }; };
+    const effIn = (id, k, num = true) => { const el = $('#' + id, body); if (el) { el.onchange = () => { st.eff[k] = num ? +el.value : el.value; taskEvent('bench', { act: 'eff' }); render(); }; el.oninput = () => taskEvent('bench', { act: 'eff' }); } };
     effIn('pe-watt', 'watt'); effIn('pe-load', 'load'); effIn('pe-cls', 'cls', false); effIn('pe-h', 'hours'); effIn('pe-d', 'days'); effIn('pe-p', 'price');
-    $('#pe-take', body) && ($('#pe-take', body).onclick = () => { const l = getLoad(); if (l) { st.eff.load = l; render(); } });
+    $('#pe-take', body) && ($('#pe-take', body).onclick = () => { const l = getLoad(); if (l) { st.eff.load = l; taskEvent('bench', { act: 'eff' }); render(); } });
   }
   function open(tab) { if (tab) st.tab = tab; m.hidden = false; render(); }
   function close() { m.hidden = true; }
