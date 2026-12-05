@@ -982,9 +982,18 @@ route('GET', '/api/badges', (req, res) => {
 // ---------------------------------------------------------------- PC-Konfigurator
 const CATALOG_DEFAULT_PATH = path.join(SITE, 'data', 'catalog.json');
 function catalog() {
+  const def = JSON.parse(fs.readFileSync(CATALOG_DEFAULT_PATH, 'utf8'));
   const row = q1("SELECT value FROM settings WHERE key = 'catalog'");
-  if (row) { try { return JSON.parse(row.value); } catch { } }
-  return JSON.parse(fs.readFileSync(CATALOG_DEFAULT_PATH, 'utf8'));
+  if (!row) return def;
+  let c; try { c = JSON.parse(row.value); } catch { return def; }
+  // Neue Bereiche aus der mitgelieferten Datei ergänzen (z. B. Fertiggeräte für das Kundenprojekt),
+  // gespeicherte Preise der Lehrkraft bleiben erhalten.
+  if (!Array.isArray(c.deviceCats)) c.deviceCats = def.deviceCats || [];
+  if (!Array.isArray(c.devices)) c.devices = [];
+  const have = new Set(c.devices.map(d => d.id));
+  for (const d of def.devices || []) if (!have.has(d.id)) c.devices.push(d);
+  c.finance = { ...(def.finance || {}), ...(c.finance || {}) };
+  return c;
 }
 function cleanSel(s) { const o = {}; for (const k of SLOTS) if (s && typeof s[k] === 'string' && s[k].length < 60) o[k] = s[k]; return o; }
 route('GET', '/api/catalog', (req, res) => send(res, 200, catalog()));
@@ -1034,6 +1043,15 @@ function validCatalog(c) {
     if (ids.has(p.id)) return `Doppelte ID: ${p.id}`; ids.add(p.id);
   }
   for (const o of c.orders) if (!o.id || !o.title || typeof o.budget !== 'number' || !Array.isArray(o.reqs)) return `Auftrag „${o.title || o.id}“: id, title, budget, reqs sind Pflicht.`;
+  if (c.devices !== undefined) {
+    if (!Array.isArray(c.devices)) return 'devices muss eine Liste sein.';
+    const dids = new Set();
+    for (const d of c.devices) {
+      if (!d.id || !d.cat || !d.name || typeof d.price !== 'number' || d.price < 0) return `Gerät „${d.name || d.id}“: id, cat, name und price (Zahl) sind Pflicht.`;
+      if (dids.has(d.id)) return `Doppelte Geräte-ID: ${d.id}`; dids.add(d.id);
+    }
+  }
+  if (c.finance !== undefined) for (const [k, v] of Object.entries(c.finance)) if (k !== 'note' && (typeof v !== 'number' || v < 0)) return `Finanzierungswert „${k}“ muss eine Zahl ≥ 0 sein.`;
   return null;
 }
 route('PUT', '/api/admin/catalog', (req, res, b) => {

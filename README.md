@@ -408,3 +408,11 @@ site/data/components.json  Texte und technische Daten der Bauteile
 ## Info-Fenster und Cardboard-Fokus (Dez. 2026)
 - PC: Das Info-Fenster beginnt unter der Bereichs-Tab-Leiste und wird nicht mehr überlappt.
 - Cardboard: Wer ein Bauteil anschaut, sieht bei halb gefülltem Fokusring die Info-Tafel dazu; bei vollem Ring wird es ein- oder ausgebaut. Die Info-Tafel bleibt auch beim Einschalten des PCs offen.
+
+## Gerätekatalog für das Kundenprojekt
+
+Der Katalog (`site/data/catalog.json`, in der Lehrer-Ansicht unter Konfigurator → Katalog bearbeitbar) enthält neben den PC-Bauteilen auch
+Fertiggeräte (`devices`: Laptops, Tablets, Thin Clients, Monitore, Kassen-Zubehör) und Finanzierungswerte (`finance`: Leasingfaktor, Miete, DaaS, Kreditzins).
+Das Lernspiel **Kundenprojekt – Marios Pizzakette** (Repo `wam347/kundenprojekt`) lädt diese Daten über `GET /api/catalog`.
+Preise also nur hier ändern – das Kundenprojekt übernimmt sie automatisch (alle 15 Minuten oder per „Jetzt neu laden“).
+Ein früher gespeicherter Katalog wird beim Abruf automatisch um neue Geräte ergänzt; gespeicherte Preise bleiben erhalten.

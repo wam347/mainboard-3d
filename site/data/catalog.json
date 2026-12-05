@@ -160,7 +160,7 @@
       "socket": "LGA1700",
       "cores": 24,
       "threads": 32,
-      "ghz": 6.0,
+      "ghz": 6,
       "tdp": 125,
       "maxW": 253,
       "igpu": true,
@@ -198,7 +198,7 @@
       "socket": "AM5",
       "cores": 8,
       "threads": 16,
-      "ghz": 5.0,
+      "ghz": 5,
       "tdp": 120,
       "maxW": 162,
       "igpu": true,
@@ -892,5 +892,240 @@
         }
       ]
     }
-  ]
+  ],
+  "deviceCats": [
+    {
+      "id": "laptop",
+      "name": "Laptops",
+      "icon": "💻"
+    },
+    {
+      "id": "tablet",
+      "name": "Tablets",
+      "icon": "📱"
+    },
+    {
+      "id": "thin",
+      "name": "Thin Clients und Terminalserver",
+      "icon": "🗄️"
+    },
+    {
+      "id": "monitor",
+      "name": "Monitore und Displays",
+      "icon": "🖥️"
+    },
+    {
+      "id": "kasse",
+      "name": "Kassen-Zubehör und Lizenzen",
+      "icon": "🧾"
+    }
+  ],
+  "devices": [
+    {
+      "id": "lap-hp250",
+      "cat": "laptop",
+      "name": "HP 250 G10",
+      "price": 449,
+      "desc": "Core i3, 8 GB RAM, 256 GB SSD, 15,6 Zoll",
+      "os": "Windows 11 Home",
+      "ram": 8,
+      "ssd": 256,
+      "zoll": 15.6,
+      "akku": 7,
+      "kg": 1.8,
+      "garantie": 1,
+      "business": false
+    },
+    {
+      "id": "lap-e14",
+      "cat": "laptop",
+      "name": "Lenovo ThinkPad E14 Gen 6",
+      "price": 849,
+      "desc": "Core Ultra 5, 16 GB RAM, 512 GB SSD, 14 Zoll",
+      "os": "Windows 11 Pro",
+      "ram": 16,
+      "ssd": 512,
+      "zoll": 14,
+      "akku": 10,
+      "kg": 1.4,
+      "garantie": 3,
+      "business": true
+    },
+    {
+      "id": "lap-lat5450",
+      "cat": "laptop",
+      "name": "Dell Latitude 5450",
+      "price": 1149,
+      "desc": "Core Ultra 5, 16 GB RAM, 512 GB SSD, 14 Zoll, Vor-Ort-Service",
+      "os": "Windows 11 Pro",
+      "ram": 16,
+      "ssd": 512,
+      "zoll": 14,
+      "akku": 12,
+      "kg": 1.4,
+      "garantie": 3,
+      "business": true
+    },
+    {
+      "id": "lap-mba",
+      "cat": "laptop",
+      "name": "Apple MacBook Air 13 (M3)",
+      "price": 1199,
+      "desc": "Apple M3, 16 GB RAM, 256 GB SSD, 13,6 Zoll",
+      "os": "macOS",
+      "ram": 16,
+      "ssd": 256,
+      "zoll": 13.6,
+      "akku": 18,
+      "kg": 1.24,
+      "garantie": 1,
+      "business": false
+    },
+    {
+      "id": "tab-a9",
+      "cat": "tablet",
+      "name": "Samsung Galaxy Tab A9+",
+      "price": 199,
+      "desc": "11 Zoll, WLAN",
+      "os": "Android",
+      "zoll": 11,
+      "akku": 10,
+      "nits": 480,
+      "lte": false,
+      "ip": "",
+      "robust": false
+    },
+    {
+      "id": "tab-m11",
+      "cat": "tablet",
+      "name": "Lenovo Tab M11 LTE",
+      "price": 249,
+      "desc": "11 Zoll, WLAN + LTE",
+      "os": "Android",
+      "zoll": 11,
+      "akku": 10,
+      "nits": 400,
+      "lte": true,
+      "ip": "IP52",
+      "robust": false
+    },
+    {
+      "id": "tab-ipad",
+      "cat": "tablet",
+      "name": "Apple iPad 11 Zoll",
+      "price": 379,
+      "desc": "11 Zoll, WLAN",
+      "os": "iPadOS",
+      "zoll": 11,
+      "akku": 10,
+      "nits": 500,
+      "lte": false,
+      "ip": "",
+      "robust": false
+    },
+    {
+      "id": "tab-active5",
+      "cat": "tablet",
+      "name": "Samsung Galaxy Tab Active5",
+      "price": 569,
+      "desc": "8 Zoll, WLAN + LTE, robust, wechselbarer Akku",
+      "os": "Android",
+      "zoll": 8,
+      "akku": 13,
+      "nits": 600,
+      "lte": true,
+      "ip": "IP68",
+      "robust": true
+    },
+    {
+      "id": "tc-t540",
+      "cat": "thin",
+      "name": "HP t540 Thin Client",
+      "price": 349,
+      "desc": "lüfterlos, 2 Monitore, ca. 10 W",
+      "watt": 10,
+      "outputs": 2
+    },
+    {
+      "id": "tc-igel",
+      "cat": "thin",
+      "name": "IGEL UD3 Thin Client",
+      "price": 399,
+      "desc": "lüfterlos, 2 Monitore, zentrale Verwaltung, ca. 8 W",
+      "watt": 8,
+      "outputs": 2
+    },
+    {
+      "id": "ts-anteil",
+      "cat": "thin",
+      "name": "Terminalserver-Anteil je Arbeitsplatz",
+      "price": 420,
+      "desc": "anteiliger Server, Windows-Server-CAL und RDS-Lizenz je Arbeitsplatz"
+    },
+    {
+      "id": "mon-24",
+      "cat": "monitor",
+      "name": "iiyama ProLite XU2493HS 24 Zoll",
+      "price": 119,
+      "desc": "Full HD, 250 cd/m², ohne Touch",
+      "zoll": 24,
+      "nits": 250,
+      "touch": false,
+      "ip": ""
+    },
+    {
+      "id": "mon-kueche",
+      "cat": "monitor",
+      "name": "Elo 2203LM 22 Zoll Touchmonitor",
+      "price": 649,
+      "desc": "Full HD, Touch, Front IP54, für Küchen geeignet",
+      "zoll": 22,
+      "nits": 250,
+      "touch": true,
+      "ip": "IP54"
+    },
+    {
+      "id": "mon-kunde",
+      "cat": "monitor",
+      "name": "Kundendisplay 2 × 20 Zeichen",
+      "price": 129,
+      "desc": "zeigt dem Gast den Betrag an der Kasse"
+    },
+    {
+      "id": "kas-bon",
+      "cat": "kasse",
+      "name": "Epson TM-T20III Bondrucker",
+      "price": 189,
+      "desc": "Thermodrucker, USB und LAN, Anschluss für Kassenlade"
+    },
+    {
+      "id": "kas-lade",
+      "cat": "kasse",
+      "name": "Kassenlade",
+      "price": 89,
+      "desc": "öffnet über den Bondrucker"
+    },
+    {
+      "id": "kas-tse",
+      "cat": "kasse",
+      "name": "TSE-Stick (USB, 5 Jahre)",
+      "price": 149,
+      "desc": "Technische Sicherheitseinrichtung nach KassenSichV"
+    },
+    {
+      "id": "kas-lizenz",
+      "cat": "kasse",
+      "name": "GastroKasse Pro 5 – Lizenz je Kasse",
+      "price": 590,
+      "desc": "Kassensoftware (fiktiv), inkl. 1 Jahr Updates"
+    }
+  ],
+  "finance": {
+    "leasingFaktor": 2.9,
+    "leasingMonate": 36,
+    "mieteProzent": 4.5,
+    "daasArbeitsplatz": 59,
+    "kreditZins": 7.9,
+    "note": "Leasingfaktor und Miete in % des Kaufpreises pro Monat, DaaS in Euro je Gerät und Monat inkl. Service, Kreditzins in % pro Jahr"
+  }
 }

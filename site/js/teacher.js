@@ -441,12 +441,22 @@ function renderCatalog() {
     ${kcat.parts.filter(p => p.cat === c.id).map(p => `<tr><td><input type="checkbox" data-cact="${p.id}" ${p.active === false ? '' : 'checked'}></td><td>${esc(p.name)}</td><td class="muted">${esc(specLine(p))}</td><td><input type="number" min="0" step="1" data-price="${p.id}" value="${p.price}" style="width:90px"></td></tr>`).join('')}
     </tbody></table></details>`).join('') + `<details class="cat-grp"><summary>📋 Kundenaufträge (${kcat.orders.length})</summary><table class="t sm"><thead><tr><th>Auftrag</th><th>Budget (€)</th></tr></thead><tbody>
     ${kcat.orders.map(o => `<tr><td><b>${esc(o.title)}</b><br><span class="muted">${esc(o.story)}</span></td><td><input type="number" min="0" data-budget="${o.id}" value="${o.budget}" style="width:90px"></td></tr>`).join('')}</tbody></table></details>
-    <p class="muted">Katalog-Stand: ${esc(kcat.version || '')}</p>`;
+    ${(kcat.deviceCats || []).map(c => `<details class="cat-grp"><summary>${c.icon} ${esc(c.name)} <span class="muted">(${(kcat.devices || []).filter(d => d.cat === c.id).length}) · Kundenprojekt</span></summary>
+    <table class="t sm"><thead><tr><th>Aktiv</th><th>Gerät</th><th>Daten</th><th>Preis (€)</th></tr></thead><tbody>
+    ${(kcat.devices || []).filter(d => d.cat === c.id).map(d => `<tr><td><input type="checkbox" data-dact="${d.id}" ${d.active === false ? '' : 'checked'}></td><td>${esc(d.name)}</td><td class="muted">${esc(d.desc || '')}</td><td><input type="number" min="0" step="1" data-dprice="${d.id}" value="${d.price}" style="width:90px"></td></tr>`).join('')}
+    </tbody></table></details>`).join('')}
+    ${kcat.finance ? `<details class="cat-grp"><summary>💶 Finanzierung (Kundenprojekt)</summary><table class="t sm"><tbody>
+      ${[['leasingFaktor', 'Leasingfaktor (% des Kaufpreises pro Monat)', 0.1], ['leasingMonate', 'Leasinglaufzeit (Monate)', 1], ['mieteProzent', 'Miete (% des Kaufpreises pro Monat)', 0.1], ['daasArbeitsplatz', 'DaaS (€ je Gerät und Monat, inkl. Service)', 1], ['kreditZins', 'Kreditzins (% pro Jahr)', 0.1]].map(([k, l, st]) => `<tr><td>${l}</td><td><input type="number" min="0" step="${st}" data-fin="${k}" value="${kcat.finance[k] ?? ''}" style="width:90px"></td></tr>`).join('')}
+    </tbody></table></details>` : ''}
+    <p class="muted">Katalog-Stand: ${esc(kcat.version || '')} · Die Geräte, Preise und Finanzierungswerte nutzt auch das Lernspiel „Kundenprojekt – Marios Pizzakette“.</p>`;
 }
 function collectCatalog() {
   document.querySelectorAll('[data-price]').forEach(i => { const p = kcat.parts.find(x => x.id === i.dataset.price); p.price = Math.max(0, Math.round(+i.value || 0)); });
   document.querySelectorAll('[data-cact]').forEach(i => { const p = kcat.parts.find(x => x.id === i.dataset.cact); if (i.checked) delete p.active; else p.active = false; });
   document.querySelectorAll('[data-budget]').forEach(i => { const o = kcat.orders.find(x => x.id === i.dataset.budget); o.budget = Math.max(0, Math.round(+i.value || 0)); });
+  document.querySelectorAll('[data-dprice]').forEach(i => { const d = kcat.devices.find(x => x.id === i.dataset.dprice); d.price = Math.max(0, Math.round(+i.value || 0)); });
+  document.querySelectorAll('[data-dact]').forEach(i => { const d = kcat.devices.find(x => x.id === i.dataset.dact); if (i.checked) delete d.active; else d.active = false; });
+  document.querySelectorAll('[data-fin]').forEach(i => { kcat.finance[i.dataset.fin] = Math.max(0, +String(i.value).replace(',', '.') || 0); });
 }
 $('#cat-save').onclick = async () => { collectCatalog(); try { await api('admin/catalog', kcat, 'PUT'); kcat = await api('catalog'); renderCatalog(); toast('Katalog gespeichert.'); } catch (e) { toast(e.message, 'warn'); } };
 $('#cat-reset').onclick = async () => { if (!confirm('Katalog auf die mitgelieferten Teile und Preise zurücksetzen? Eigene Änderungen gehen verloren.')) return; await api('admin/catalog/reset', {}); kcat = await api('catalog'); renderCatalog(); toast('Katalog zurückgesetzt.'); };
