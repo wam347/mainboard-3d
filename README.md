@@ -404,3 +404,7 @@ site/data/components.json  Texte und technische Daten der Bauteile
 - Jeder Push auf `main` löst über den GitHub-Webhook ein „Pull and redeploy“ aus. `pull_policy: build` sorgt dafür, dass das Image neu gebaut wird.
 - Das Daten-Volume (Konten, Ergebnisse) bleibt dabei erhalten. Den Stack nicht mehr löschen.
 - Falls der Webhook einmal nicht greift: in Portainer beim Stack auf „Pull and redeploy“ klicken.
+
+## Info-Fenster und Cardboard-Fokus (Dez. 2026)
+- PC: Das Info-Fenster beginnt unter der Bereichs-Tab-Leiste und wird nicht mehr überlappt.
+- Cardboard: Wer ein Bauteil anschaut, sieht bei halb gefülltem Fokusring die Info-Tafel dazu; bei vollem Ring wird es ein- oder ausgebaut. Die Info-Tafel bleibt auch beim Einschalten des PCs offen.

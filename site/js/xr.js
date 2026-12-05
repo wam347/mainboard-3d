@@ -194,7 +194,7 @@ function vrPanel(widthU, cols) {
   return P;
 }
 
-export function createCardboard({ renderer, scene, camera, controls, labelEl, pick, priority, nameOf, act, toast, vrModels, anchors, labels3d }) {
+export function createCardboard({ renderer, scene, camera, controls, labelEl, pick, priority, nameOf, act, peek, toast, vrModels, anchors, labels3d }) {
   // Eigene Stereo-Darstellung: Bildabstand (Mitte links ↔ Mitte rechts) passend zu den Linsen, Augenabstand einstellbar
   const stereo = new THREE.StereoCamera();
   const load = (k, d) => { try { const v = parseFloat(localStorage.getItem(k)); return isFinite(v) ? v : d; } catch { return d; } };
@@ -277,7 +277,7 @@ export function createCardboard({ renderer, scene, camera, controls, labelEl, pi
     if (c) { panels.case.mesh.position.copy(c).addScaledVector(d, 30).addScaledVector(side, -24).setY(21 + panels.case.mesh.scale.y / 2); panels.case.mesh.lookAt(cam.x, cam.y, cam.z); }
     else put(panels.case, -84, 21);
   }
-  let models = { menu: [], boot: [], ctx: [], case: [] }, modelT = 0, panelGaze = null, lastCase = null;
+  let models = { menu: [], boot: [], ctx: [], case: [] }, modelT = 0, panelGaze = null, lastCase = null, peeked = false;
   const R = Math.PI / 6;
   const vrExtra = () => [
     { label: '⟲ links', run: () => move('az', -R) }, { label: '▲ steiler', run: () => move('el', 0.17) }, { label: '⟳ rechts', run: () => move('az', R) },
@@ -419,10 +419,12 @@ export function createCardboard({ renderer, scene, camera, controls, labelEl, pi
     if (g === 'vr:none') g = null;
     if ((prevPG && prevPG.b.idx) !== (panelGaze && panelGaze.b.idx) || prevPG?.k !== panelGaze?.k) refreshPanels(true);
     if (g !== gaze) {
-      gaze = g; gazeT = 0; setProgress(0); track.visible = !!g;
+      gaze = g; gazeT = 0; peeked = false; setProgress(0); track.visible = !!g;
       const n = !g ? '' : g.startsWith('vr:') ? panelGaze.b.label : nameOf(g); label.set(n, n && !g.startsWith('vr:') ? tr(n) || '' : '');
     } else if (g) {
       gazeT += dt; if (gazeT > 0) setProgress(Math.min(1, gazeT / DWELL));
+      // halber Ring: Info zum Bauteil öffnen; voller Ring: Aktion (Ein-/Ausbau)
+      if (!peeked && gazeT >= DWELL / 2 && !g.startsWith('vr:')) { peeked = true; try { peek?.(g); } catch (e) { console.warn(e); } }
       track.visible = gazeT > -1;
       if (gazeT >= DWELL) fire(g);
     }

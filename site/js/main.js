@@ -772,11 +772,15 @@ let viewShift = 0, viewShiftTarget = 0;
 function updateViewShift() {
   const insp = $('#inspector'), open = insp.classList.contains('open');
   // Info-Fenster nicht unter die breite Knopfleiste schieben
+  // … und nicht unter die Bereichs-Tabs oben (#areas)
   const ctr = document.querySelector('.controls');
-  if (ctr && !document.body.classList.contains('ui-compact')) {
-    const c = ctr.getBoundingClientRect(), left = innerWidth - insp.offsetWidth - 16;
-    insp.style.top = c.right > left - 4 ? Math.round(c.bottom + 8) + 'px' : '';
-  } else insp.style.top = '';
+  insp.style.top = '';
+  const left = innerWidth - insp.offsetWidth - 16, top0 = parseFloat(getComputedStyle(insp).top) || 16;
+  let top = top0;
+  if (ctr && !document.body.classList.contains('ui-compact')) { const c = ctr.getBoundingClientRect(); if (c.right > left - 4) top = Math.max(top, c.bottom + 8); }
+  const an = document.getElementById('areas');
+  if (an && !an.hidden && an.offsetHeight) { const a = an.getBoundingClientRect(); if (a.right > left - 4 && a.bottom > top - 4) top = Math.max(top, a.bottom + 8); }
+  if (top !== top0) insp.style.top = Math.round(top) + 'px';
   const narrow = document.body.classList.contains('ui-narrow') || document.body.classList.contains('ui-phone') || innerWidth < 900;
   viewShiftTarget = open && !narrow ? Math.round((innerWidth - insp.getBoundingClientRect().left) / 2 - 40) : 0;
 }
@@ -1214,7 +1218,7 @@ function powerOn(opts = {}) {
   bypass = !!opts.bypass;
   act(bypass ? 'PC über Überbrücken der PW-Kontakte gestartet' : 'PC eingeschaltet');
   if (allBuses) showAllBuses(false);
-  deselect();
+  if (!cardboard?.on) deselect();   // im Cardboard bleibt die Info-Tafel offen
   powered = true; stats.boots++; if (scenario && !scenario.solved) scenarioEvent('boot');
   setStatus('START LÄUFT …', 'busy');
   $('#btn-power').textContent = '⏻ PC ausschalten';
@@ -1412,7 +1416,7 @@ function placeAreas() {
     const below = document.body.classList.contains('areas-below') && document.body.classList.contains('ui-phone');
     ctr.style.top = below ? Math.round(areaNav.getBoundingClientRect().bottom + 6) + 'px' : '';
   }
-  window.__fitSide?.();
+  window.__fitSide?.(); updateViewShift();
   areaNav.classList.remove('tight'); if (areaNav.scrollWidth > areaNav.clientWidth + 2) areaNav.classList.add('tight');
 }
 addEventListener('resize', placeAreas); setTimeout(placeAreas, 300); setInterval(() => { renderAreas(); }, 500);
@@ -1952,6 +1956,11 @@ cardboard = createCardboard({
     // Gehäuse: Mainboard-Schrauben, Abstandsbolzen, Slotblech-Schrauben liegen auf/unter der Platine → vor ihr prüfen
     ...(caseMode ? caseObj.pick.filter(m => /^(bscrew|hole|gscrew):/.test(m.userData.cid || '') && (() => { let o = m; while (o) { if (!o.visible) return false; o = o.parent; } return true; })()) : [])],
   nameOf: g => g === 'id:pwrsw' ? 'Ein/Aus-Taster' : g.startsWith('cid:') && !g.startsWith('cid:m2screw:') ? caseName(g.slice(4)) : g.startsWith('cid:m2screw:') ? `M.2-Schraube (${S[g.split(':')[2]].name})` : g.startsWith('part:') ? titleOf(partById[g.slice(5)]?.info) : titleOf(g.slice(3)),
+  // halber Fokusring: Info-Tafel zum angeschauten Bauteil/Bereich öffnen (auch bei laufendem PC)
+  peek: g => {
+    if (g.startsWith('part:')) { const p = partById[g.slice(5)]; if (p && !p.moving) select(p.info, false); }
+    else if (g.startsWith('id:') && g !== 'id:pwrsw' && DATA.items[g.slice(3)]) select(g.slice(3), false);
+  },
   act: g => {
     if (g.startsWith('cid:') && !g.startsWith('cid:m2screw:')) { const c = g.slice(4); caseClick(c); return { t: caseName(c), s: '' }; }
     if (g === 'id:pwrsw') { if (!benchSw.visible) return null; const was = powered; pressPower('bench'); return { t: 'Ein/Aus-Taster', s: was ? '⏻ PC aus' : '⏻ PC startet' }; }
