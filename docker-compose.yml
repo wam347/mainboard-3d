@@ -2,6 +2,7 @@ services:
   mainboard3d:
     build: .
     image: mainboard3d:latest
+    pull_policy: build     # Portainer baut das Image bei jedem Redeploy aus dem Git-Stand neu
     container_name: mainboard3d
     ports:
       - "8093:8080"          # links den Port ändern, falls 8080 belegt ist
