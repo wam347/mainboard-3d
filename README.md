@@ -398,3 +398,9 @@ site/data/components.json  Texte und technische Daten der Bauteile
 - Der Fokusring läuft wie ein Uhrzeiger einmal voll bis zum Auslösen. Vorher war er wegen der Zeichenrichtung unsichtbar.
 - Wer ein Bauteil oder einen Board-Bereich anschaut und auslöst, bekommt die Info-Tafel dazu. Sie bleibt offen, bis etwas anderes gewählt oder „✕ Schließen“ angeschaut wird.
 - Mainboard-Schrauben, Abstandsbolzen und Slotblech-Schrauben lassen sich per Blick eindrehen; sie haben Vorrang vor der Platine darunter.
+
+## Updates (ab Dezember 2026)
+- Portainer-Stack `mainboard-3d` wird aus dem Git-Repository gebaut (Build method „Repository“, `refs/heads/main`, `docker-compose.yml`, Port 8093).
+- Jeder Push auf `main` löst über den GitHub-Webhook ein „Pull and redeploy“ aus. `pull_policy: build` sorgt dafür, dass das Image neu gebaut wird.
+- Das Daten-Volume (Konten, Ergebnisse) bleibt dabei erhalten. Den Stack nicht mehr löschen.
+- Falls der Webhook einmal nicht greift: in Portainer beim Stack auf „Pull and redeploy“ klicken.
